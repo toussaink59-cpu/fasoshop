@@ -65,6 +65,7 @@ a.kpi { text-decoration: none; color: inherit; display: block; }
 }
 .kpi-delta--up   { background: var(--success-soft); color: var(--success); }
 .kpi-delta--down { background: var(--danger-soft);  color: var(--danger); }
+.kpi-delta--flat { background: var(--sand-100); color: var(--text-muted); }
 
 .kpi-value {
   font-family: var(--font-num);
@@ -190,6 +191,91 @@ a.kpi { text-decoration: none; color: inherit; display: block; }
 .pro-table .cell-muted { color: var(--text-muted); font-size: 0.85rem; }
 .pro-table .cell-main { font-weight: 600; }
 
+/* -------------------------------------------- PRO TABLE — VERSION MOBILE
+   Dashboards KIMOXA - correctif TABLE-1.
+
+   Avant ce correctif, la conversion "tableau -> cartes" sur mobile vivait
+   dans app/globals.css, sur le sélecteur générique `table` (sans classe),
+   avec des étiquettes câblées en dur par position (nth-child) pour UNE
+   table précise (l'ancien tableau Produits vendeur à 10 colonnes). Cette
+   table n'existe plus dans le code, mais la règle restait active et
+   s'appliquait à TOUS les autres tableaux du site (Commandes, Modération,
+   Avis, Produits admin), leur imposant des étiquettes qui ne
+   correspondaient plus à rien ("SKU" au-dessus d'un nom de client, "Prix
+   barré" au-dessus d'une date...).
+
+   Ce bloc la remplace par un système générique et fiable : l'étiquette
+   affichée sur mobile est l'attribut `data-label` posé sur chaque <td>
+   par le composant React lui-même, copié depuis le texte exact de son
+   <th>. Elle ne peut donc jamais désynchroniser d'une colonne, même si
+   les colonnes changent plus tard - contrairement à un nth-child qui
+   suppose un ordre figé.
+
+   Tout tableau qui porte la classe .pro-table (via .pro-table-wrap)
+   bénéficie automatiquement de ce traitement : Commandes, Modération,
+   Avis, Produits partagent donc désormais un seul système, au lieu de
+   3 systèmes différents (voire aucun) selon la page. */
+@media (max-width: 720px) {
+  .pro-table-wrap { overflow-x: visible; border: none; box-shadow: none; background: transparent; }
+  .pro-table { min-width: 0; border-collapse: separate; border-spacing: 0 10px; }
+  .pro-table thead { display: none; }
+
+  .pro-table tbody tr {
+    display: block;
+    background: var(--surface-raised);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-l);
+    box-shadow: var(--shadow-1);
+    padding: 4px 14px;
+  }
+
+  .pro-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px dashed var(--line-soft);
+    font-size: 0.88rem;
+  }
+  .pro-table tbody tr:last-child td,
+  .pro-table td:last-child { border-bottom: none; }
+
+  .pro-table td::before {
+    content: attr(data-label);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    flex-shrink: 0;
+  }
+
+  /* Colonne titre de la carte (ex. "#117", nom du produit...) : pleine
+     largeur, en avant, sans étiquette - elle identifie déjà la ligne. */
+  .pro-table td.cell-title {
+    font-size: 1rem;
+    font-weight: 800;
+    justify-content: flex-start;
+    padding-top: 13px;
+  }
+  .pro-table td.cell-title::before { content: none; }
+
+  /* Colonnes dont le contenu est déjà libellé visuellement (statut en
+     pastille colorée, actions) : étiquette + contenu à droite, sans
+     alignement forcé à droite du texte lui-même. */
+  .pro-table .amount { text-align: right; }
+
+  /* Colonne actions (boutons) : empilée pleine largeur, plus lisible
+     au doigt que deux boutons côte à côte compressés. */
+  .pro-table td.cell-actions {
+    flex-direction: column;
+    align-items: stretch;
+    padding-bottom: 13px;
+  }
+  .pro-table td.cell-actions::before { margin-bottom: 6px; }
+  .pro-table td.cell-actions .btn { width: 100%; }
+}
 /* ------------------------------------------------------------- STATUS PILL */
 .status-pill {
   display: inline-flex; align-items: center; gap: 6px;

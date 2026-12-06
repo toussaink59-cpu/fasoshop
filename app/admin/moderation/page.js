@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import AdminBottomNav from "@/app/components/AdminBottomNav";
 import KimoxaLogo from "@/app/components/KimoxaLogo";
+import "../../dashboard.css";
 
 export default function AdminModerationPage() {
   const router = useRouter();
@@ -147,7 +148,8 @@ export default function AdminModerationPage() {
               {pendingModerationCount === 0 ? (
                 <p style={{ color: "var(--ink-400)" }}>Aucune demande en attente.</p>
               ) : (
-                <table>
+                <div className="pro-table-wrap">
+                <table className="pro-table">
                   <thead>
                     <tr>
                       <th>Produit</th>
@@ -161,12 +163,12 @@ export default function AdminModerationPage() {
                   <tbody>
                     {sponsorships.filter((s) => s.status === "pending" || s.status === "paid").map((s) => (
                       <tr key={s.id}>
-                        <td>{s.product_name}</td>
-                        <td>{s.shop_name}</td>
-                        <td>{s.vendor_name}</td>
-                        <td>{Number(s.price).toLocaleString("fr-FR")} FCFA</td>
-                        <td>{new Date(s.requested_at).toLocaleDateString("fr-FR")}</td>
-                        <td>
+                        <td className="cell-main cell-title">{s.product_name}</td>
+                        <td data-label="Boutique">{s.shop_name}</td>
+                        <td data-label="Vendeur">{s.vendor_name}</td>
+                        <td className="amount" data-label="Prix">{Number(s.price).toLocaleString("fr-FR")} FCFA</td>
+                        <td className="cell-muted" data-label="Demandé le">{new Date(s.requested_at).toLocaleDateString("fr-FR")}</td>
+                        <td className="cell-actions" data-label="Action">
                           <div className="stock-adjust">
                             <button
                               className="btn btn-primary"
@@ -188,6 +190,7 @@ export default function AdminModerationPage() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               )}
             </div>
 
@@ -200,7 +203,8 @@ export default function AdminModerationPage() {
               {reviews.length === 0 ? (
                 <p style={{ color: "var(--ink-400)" }}>Aucun avis pour l'instant.</p>
               ) : (
-                <table>
+                <div className="pro-table-wrap">
+                <table className="pro-table">
                   <thead>
                     <tr>
                       <th>Produit</th>
@@ -215,13 +219,13 @@ export default function AdminModerationPage() {
                   <tbody>
                     {reviews.map((r) => (
                       <tr key={r.id}>
-                        <td>{r.product_name}</td>
-                        <td>{r.shop_name}</td>
-                        <td>{r.buyer_name}</td>
-                        <td><span style={{ display: "inline-flex", gap: 1 }}>{Array.from({ length: r.rating }).map((_, i) => <StarIcon key={i} size={14} style={{ color: "var(--gold-500)", fill: "var(--gold-500)" }} />)}</span></td>
-                        <td style={{ maxWidth: 260 }}>{r.comment || "—"}</td>
-                        <td>{new Date(r.created_at).toLocaleDateString("fr-FR")}</td>
-                        <td>
+                        <td className="cell-main cell-title">{r.product_name}</td>
+                        <td data-label="Boutique">{r.shop_name}</td>
+                        <td data-label="Auteur">{r.buyer_name}</td>
+                        <td data-label="Note"><span style={{ display: "inline-flex", gap: 1 }}>{Array.from({ length: r.rating }).map((_, i) => <StarIcon key={i} size={14} style={{ color: "var(--gold-500)", fill: "var(--gold-500)" }} />)}</span></td>
+                        <td data-label="Commentaire" style={{ maxWidth: 260 }}>{r.comment || "—"}</td>
+                        <td className="cell-muted" data-label="Date">{new Date(r.created_at).toLocaleDateString("fr-FR")}</td>
+                        <td className="cell-actions" data-label="Action">
                           <button
                             className="btn btn-danger"
                             disabled={deletingReviewId === r.id}
@@ -234,6 +238,7 @@ export default function AdminModerationPage() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               )}
             </div>
           </>

@@ -28,6 +28,7 @@ export async function GET(request) {
       WITH periods AS (
         SELECT
           COALESCE(SUM(CASE WHEN l.created_at >= CURRENT_DATE THEN l.gross_amount ELSE 0 END), 0) AS today,
+          COALESCE(SUM(CASE WHEN l.created_at >= CURRENT_DATE - INTERVAL '1 day' AND l.created_at < CURRENT_DATE THEN l.gross_amount ELSE 0 END), 0) AS yesterday,
           COALESCE(SUM(CASE WHEN l.created_at >= CURRENT_DATE - INTERVAL '6 days' THEN l.gross_amount ELSE 0 END), 0) AS week,
           COALESCE(SUM(CASE WHEN l.created_at >= CURRENT_DATE - INTERVAL '13 days' AND l.created_at < CURRENT_DATE - INTERVAL '6 days' THEN l.gross_amount ELSE 0 END), 0) AS prev_week,
           COALESCE(SUM(CASE WHEN l.created_at >= date_trunc('month', CURRENT_DATE) THEN l.gross_amount ELSE 0 END), 0) AS month,
@@ -37,6 +38,11 @@ export async function GET(request) {
       )
       SELECT
         today::float,
+        yesterday::float,
+        -- Dashboards KIMOXA - correctif MET-1 : today_delta n'etait pas calcule
+        -- cote SQL alors que le front le lisait (undefined -> "NaN%"). Meme
+        -- garde anti-division-par-zero que week_delta et month_delta.
+        CASE WHEN yesterday > 0 THEN ROUND((today - yesterday) / yesterday * 100, 1)::float ELSE 0 END AS today_delta,
         week::float,
         prev_week::float,
         CASE WHEN prev_week > 0 THEN ROUND((week - prev_week) / prev_week * 100, 1)::float ELSE 0 END AS week_delta,
@@ -122,9 +128,13 @@ export async function GET(request) {
     return Response.json({
       revenue: {
         today: revenueStats[0].today,
+        yesterday: revenueStats[0].yesterday,
+        today_delta: revenueStats[0].today_delta,
         week: revenueStats[0].week,
+        prev_week: revenueStats[0].prev_week,
         week_delta: revenueStats[0].week_delta,
         month: revenueStats[0].month,
+        prev_month: revenueStats[0].prev_month,
         month_delta: revenueStats[0].month_delta,
       },
       orders: orderStats[0],
