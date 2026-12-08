@@ -147,7 +147,7 @@ export async function POST(request) {
   // === Chargement des boutiques ===
   const shopIds = [...new Set(products.map((p) => p.shop_id))];
   const shops = await sql`
-    SELECT id, name, status, delivery_fee, offers_delivery, offers_pickup
+    SELECT id, name, status, delivery_fee, offers_delivery, offers_pickup, delivers_own_orders
     FROM shops
     WHERE id = ANY(${shopIds}::int[])
   `;
@@ -205,7 +205,7 @@ export async function POST(request) {
   let validPromoCode = null;
   let finalTotal = grandTotal;
 
-  // Taux de commission validé (fail-fast si env manquante)
+  // Taux commercial fixe, calculé uniquement côté serveur.
   const COMMISSION_RATE = getCommissionRate();
 
   // === Transaction atomique : commande + stock + ledger ===
