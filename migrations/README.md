@@ -39,9 +39,15 @@ de la boutique pour les frais de livraison gérés par KIMOXA. Elle réconcilie
 ## Migration 040 — paiement en ligne obligatoire
 
 `040_require_online_payment.sql` définit Mobile Money comme moyen de paiement
-par défaut et interdit toute nouvelle commande COD côté base. La contrainte
-est ajoutée en `NOT VALID` pour préserver les anciennes commandes COD sans
-les modifier automatiquement ; elle s'applique immédiatement aux nouvelles
-écritures.
+par défaut et interdit toute nouvelle commande COD côté base au moyen d'un
+trigger ciblé sur les insertions et les modifications explicites de
+`payment_method`. Les commandes COD historiques restent modifiables pour
+leur traitement (statut, livraison, etc.) tant que leur moyen de paiement
+n'est pas réécrit.
 
-À tester sur une branche Neon isolée avant toute application en production.
+La migration a été testée sur une branche Neon isolée : insertion COD rejetée,
+mise à jour du statut d'une ancienne commande COD autorisée, défaut
+`mobile_money` confirmé et anciennes lignes COD conservées.
+
+À revalider sur une branche Neon issue de Production avant toute application
+en production.
