@@ -2,7 +2,7 @@
 -- KIMOXA — schema.sql : SOURCE DE VÉRITÉ
 -- Consolidé le 2026-12-08 à partir de Neon + migrations 001 à 043
 -- + migration 001 intégrée (marquée [M001])
--- + migrations 002 à 042 intégrées selon l'état canonique du projet
+-- + migrations 002 à 043 intégrées selon l'état canonique du projet
 -- Règle : tout changement futur = fichier dans migrations/
 -- =====================================================
 
