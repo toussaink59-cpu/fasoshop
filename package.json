@@ -14,11 +14,11 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.1.0",
-    "@sentry/nextjs": "^10.70.0",
+    "@sentry/nextjs": "^10.75.2",
     "@vercel/blob": "^2.8.0",
     "bcryptjs": "^2.4.3",
     "jose": "^5.9.6",
-    "next": "^15.5.24",
+    "next": "^15.5.29",
     "postgres": "^3.4.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -35,11 +35,17 @@
   },
   "overrides": {
     "postcss": "^8.5.23",
-    "sharp": "^0.35.4",
+    "sharp": "^0.35.5",
     "js-yaml": "^4.3.2",
     "artillery": {
       "js-yaml": "^3.15.2",
       "csv-parse": "^7.0.2"
+    },
+    "@vercel/cli-config": {
+      "zod": "^4.6.7"
+    },
+    "engine.io-client": {
+      "ws": "^8.23.1"
     }
   },
   "allowScripts": {
