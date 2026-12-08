@@ -6,6 +6,7 @@ import {
   getSuccessfulPaymentOrderOutcome,
   normalizeMobileMoneyProvider,
   normalizeProviderEventStatus,
+  isProviderInitiationFailureRetryable,
 } from "../lib/payment/financial-guards.mjs";
 
 test("une tentative initiée empêche une seconde initiation", () => {
@@ -73,4 +74,9 @@ test("un statut fournisseur inconnu reste inconnu, jamais transformé en échec"
   assert.equal(normalizeProviderEventStatus("PENDING", map), "unknown");
   assert.equal(normalizeProviderEventStatus("00", map), "success");
   assert.equal(normalizeProviderEventStatus("FAILED", map), "failed");
+});
+
+test("seul un refus explicite permet de réessayer l'initiation", () => {
+  assert.equal(isProviderInitiationFailureRetryable({ safeToRetry: true }), true);
+  assert.equal(isProviderInitiationFailureRetryable(new Error("network timeout")), false);
 });
