@@ -1,7 +1,7 @@
 # KIMOXA — Modèle financier (document de référence)
 
 > Statut : RÉFÉRENCE ABSOLUE. Tout code financier doit respecter ce document.
-> Dernière mise à jour : 2026-12-08 (Lot 1 — règles financières et sécurité)
+> Dernière mise à jour : 2026-12-08 (paiement en ligne obligatoire)
 
 ## 1. Acteurs et flux d'argent
 
@@ -32,11 +32,21 @@
 | R6 | Un produit vendu ne peut JAMAIS être supprimé | DELETE stock/[id] → 409 + audit `delete_product_denied` |
 | R7 | Toute action financière ou sensible est tracée | `security_audit_log` + `payout_attempts` (idempotence) |
 | R8 | 1 vendeur = 1 boutique | Migration 003 (index unique) |
-| R9 | Commande pending non confirmée sous 24 h = annulée + stock restauré + vendeur notifié | Migration 002 + `cancelExpiredOrders.js` |
+| R9 | Une nouvelle commande est créée uniquement en Mobile Money ; aucun paiement à la livraison | API `/api/orders`, migration 040 et interface panier |
+| R10 | Une commande n’est transmise au vendeur qu’après `payments.status = success` et `orders.payment_status = paid` | Webhook fournisseur + notification vendeur post-confirmation |
+| R11 | Commande pending non confirmée sous 24 h = annulée + stock restauré | Migration 002 + `expire-orders` |
 
-## 4. Cycle de vie de l'argent vendeur
+## 4. Encaissement obligatoire avant préparation
 
-## 5. Payouts (règles opérationnelles)
+- Toute nouvelle commande et toute réservation payante doivent être réglées en ligne par Mobile Money avant d'être transmises au vendeur.
+- Le retour du navigateur ou la présence d'un paramètre `paid` dans l'URL ne prouve jamais le paiement. Seul le webhook fournisseur signé, avec montant et transaction vérifiés, fait passer `payments.status` à `success` et `orders.payment_status` à `paid`.
+- Les vendeurs ne reçoivent la commande qu'après cette confirmation.
+- Les anciennes commandes COD restent en historique uniquement ; aucun nouveau COD n'est accepté.
+- Les paiements confirmés restent séquestrés : le vendeur n'est pas payé automatiquement au moment de l'encaissement.
+
+## 5. Cycle de vie de l'argent vendeur
+
+## 6. Payouts (règles opérationnelles)
 
 - Le parcours de demande de retrait est toujours visible dans l'espace vendeur.
 - Une demande est créée uniquement si la boutique possède des ventes payées et livrées : `payments.status = 'success'`, `orders.payment_status = 'paid'` et `shop_commission_ledger.delivery_status = 'delivered'`.
@@ -46,13 +56,13 @@
 - Une demande n'est marquée `paid` que lorsque toutes les lignes qui lui sont rattachées sont payées.
 - Les reversements automatiques et le cron correspondant sont désactivés.
 
-## 6. Annulations & expirations
+## 7. Annulations & expirations
 
 - Commande `pending` > 24 h → `cancelled` automatique.
 - Effets : stock restauré (+ mouvement tracé), ledger et courier_payouts supprimés, email vendeur, audit `order_expired`.
 - Annulation manuelle avant paiement : mêmes effets (à implémenter si route dédiée).
 
-## 7. Tables financières de référence
+## 8. Tables financières de référence
 
 | Table | Rôle |
 |---|---|
@@ -64,14 +74,14 @@
 | `payout_attempts` | Idempotence anti double-paiement |
 | `payments` | Collecte CinetPay (Phase 3C) |
 
-## 8. Contrôles de sécurité
+## 9. Contrôles de sécurité
 
 - Réconciliation quotidienne : Σ ledger vs Σ commandes vs Σ payouts.
 - Alerte si montant négatif, demande sans lignes réservées ou paiement sans ledger éligible.
 - Rate-limit Redis atomique partagé entre les instances ; aucune mémoire locale de secours en production.
 - Protection WAF/CDN en amont, limites de taille des requêtes et surveillance des pics de trafic.
 
-## 9. Historique des décisions
+## 10. Historique des décisions
 
 | Date | Décision | Trace |
 |---|---|---|
