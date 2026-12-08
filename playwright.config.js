@@ -97,6 +97,9 @@ export default defineConfig({
         process.env.PAYMENT_SANDBOX_SECRET ||
         "ci-e2e-default",
 
+      ALLOW_SANDBOX_SIMULATION:
+        process.env.ALLOW_SANDBOX_SIMULATION || "1",
+
       ALLOW_SANDBOX_IN_PROD:
         process.env.ALLOW_SANDBOX_IN_PROD ||
         "ci-e2e-default",
