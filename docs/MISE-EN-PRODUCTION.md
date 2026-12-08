@@ -22,10 +22,10 @@ Vérifier chacune dans *Vercel → Settings → Environment Variables* :
 | `DATABASE_URL` | Pointe vers la **production** Neon (pas une branche de test) |
 | `JWT_SECRET`, `CRON_SECRET`, `INTERNAL_STATUS_SECRET` | Longues valeurs aléatoires, différentes de celles de test |
 | `NEXT_PUBLIC_SITE_URL` | URL canonique réellement vérifiée ; actuellement `https://fasoshop-xi.vercel.app`. Passer à `https://kimoxa.com` seulement après vérification DNS |
-| `PAYMENT_PROVIDER` | `ligdicash` (jamais `sandbox`) |
-| `LIGDICASH_API_KEY`, `LIGDICASH_API_TOKEN` | Identifiants API **live** fournis par LigdiCash ; tous deux requis par l'adaptateur | 
+| `PAYMENT_PROVIDER` | `ligdicash` uniquement après validation des identifiants live et du test de bout en bout ; jamais `sandbox` en Production |
+| `LIGDICASH_API_KEY`, `LIGDICASH_API_TOKEN` | Identifiants API **live** fournis par LigdiCash ; tous deux requis par l'adaptateur |
 | `LIGDICASH_STORE_WEBSITE_URL` | URL HTTPS publique et vérifiée de la boutique, si elle doit être déclarée séparément de l'URL de retour |
-| `PAYMENT_PROVIDER` | `ligdicash` uniquement lorsque les identifiants live et le test de bout en bout sont validés |
+
 | `RESEND_API_KEY`, `EMAIL_FROM` | Domaine d'envoi **vérifié** chez Resend (SPF/DKIM) |
 | `BLOB_READ_WRITE_TOKEN` | Stockage des images produits |
 | `KIMOXA_KV_REST_API_URL` / `_TOKEN` (ou `UPSTASH_REDIS_REST_*`) | Rate-limit : sans Redis, les requêtes protégées sont refusées |
