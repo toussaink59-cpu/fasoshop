@@ -70,12 +70,14 @@ export async function POST(request, { params }) {
       if (isSponsorship) {
         [storedPayment] = await sql`
           SELECT
-            id,
-            price_fcfa AS amount,
-            status,
-            provider_token
-          FROM sponsorship_requests
-          WHERE payment_id = ${callbackTransactionId}
+            sr.id,
+            sr.price_fcfa AS amount,
+            sr.status,
+            sr.provider_token,
+            s.vendor_id
+          FROM sponsorship_requests sr
+          JOIN shops s ON s.id = sr.shop_id
+          WHERE sr.payment_id = ${callbackTransactionId}
           LIMIT 1
         `;
       } else {
@@ -146,6 +148,22 @@ export async function POST(request, { params }) {
         confirmation.transactionId &&
         String(confirmation.transactionId) !== callbackTransactionId
       ) {
+        const auditUserId = isSponsorship ? storedPayment.vendor_id : storedPayment.buyer_id;
+        if (auditUserId) {
+          await sql`
+            INSERT INTO security_audit_log
+              (user_id, action, resource_type, resource_id, ip_address)
+            VALUES
+              (
+                ${auditUserId},
+                ${isSponsorship ? "ligdicash_sponsorship_transaction_mismatch" : "ligdicash_transaction_mismatch"},
+                ${isSponsorship ? "sponsorship" : "payment"},
+                ${storedPayment.id},
+                'ligdicash'
+              )
+          `.catch(() => {});
+        }
+
         logger.error("LigdiCash confirmation transaction id mismatch", {
           route: "/api/payments/ligdicash/webhook",
           method: "POST",
@@ -184,15 +202,16 @@ export async function POST(request, { params }) {
         // Le paiement peut avoir été encaissé, mais un montant incohérent
         // ne doit jamais activer la commande ni la transformer en échec.
         // Il reste en revue manuelle avec le statut financier inchangé.
-        if (!isSponsorship) {
+        const auditUserId = isSponsorship ? storedPayment.vendor_id : storedPayment.buyer_id;
+        if (auditUserId) {
           await sql`
             INSERT INTO security_audit_log
               (user_id, action, resource_type, resource_id, ip_address)
             VALUES
               (
-                ${storedPayment.buyer_id},
-                'ligdicash_amount_mismatch',
-                'payment',
+                ${auditUserId},
+                ${isSponsorship ? "ligdicash_sponsorship_amount_mismatch" : "ligdicash_amount_mismatch"},
+                ${isSponsorship ? "sponsorship" : "payment"},
                 ${storedPayment.id},
                 'ligdicash'
               )
