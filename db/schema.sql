@@ -207,6 +207,7 @@ CREATE TABLE payments (
   transaction_id VARCHAR NOT NULL,
   status VARCHAR NOT NULL DEFAULT 'initiated',
   amount NUMERIC NOT NULL,
+  provider_token TEXT,
   raw_response JSONB,
   created_at TIMESTAMP NOT NULL DEFAULT now(),
   updated_at TIMESTAMP NOT NULL DEFAULT now(),
@@ -390,6 +391,7 @@ CREATE TABLE sponsorship_requests (
   shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
   status VARCHAR NOT NULL DEFAULT 'pending',
   admin_notes TEXT,
+  provider_token TEXT,
   requested_at TIMESTAMP NOT NULL DEFAULT now(),
   reviewed_at TIMESTAMP,
   CONSTRAINT sponsorship_requests_status_check CHECK (status IN ('pending','approved','rejected'))
