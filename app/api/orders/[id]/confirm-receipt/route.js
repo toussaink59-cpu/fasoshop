@@ -36,8 +36,9 @@ export async function POST(request, { params }) {
 
     const result = await sql.begin(async (tx) => {
       const [order] = await tx`
-        SELECT id, buyer_id, status, payment_method
+        SELECT id, buyer_id, status, payment_method, payment_status
         FROM orders WHERE id = ${orderId}
+        FOR UPDATE
       `;
 
       if (!order) return { error: "Commande introuvable.", status: 404 };
@@ -56,8 +57,21 @@ export async function POST(request, { params }) {
         return { error: "Cette boutique n'appartient pas à cette commande.", status: 403 };
       }
 
-      // Mobile Money : les fonds sont liberables. Espèces : traitement manuel.
-      const shouldReleasePayout = order.payment_method === "mobile_money";
+      // Une vente Mobile Money n'est libérable qu'après confirmation
+      // du fournisseur de paiement, jamais sur la seule déclaration du client.
+      const [successfulPayment] = await tx`
+        SELECT id FROM payments
+        WHERE order_id = ${orderId} AND status = 'success'
+        LIMIT 1
+      `;
+      const shouldReleasePayout =
+        order.payment_method === "mobile_money"
+        && order.payment_status === "paid"
+        && Boolean(successfulPayment);
+
+      if (order.payment_method === "mobile_money" && !shouldReleasePayout) {
+        return { error: "Le paiement de cette commande n'est pas encore confirmé.", status: 409 };
+      }
 
       const [updated] = await tx`
         UPDATE shop_commission_ledger
