@@ -3,12 +3,15 @@ import sql from "@/lib/db";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { getProvider } from "@/lib/payment/provider";
 import { getExistingPaymentAttemptState, isProviderInitiationFailureRetryable } from "@/lib/payment/financial-guards.mjs";
+import { cancelExpiredOrders } from "@/lib/queries/cancelExpiredOrders";
 
 // POST /api/orders/[id]/pay
 // Réserve une seule tentative active par commande avant tout appel réseau au fournisseur.
 export async function POST(request, { params }) {
   const userId = request.headers.get("x-user-id");
   const { id: orderId } = await params;
+  if (!userId) return Response.json({ error: "Non authentifié." }, { status: 401 });
+  await cancelExpiredOrders();
 
   const key = `pay:${userId}:${clientKey(request)}`;
   if (!(await rateLimit(key, { limit: 3, windowMs: 60_000 }))) {

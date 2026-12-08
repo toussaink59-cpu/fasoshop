@@ -7,6 +7,8 @@ import {
   normalizeMobileMoneyProvider,
   normalizeProviderEventStatus,
   isProviderInitiationFailureRetryable,
+  isSupportedOrderPaymentMethod,
+  isSandboxEnabledForEnvironment,
 } from "../lib/payment/financial-guards.mjs";
 
 test("une tentative initiée empêche une seconde initiation", () => {
@@ -79,4 +81,63 @@ test("un statut fournisseur inconnu reste inconnu, jamais transformé en échec"
 test("seul un refus explicite permet de réessayer l'initiation", () => {
   assert.equal(isProviderInitiationFailureRetryable({ safeToRetry: true }), true);
   assert.equal(isProviderInitiationFailureRetryable(new Error("network timeout")), false);
+});
+
+
+test("seul Mobile Money est accepté pour une nouvelle commande", () => {
+  assert.equal(isSupportedOrderPaymentMethod("mobile_money"), true);
+  assert.equal(isSupportedOrderPaymentMethod("cod"), false);
+  assert.equal(isSupportedOrderPaymentMethod(""), false);
+});
+
+test("la simulation sandbox est désactivée sans drapeau explicite", () => {
+  assert.equal(isSandboxEnabledForEnvironment({
+    nodeEnv: "development",
+    vercelEnv: undefined,
+    allowSandboxSimulation: "0",
+    allowSandboxInProd: "0",
+  }), false);
+});
+
+test("la simulation sandbox reste utilisable en local avec le drapeau", () => {
+  assert.equal(isSandboxEnabledForEnvironment({
+    nodeEnv: "development",
+    vercelEnv: undefined,
+    allowSandboxSimulation: "1",
+    allowSandboxInProd: "0",
+  }), true);
+});
+
+test("Vercel Preview peut simuler uniquement avec les deux drapeaux explicites", () => {
+  assert.equal(isSandboxEnabledForEnvironment({
+    nodeEnv: "production",
+    vercelEnv: "preview",
+    allowSandboxSimulation: "1",
+    allowSandboxInProd: "1",
+  }), true);
+  assert.equal(isSandboxEnabledForEnvironment({
+    nodeEnv: "production",
+    vercelEnv: "preview",
+    allowSandboxSimulation: "1",
+    allowSandboxInProd: "0",
+  }), false);
+});
+
+test("la simulation sandbox est toujours refusée sur Vercel Production", () => {
+  assert.equal(isSandboxEnabledForEnvironment({
+    nodeEnv: "production",
+    vercelEnv: "production",
+    allowSandboxSimulation: "1",
+    allowSandboxInProd: "1",
+  }), false);
+});
+
+
+test("la sandbox est refusée sur Vercel Production même hors NODE_ENV production", () => {
+  assert.equal(isSandboxEnabledForEnvironment({
+    nodeEnv: "test",
+    vercelEnv: "production",
+    allowSandboxSimulation: "1",
+    allowSandboxInProd: "1",
+  }), false);
 });

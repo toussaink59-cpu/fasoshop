@@ -15,7 +15,7 @@ export default function LegalPage() {
       <div className="woven-strip" />
       <div className="content" style={{ maxWidth: 760, margin: "0 auto", paddingBottom: 90 }}>
         <h1 style={{ fontSize: "1.5rem", marginTop: 24 }}>Conditions Générales d'Utilisation</h1>
-        <p style={{ color: "var(--ink-400)", fontSize: "0.82rem" }}>Dernière mise à jour : 28 août 2026</p>
+        <p style={{ color: "var(--ink-400)", fontSize: "0.82rem" }}>Dernière mise à jour : 8 décembre 2026</p>
         <div style={{ fontSize: "0.92rem", lineHeight: 1.75, color: "var(--ink-600, #444)" }}>
           
 <h2>1. Objet</h2>
@@ -23,7 +23,7 @@ export default function LegalPage() {
 <h2>2. Compte utilisateur</h2>
 <p>L'achat est possible sans compte. La vente nécessite un compte vendeur vérifié (pièce d'identité contrôlée). Chaque utilisateur est responsable de la confidentialité de ses identifiants.</p>
 <h2>3. Commandes et paiement</h2>
-<p>Les paiements s'effectuent par Mobile Money (Orange Money, Moov Money) via notre prestataire de paiement, ou en espèces à la livraison lorsque cette option est proposée.</p>
+<p>Toute nouvelle commande doit être réglée à l'avance par Mobile Money (Orange Money ou Moov Money) via le prestataire de paiement proposé sur la plateforme. Le paiement à la livraison et le règlement en espèces ne sont pas acceptés pour les nouvelles commandes.</p>
 <h2>4. Séquestre (protection de l'acheteur)</h2>
 <p>Les paiements en ligne sont conservés sous séquestre par Kimoxa jusqu'à confirmation de réception par l'acheteur. À défaut de confirmation, la libération intervient automatiquement après 3 jours. En cas de non-livraison constatée, l'acheteur est remboursé.</p>
 <h2>5. Vendeurs</h2>

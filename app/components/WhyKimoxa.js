@@ -10,7 +10,7 @@ const REASONS = [
   {
     image: "/images/lifestyle-shopping-femme.jpg",
     title: "Simple à utiliser",
-    text: "Parcourez, ajoutez au panier, payez à la livraison — sans compliqué.",
+    text: "Parcourez, ajoutez au panier et payez en ligne avant que le vendeur ne prépare votre commande.",
   },
   {
     image: "/images/lifestyle-famille-supermarche.jpg",

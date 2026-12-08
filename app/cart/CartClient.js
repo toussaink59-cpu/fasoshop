@@ -10,7 +10,7 @@ import SiteHeader from "@/app/components/SiteHeader";
 import BottomNav from "@/app/components/BottomNav";
 import {
   ShoppingCartIcon, TrashIcon, StoreIcon, TruckIcon, MapPinIcon,
-  SmartphoneIcon, CreditCardIcon, PackageIcon, BadgeCheckIcon,
+  SmartphoneIcon, PackageIcon, BadgeCheckIcon,
   InfoIcon, AlertTriangleIcon, MinusIcon, PlusIcon, CheckCircleIcon,
 } from "@/app/components/Icons";
 
@@ -25,7 +25,6 @@ export default function CartClient({ initialUser, categories }) {
   const [shippingAddress, setShippingAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [deliveryMethod, setDeliveryMethod] = useState("delivery");
-  const [paymentMethod, setPaymentMethod] = useState("mobile_money");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -272,7 +271,7 @@ export default function CartClient({ initialUser, categories }) {
         items: cart.map((i) => ({ productId: i.productId, quantity: i.quantity })),
         shippingAddress: deliveryMethod === "delivery" ? shippingAddress : "",
         phone,
-        paymentMethod,
+        paymentMethod: "mobile_money",
         deliveryMethod,
       }),
     });
@@ -285,7 +284,7 @@ export default function CartClient({ initialUser, categories }) {
     }
 
     clearCart();
-    router.push(`/orders?confirmed=${data.order.id}&method=${paymentMethod}`);
+    router.push(`/orders?confirmed=${data.order.id}&method=mobile_money`);
   }
 
   return (
@@ -527,24 +526,18 @@ export default function CartClient({ initialUser, categories }) {
                 <div className="form-group">
                   <label>Mode de paiement</label>
                   <div className="payment-options">
-                    <label className={`payment-option ${paymentMethod === "mobile_money" ? "selected" : ""}`}>
-                      <input type="radio" name="paymentMethod" value="mobile_money" checked={paymentMethod === "mobile_money"} onChange={() => setPaymentMethod("mobile_money")} />
-                      <div>
-                        <div className="payment-option-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <SmartphoneIcon size={18} /> Mobile Money (recommandé)
-                        </div>
-                        <div className="payment-option-desc">Paiement immédiat · commission prélevée automatiquement</div>
+                    <div className="payment-option selected" style={{ cursor: "default" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <SmartphoneIcon size={20} />
                       </div>
-                    </label>
-                    <label className={`payment-option ${paymentMethod === "cod" ? "selected" : ""}`}>
-                      <input type="radio" name="paymentMethod" value="cod" checked={paymentMethod === "cod"} onChange={() => setPaymentMethod("cod")} />
                       <div>
-                        <div className="payment-option-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <CreditCardIcon size={18} /> Espèces
+                        <div className="payment-option-title">Mobile Money — paiement obligatoire</div>
+                        <div className="payment-option-desc">
+                          La commande n'est transmise au vendeur qu'après confirmation du paiement par le prestataire.
+                          Aucun paiement en espèces à la livraison n'est proposé.
                         </div>
-                        <div className="payment-option-desc">Au vendeur · la commission 8% reste due à Kimoxa</div>
                       </div>
-                    </label>
+                    </div>
                   </div>
                 </div>
 

@@ -23,7 +23,7 @@ const StatusIcon = ({ status, size = 16 }) => {
   return null;
 };
 
-function OrdersContent({ initialUser, categories, initialOrders, confirmedId, confirmedMethod }) {
+function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const paidId = searchParams.get("paid");
@@ -34,6 +34,7 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId, co
   const [payingKey, setPayingKey] = useState(null);
   const [error, setError] = useState("");
   const [orderFilter, setOrderFilter] = useState("all");
+  const returnedOrder = paidId ? orders.find((o) => String(o.id) === String(paidId)) : null;
 
   async function handleContact(orderId, shopId) {
     const key = `${orderId}-${shopId}`;
@@ -119,18 +120,17 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId, co
       <SiteHeader initialUser={initialUser} categories={categories} />
       <div className="orders-wrap">
 
-        {paidId && (
+        {paidId && orders.some((o) => String(o.id) === String(paidId) && o.payment_status === "paid" && o.has_successful_payment === true && o.status !== "cancelled") && (
           <div className="order-confirm-banner" style={{ background: "#e8f5e9", borderColor: "#2e7d32" }}>
             <div className="order-confirm-icon" style={{ color: "#2e7d32", display: "inline-flex" }}><CheckCircleIcon size={32} /></div>
-            <h2>Paiement réussi !</h2>
+            <h2>Paiement confirmé !</h2>
             <p>
-              Merci ! Votre paiement Mobile Money de la commande #{paidId} a bien été reçu.
-              Elle passe en préparation — vous serez notifié à chaque étape.
+              Le prestataire a confirmé le paiement de la commande #{paidId}. Elle peut maintenant être transmise au vendeur pour préparation.
             </p>
             <div className="order-steps">
               <div className="order-step is-active">
                 <span className="order-step-dot"><PackageIcon size={18} /></span>
-                En préparation
+                Commande transmise au vendeur
               </div>
               <div className="order-step-line" />
               <div className="order-step">
@@ -146,19 +146,47 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId, co
           </div>
         )}
 
+        {paidId && orders.some((o) => String(o.id) === String(paidId) && o.payment_status === "paid" && o.has_successful_payment === true && o.status === "cancelled") && (
+          <div className="order-confirm-banner" style={{ background: "#fff7ed", borderColor: "#fdba74" }}>
+            <div className="order-confirm-icon" style={{ color: "#c2410c", display: "inline-flex" }}><CreditCardIcon size={32} /></div>
+            <h2>Paiement reçu — vérification nécessaire</h2>
+            <p>
+              Le prestataire a confirmé un paiement pour la commande #{paidId}, mais la commande est annulée. L'équipe KIMOXA doit vérifier la situation. Aucun nouveau paiement ne doit être effectué.
+            </p>
+          </div>
+        )}
+
+        {paidId && !orders.some((o) => String(o.id) === String(paidId) && o.payment_status === "paid" && o.has_successful_payment === true) && (
+          <div className="order-confirm-banner" style={{ background: "#fff7ed", borderColor: "#fdba74" }}>
+            <div className="order-confirm-icon" style={{ color: "#c2410c", display: "inline-flex" }}><CreditCardIcon size={32} /></div>
+            <h2>
+              {returnedOrder?.status === "cancelled"
+                ? "Commande annulée — paiement non confirmé"
+                : returnedOrder?.has_initiated_payment
+                  ? "Paiement en cours de vérification"
+                  : "Paiement non confirmé"}
+            </h2>
+            <p>
+              {returnedOrder?.status === "cancelled"
+                ? "La fenêtre de paiement a expiré et la commande a été annulée. Aucun paiement confirmé n'est enregistré."
+                : returnedOrder?.has_initiated_payment
+                  ? "Une tentative est toujours en cours chez le prestataire. Ne relancez pas le paiement : attendez le statut final."
+                  : "Le retour de la page de paiement ne prouve pas l'encaissement. Le paiement n'a pas été confirmé ; vous pouvez réessayer depuis la commande tant que la session est encore valide."}
+            </p>
+          </div>
+        )}
+
         {confirmedId && (
           <div className="order-confirm-banner">
             <div className="order-confirm-icon" style={{ color: "var(--gold-600)", display: "inline-flex" }}><CheckCircleIcon size={32} /></div>
-            <h2>Commande #{confirmedId} confirmée !</h2>
+            <h2>Commande #{confirmedId} créée — paiement requis</h2>
             <p>
-              {confirmedMethod === "mobile_money"
-                ? "Cliquez sur « Payer maintenant » ci-dessous pour finaliser votre paiement Mobile Money."
-                : "Paiement à la livraison — nous vous contacterons au numéro fourni."}
+              Le paiement Mobile Money est obligatoire. La commande ne sera transmise au vendeur et ne pourra être préparée qu'après confirmation du prestataire. Cliquez sur « Payer maintenant » ci-dessous.
             </p>
             <div className="order-steps">
               <div className="order-step is-active">
                 <span className="order-step-dot"><PackageIcon size={18} /></span>
-                En préparation
+                Paiement requis
               </div>
               <div className="order-step-line" />
               <div className="order-step">
@@ -197,7 +225,7 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId, co
                   Toutes ({orders.length})
                 </button>
                 <button className={`vendor-filter-btn ${orderFilter === "preparation" ? "active" : ""}`} onClick={() => setOrderFilter("preparation")}>
-                  En préparation ({countBy("preparation")})
+                  Paiement requis ({countBy("preparation")})
                 </button>
                 <button className={`vendor-filter-btn ${orderFilter === "shipped" ? "active" : ""}`} onClick={() => setOrderFilter("shipped")}>
                   Expédiées ({countBy("shipped")})
@@ -234,11 +262,23 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId, co
                       <MapPinIcon size={14} /> {order.shipping_address}
                     </span>
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      {order.payment_method === "mobile_money" ? <><SmartphoneIcon size={14} /> Mobile Money</> : <><CreditCardIcon size={14} /> À la livraison</>}
+                      {order.payment_method === "mobile_money" ? <><SmartphoneIcon size={14} /> Mobile Money</> : <><CreditCardIcon size={14} /> Espèces — ancienne commande</>}
                     </span>
                   </div>
 
-                  {order.payment_method === "mobile_money" && order.status === "pending" && (
+                  {order.payment_method === "mobile_money" && order.status === "pending" && order.payment_status !== "paid" && order.has_initiated_payment && (
+                    <div className="payment-status-note" style={{ marginTop: 10, padding: 10, borderRadius: 8, background: "#fff7ed", color: "#9a3412", fontSize: "0.82rem" }}>
+                      Une tentative Mobile Money est en cours de vérification. Ne relancez pas le paiement tant que le prestataire n'a pas communiqué son statut final.
+                    </div>
+                  )}
+
+                  {order.payment_method === "mobile_money" && order.status === "pending" && order.payment_status !== "paid" && !order.has_initiated_payment && order.payment_window_expired === true && (
+                    <div className="payment-status-note" style={{ marginTop: 10, padding: 10, borderRadius: 8, background: "#fff7ed", color: "#9a3412", fontSize: "0.82rem" }}>
+                      La session de paiement a expiré. Cette commande ne peut plus être payée ; créez une nouvelle commande.
+                    </div>
+                  )}
+
+                  {order.payment_method === "mobile_money" && order.status === "pending" && order.payment_status !== "paid" && !order.has_initiated_payment && order.payment_window_expired !== true && (
                     <div className="order-actions" style={{ marginTop: 10 }}>
                       <button
                         className="btn btn-primary"

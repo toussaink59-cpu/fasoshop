@@ -11,8 +11,8 @@ import { sendOrderDeliveredEmail } from "@/lib/email/orders";
 //   - livraison -> delivered (idempotent)
 //   - Mobile Money : les fonds passent à "released" après confirmation
 //     du paiement et de la livraison ; le retrait sera demandé manuellement
-//   - Espèces (COD) : la ligne passe en "cod_pending" pour traitement
-//     administratif (le vendeur a déjà encaissé)
+//   - Anciennes commandes COD : conservent leur traitement historique
+//     "cod_pending" ; aucune nouvelle commande COD ne peut être créée.
 export async function POST(request, { params }) {
   if (!sameOrigin(request)) return Response.json({ error: "Origine non autorisée." }, { status: 403 });
   let user;
@@ -160,7 +160,7 @@ export async function POST(request, { params }) {
           title: `Livraison confirmée #${orderId}`,
           body: result.payoutReleased
             ? "Le client a confirmé la réception. Vos fonds sont libérés ; vous pouvez demander un retrait depuis votre espace Revenus."
-            : "Le client a confirmé la réception (paiement à la livraison)",
+            : "Ancienne commande COD : réception confirmée, commission historique à régulariser",
           link: "/vendor/orders",
           data: { orderId: Number(orderId), shopId: Number(shopId) },
         });

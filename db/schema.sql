@@ -1,6 +1,6 @@
 -- =====================================================
 -- KIMOXA — schema.sql : SOURCE DE VÉRITÉ
--- Consolidé le 2026-09-22 à partir de Neon + migrations 001 à 038
+-- Consolidé le 2026-12-08 à partir de Neon + migrations 001 à 040
 -- + migration 001 intégrée (marquée [M001])
 -- + migrations 002 à 038 intégrées selon l'état canonique du projet
 -- Règle : tout changement futur = fichier dans migrations/
@@ -140,7 +140,7 @@ CREATE TABLE orders (
   created_at TIMESTAMP NOT NULL DEFAULT now(),
   shipping_address TEXT,
   phone VARCHAR,
-  payment_method VARCHAR NOT NULL DEFAULT 'cod',
+  payment_method VARCHAR NOT NULL DEFAULT 'mobile_money',
   delivery_fee NUMERIC NOT NULL DEFAULT 0,
   delivery_method TEXT NOT NULL DEFAULT 'delivery',
   fulfilled_by TEXT NOT NULL DEFAULT 'kimoxa',
@@ -160,6 +160,30 @@ CREATE INDEX idx_orders_buyer_id ON orders(buyer_id);
 CREATE INDEX idx_orders_status ON orders(status);
 CREATE INDEX idx_orders_created_at ON orders(created_at DESC);
 CREATE INDEX idx_orders_expires_at ON orders(expires_at) WHERE status = 'pending';
+
+-- Les nouvelles commandes doivent toujours être payées en ligne.
+-- Les lignes historiques COD restent consultables, mais ne peuvent plus
+-- être créées ni basculer vers COD par un UPDATE de payment_method.
+CREATE OR REPLACE FUNCTION public.enforce_online_only_new_orders()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $
+BEGIN
+  IF NEW.payment_method IS DISTINCT FROM 'mobile_money' THEN
+    RAISE EXCEPTION
+      'KIMOXA: Mobile Money is required for all new orders'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+DROP TRIGGER IF EXISTS trg_orders_online_payment_only ON public.orders;
+CREATE TRIGGER trg_orders_online_payment_only
+BEFORE INSERT OR UPDATE OF payment_method
+ON public.orders
+FOR EACH ROW
+EXECUTE FUNCTION public.enforce_online_only_new_orders();
 
 -- ---------- ORDER ITEMS ----------
 CREATE TABLE order_items (

@@ -167,7 +167,7 @@ export default function VendorOrdersPage() {
         <div className="panel" style={{ marginBottom: 16, background: "var(--info-soft)", borderColor: "transparent" }}>
           <div className="panel-body" style={{ display: "flex", alignItems: "center", gap: 10, fontSize: "0.85rem", color: "var(--info)" }}>
             <LockIcon size={16} />
-            <span>Règle Kimoxa : vous marquez « Expédiée », <strong>le client confirme la réception</strong>. Le paiement vous est libéré après confirmation client (Mobile Money) ou selon votre reversement (espèces).</span>
+            <span>Règle KIMOXA : les nouvelles commandes apparaissent ici uniquement après confirmation du paiement par le prestataire. Vous marquez « Expédiée », puis le client confirme la réception ; le reversement est libéré ensuite, après contrôle des conditions financières.</span>
           </div>
         </div>
 
@@ -243,8 +243,8 @@ export default function VendorOrdersPage() {
                   )}
                   <span>
                     {o.payment_method === "mobile_money"
-                      ? <><SmartphoneIcon size={14} /> Mobile Money</>
-                      : <><BanknoteIcon size={14} /> Paiement à la livraison</>}
+                      ? <><SmartphoneIcon size={14} /> Mobile Money payé</>
+                      : <><BanknoteIcon size={14} /> Ancienne commande — espèces</>}
                   </span>
                 </div>
 

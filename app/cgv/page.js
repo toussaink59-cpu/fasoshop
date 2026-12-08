@@ -15,7 +15,7 @@ export default function CgvPage() {
       <div className="woven-strip" />
       <div className="content" style={{ maxWidth: 760, margin: "0 auto", paddingBottom: 90 }}>
         <h1 style={{ fontSize: "1.5rem", marginTop: 24 }}>Conditions Générales de Vente</h1>
-        <p style={{ color: "var(--ink-400)", fontSize: "0.82rem" }}>Dernière mise à jour : 28 août 2026</p>
+        <p style={{ color: "var(--ink-400)", fontSize: "0.82rem" }}>Dernière mise à jour : 8 décembre 2026</p>
         <div style={{ fontSize: "0.92rem", lineHeight: 1.75, color: "var(--ink-600, #444)" }}>
           <h2>1. Objet</h2>
           <p>Les présentes CGV encadrent la vente de produits sur la plateforme Kimoxa entre vendeurs vérifiés et acheteurs.</p>
@@ -27,7 +27,7 @@ export default function CgvPage() {
           <p>Les prix affichés sont en francs CFA (XOF) toutes taxes comprises. Les frais de livraison éventuels sont indiqués avant validation finale de la commande.</p>
 
           <h2>4. Modalités de paiement</h2>
-          <p>Les paiements s'effectuent par Mobile Money (Orange Money, Moov Money) via notre prestataire de paiement agréé, ou en espèces à la livraison lorsque cette option est proposée par le vendeur.</p>
+          <p>Toute nouvelle commande doit être réglée à l'avance par Mobile Money (Orange Money ou Moov Money) via le prestataire de paiement proposé sur la plateforme. Le paiement à la livraison et le règlement en espèces ne sont pas acceptés pour les nouvelles commandes. La commande n'est transmise au vendeur qu'après confirmation du paiement par le prestataire.</p>
 
           <h2>5. Séquestre et protection de l'acheteur</h2>
           <p>Les paiements en ligne sont conservés sous séquestre par Kimoxa jusqu'à confirmation de réception par l'acheteur. En l'absence de confirmation explicite, la libération intervient automatiquement 3 jours après expédition. En cas de litige (non-livraison, produit non conforme), l'acheteur peut ouvrir une réclamation via le support WhatsApp dans les 7 jours suivant la réception.</p>

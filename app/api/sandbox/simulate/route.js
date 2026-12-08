@@ -31,6 +31,7 @@ import {
   clientKey,
 } from "@/lib/rate-limit";
 import { getProvider } from "@/lib/payment/provider";
+import { isSandboxEnabledForEnvironment } from "@/lib/payment/financial-guards.mjs";
 import {
   signSandboxPayload,
 } from "@/lib/payment/adapters/sandbox";
@@ -94,19 +95,15 @@ export async function POST(request) {
   // 1. Sandbox explicitement activée
   // =====================================================
 
-  if (
-    process.env.ALLOW_SANDBOX_SIMULATION !== "1"
-  ) {
-    return Response.json(
-      { error: "Not found." },
-      { status: 404 }
-    );
-  }
-
-  // JAMAIS de simulation sandbox en production réelle.
-  if (
-    process.env.NODE_ENV === "production"
-  ) {
+  // En Vercel, NODE_ENV vaut "production" même sur les déploiements Preview.
+  // La sandbox y est admise uniquement si VERCEL_ENV=preview et si les deux
+  // drapeaux d'activation sont explicitement définis. Vercel Production reste bloqué.
+  if (!isSandboxEnabledForEnvironment({
+    nodeEnv: process.env.NODE_ENV,
+    vercelEnv: process.env.VERCEL_ENV,
+    allowSandboxSimulation: process.env.ALLOW_SANDBOX_SIMULATION,
+    allowSandboxInProd: process.env.ALLOW_SANDBOX_IN_PROD,
+  })) {
     return Response.json(
       { error: "Not found." },
       { status: 404 }
