@@ -35,8 +35,12 @@ export default async function globalSetup() {
     // 2. Tokens de confirmation LigdiCash (sans modifier les données historiques).
     try {
       await sql`ALTER TABLE payments ADD COLUMN IF NOT EXISTS provider_token TEXT`;
+      await sql`ALTER TABLE sponsorship_requests ADD COLUMN IF NOT EXISTS duration_days INTEGER NOT NULL DEFAULT 30`;
+      await sql`ALTER TABLE sponsorship_requests ADD COLUMN IF NOT EXISTS price_fcfa INTEGER NOT NULL DEFAULT 2000`;
+      await sql`ALTER TABLE sponsorship_requests ADD COLUMN IF NOT EXISTS payment_id TEXT`;
       await sql`ALTER TABLE sponsorship_requests ADD COLUMN IF NOT EXISTS provider_token TEXT`;
-      console.log("[global-setup] ✓ Colonnes provider_token OK");
+      await sql`CREATE INDEX IF NOT EXISTS idx_sponsorship_requests_payment_id ON sponsorship_requests(payment_id) WHERE payment_id IS NOT NULL`;
+      console.log("[global-setup] ✓ Colonnes et index LigdiCash OK");
     } catch (e) {
       console.warn("[global-setup] ⚠ Colonnes provider_token:", e.message);
     }
