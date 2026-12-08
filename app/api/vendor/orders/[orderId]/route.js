@@ -3,6 +3,7 @@ import { createNotification } from "@/lib/notifications";
 import sql from "@/lib/db";
 import { requireVendor } from "@/lib/authHelpers";
 import { sendOrderShippedEmail } from "@/lib/email/orders";
+import { canShipOrder } from "@/lib/payment/financial-guards.mjs";
 
 // PATCH /api/vendor/orders/:orderId
 // VENDEUR : peut passer preparation → shipped, ou preparation → cancelled.
@@ -42,10 +43,25 @@ export async function PATCH(request, { params }) {
 
       // 2) Commande existe et non annulée
       const [order] = await tx`
-        SELECT id, status FROM orders WHERE id = ${orderId}
+        SELECT id, status, payment_method, payment_status FROM orders WHERE id = ${orderId} FOR UPDATE
       `;
       if (!order) return { error: "Commande introuvable.", status: 404 };
       if (order.status === "cancelled") return { error: "Commande annulée.", status: 400 };
+
+      if (status === "shipped" && order.payment_method === "mobile_money") {
+        const [successfulPayment] = await tx`
+          SELECT id
+          FROM payments
+          WHERE order_id = ${orderId} AND status = 'success'
+          LIMIT 1
+        `;
+        if (!canShipOrder(order, Boolean(successfulPayment))) {
+          return {
+            error: "Cette commande Mobile Money ne peut être expédiée qu'après confirmation du paiement.",
+            status: 409,
+          };
+        }
+      }
 
       // 3) État actuel sous-commande
       const [current] = await tx`

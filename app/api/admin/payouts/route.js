@@ -45,7 +45,7 @@ export async function GET(request) {
       SELECT l.id, l.order_id, l.shop_id,
              s.name AS shop_name,
              s.mobile_money_number,
-             s.mobile_money_provider,
+             COALESCE(s.mobile_money_provider, s.mobile_money_operator) AS mobile_money_provider,
              v.full_name AS vendor_name, v.phone AS vendor_phone,
              l.gross_amount, l.commission_amount, l.payout_amount,
              l.payout_status, l.payout_released_at, l.payout_paid_at,

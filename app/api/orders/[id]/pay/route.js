@@ -2,15 +2,14 @@
 import sql from "@/lib/db";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { getProvider } from "@/lib/payment/provider";
+import { getExistingPaymentAttemptState, isProviderInitiationFailureRetryable } from "@/lib/payment/financial-guards.mjs";
 
 // POST /api/orders/[id]/pay
-// Initie un paiement en ligne via le fournisseur actif (Ligdicash / CinetPay / Sandbox).
-// Architecture agnostique : switch via PAYMENT_PROVIDER env var.
+// Réserve une seule tentative active par commande avant tout appel réseau au fournisseur.
 export async function POST(request, { params }) {
   const userId = request.headers.get("x-user-id");
   const { id: orderId } = await params;
 
- // 1) Rate limit : max 3 initiations par minute par utilisateur
   const key = `pay:${userId}:${clientKey(request)}`;
   if (!(await rateLimit(key, { limit: 3, windowMs: 60_000 }))) {
     return Response.json(
@@ -20,82 +19,146 @@ export async function POST(request, { params }) {
   }
 
   try {
- // 2) Vérifications strictes dans une seule requête
-    const [order] = await sql`
-      SELECT id, buyer_id, total, status, payment_method, phone, expires_at
-      FROM orders
-      WHERE id = ${orderId}
-    `;
-
-    if (!order || String(order.buyer_id) !== String(userId)) {
-      return Response.json({ error: "Commande introuvable." }, { status: 404 });
-    }
-    if (order.payment_method !== "mobile_money") {
-      return Response.json(
-        { error: "Cette commande n'est pas configurée pour un paiement en ligne." },
-        { status: 400 }
-      );
-    }
-    if (order.status !== "pending") {
-      return Response.json(
-        { error: "Cette commande a déjà été traitée." },
-        { status: 400 }
-      );
-    }
-    if (order.expires_at && new Date(order.expires_at) < new Date()) {
-      return Response.json(
-        { error: "Cette commande a expiré. Veuillez en créer une nouvelle." },
-        { status: 400 }
-      );
-    }
-
- // 3) Obtient l'adaptateur actif
     const { name: providerName, adapter } = getProvider();
-
- // 4) transaction_id unique (idempotence côté webhook garantie par contrainte UNIQUE)
-    const transactionId = `KMX-${order.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const baseUrl = process.env.APP_BASE_URL || new URL(request.url).origin;
 
- // 5) Appel à l'adaptateur
-    const { paymentUrl, providerData } = await adapter.initiate({
-      transactionId,
-      amount: order.total,
-      description: `Commande Kimoxa #${order.id}`,
-      customerPhoneNumber: order.phone,
-      notifyUrl: `${baseUrl}/api/payments/${providerName}/webhook`,
- // CORRECTION : retour vers ?paid=XX pour afficher la bannière verte "Paiement réussi"
-      returnUrl: `${baseUrl}/orders?paid=${order.id}`,
-      orderId: order.id,
+    // Le verrou sur la commande sérialise deux initiations concurrentes.
+    // La ligne payments est créée avant le réseau : une réponse perdue ne permet
+    // donc pas de créer aveuglément une seconde session fournisseur.
+    const reservation = await sql.begin(async (tx) => {
+      const [order] = await tx`
+        SELECT id, buyer_id, total, status, payment_status, payment_method, phone, expires_at
+        FROM orders
+        WHERE id = ${orderId}
+        FOR UPDATE
+      `;
+
+      if (!order || String(order.buyer_id) !== String(userId)) {
+        return { error: "Commande introuvable.", status: 404 };
+      }
+      if (order.payment_method !== "mobile_money") {
+        return {
+          error: "Cette commande n'est pas configurée pour un paiement en ligne.",
+          status: 400,
+        };
+      }
+      if (order.status !== "pending" || order.payment_status === "paid") {
+        return { error: "Cette commande a déjà été traitée.", status: 409 };
+      }
+      if (order.expires_at && new Date(order.expires_at) < new Date()) {
+        return {
+          error: "Cette commande a expiré. Veuillez en créer une nouvelle.",
+          status: 400,
+        };
+      }
+
+      const payments = await tx`
+        SELECT id, status
+        FROM payments
+        WHERE order_id = ${order.id}
+        ORDER BY created_at DESC, id DESC
+      `;
+      const attemptState = getExistingPaymentAttemptState(payments);
+
+      if (attemptState === "already_paid") {
+        return { error: "Cette commande possède déjà un paiement confirmé.", status: 409 };
+      }
+      if (attemptState === "in_progress") {
+        return {
+          error: "Une tentative de paiement est déjà en cours ou doit être vérifiée. Ne relancez pas le paiement.",
+          status: 409,
+          paymentPendingReview: true,
+        };
+      }
+
+      const transactionId = `KMX-${order.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const [payment] = await tx`
+        INSERT INTO payments (order_id, provider, transaction_id, status, amount, raw_response)
+        VALUES (
+          ${order.id},
+          ${providerName},
+          ${transactionId},
+          'initiated',
+          ${order.total},
+          ${JSON.stringify({ initiation_state: "reserved" })}::jsonb
+        )
+        RETURNING id, order_id, transaction_id, amount
+      `;
+
+      await tx`
+        INSERT INTO security_audit_log (user_id, action, resource_type, resource_id, ip_address)
+        VALUES (${userId}, 'payment_initiated', 'payment', ${order.id}, ${clientKey(request)})
+      `.catch(() => {});
+
+      return { payment, customerPhoneNumber: order.phone };
     });
 
-    if (!paymentUrl) {
-      throw new Error("Le fournisseur n'a pas retourné d'URL de paiement.");
+    if (reservation.error) {
+      return Response.json(
+        { error: reservation.error, paymentPendingReview: reservation.paymentPendingReview || false },
+        { status: reservation.status }
+      );
     }
 
- // 6) INSERT du payment (transaction_id UNIQUE protège contre les doublons)
+    const payment = reservation.payment;
+    const customerPhoneNumber = reservation.customerPhoneNumber;
+    let initiation;
+
+    try {
+      initiation = await adapter.initiate({
+        transactionId: payment.transaction_id,
+        amount: payment.amount,
+        description: `Commande Kimoxa #${payment.order_id}`,
+        customerPhoneNumber,
+        notifyUrl: `${baseUrl}/api/payments/${providerName}/webhook`,
+        returnUrl: `${baseUrl}/orders?paid=${payment.order_id}`,
+        orderId: payment.order_id,
+      });
+
+      if (!initiation?.paymentUrl) {
+        throw new Error("Le fournisseur n'a pas retourné d'URL de paiement.");
+      }
+    } catch (initiationError) {
+      // Seul un refus certain libère la tentative. Une coupure réseau/5xx
+      // peut survenir après acceptation côté fournisseur : elle reste verrouillée.
+      const safeToRetry = isProviderInitiationFailureRetryable(initiationError);
+      await sql`
+        UPDATE payments
+        SET
+          status = CASE WHEN ${safeToRetry} THEN 'failed' ELSE status END,
+          raw_response = ${JSON.stringify({
+            initiation_state: safeToRetry ? "provider_rejected" : "provider_response_unconfirmed",
+            error_name: initiationError?.name || "ProviderError",
+          })}::jsonb,
+          updated_at = NOW()
+        WHERE id = ${payment.id} AND status = 'initiated'
+      `.catch(() => {});
+
+      console.error("[orders/pay] Initiation fournisseur non confirmée:", initiationError);
+      return Response.json(
+        {
+          error: safeToRetry
+            ? "Le fournisseur a refusé l'initialisation. Vous pouvez réessayer."
+            : "La réponse du fournisseur n'a pas pu être confirmée. Ne relancez pas le paiement et contactez le support.",
+          paymentPendingReview: !safeToRetry,
+          retryAllowed: safeToRetry,
+        },
+        { status: 502 }
+      );
+    }
+
     await sql`
-      INSERT INTO payments (order_id, provider, transaction_id, status, amount, raw_response)
-      VALUES (
-        ${order.id},
-        ${providerName},
-        ${transactionId},
-        'initiated',
-        ${order.total},
-        ${JSON.stringify(providerData)}::jsonb
-      )
+      UPDATE payments
+      SET raw_response = ${JSON.stringify(initiation.providerData || {})}::jsonb,
+          updated_at = NOW()
+      WHERE id = ${payment.id} AND status = 'initiated'
     `;
 
- // 7) Audit log
-    await sql`
-      INSERT INTO security_audit_log (user_id, action, resource_type, resource_id, ip_address)
-      VALUES (${userId}, 'payment_initiated', 'payment', ${order.id}, ${clientKey(request)})
-    `.catch(() => {});
-
-    return Response.json({ paymentUrl, provider: providerName });
+    return Response.json({ paymentUrl: initiation.paymentUrl, provider: providerName });
   } catch (err) {
     console.error("[orders/pay] Erreur initiation paiement:", err);
     return Response.json(
-      { error: err.message || "Erreur lors de l'initiation du paiement." },
+      { error: "Impossible de préparer le paiement. Contactez le support avant de réessayer." },
       { status: 500 }
     );
   }

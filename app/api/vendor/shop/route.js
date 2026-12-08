@@ -87,6 +87,9 @@ export async function PATCH(request) {
       }
       fields.push(`mobile_money_number = $${idx++}`);
       values.push(cleaned);
+      if (mobileMoneyOperator === undefined) {
+        fields.push("mobile_money_provider = COALESCE(mobile_money_provider, mobile_money_operator)");
+      }
     }
 
     if (mobileMoneyOperator !== undefined) {
@@ -94,6 +97,8 @@ export async function PATCH(request) {
         return NextResponse.json({ error: "Opérateur invalide" }, { status: 400 });
       }
       fields.push(`mobile_money_operator = $${idx++}`);
+      values.push(mobileMoneyOperator);
+      fields.push('mobile_money_provider = ' + String.fromCharCode(36) + idx++);
       values.push(mobileMoneyOperator);
     }
 
