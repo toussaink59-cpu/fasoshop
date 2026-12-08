@@ -94,10 +94,10 @@ export async function POST(request) {
             type: release === "released" ? 'payout_released' : 'order_delivered',
             title: release === "released"
               ? 'Reversement libéré — ' + Number(ledger?.payout_amount || 0).toLocaleString('fr-FR') + ' FCFA'
-              : 'Livraison confirmée (espèces)',
+              : 'Ancienne commande COD : livraison confirmée',
             body: release === "released"
               ? "Vos gains sont disponibles dans l'onglet Revenus"
-              : "Paiement à collecter à la livraison (COD)",
+              : "Ancienne commande réglée en espèces : commission historique à régulariser",
             link: '/vendor/revenue',
             data: { orderId: r.order_id, shopId: r.shop_id },
           });
