@@ -142,3 +142,16 @@ WHERE pr.status IN ('pending', 'approved')
     FROM shop_commission_ledger l
     WHERE l.payout_request_id = pr.id
   );
+
+
+-- Les demandes rejetées par la réconciliation ne doivent pas immobiliser
+-- les lignes de ledger : elles redeviennent éligibles à une nouvelle demande
+-- si les conditions métier restent satisfaites.
+UPDATE shop_commission_ledger l
+SET payout_request_id = NULL
+WHERE l.payout_request_id IN (
+  SELECT id
+  FROM payout_requests
+  WHERE status = 'rejected'
+    AND admin_notes LIKE 'Demande à renouveler:%'
+);
