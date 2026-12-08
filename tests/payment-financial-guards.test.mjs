@@ -4,6 +4,8 @@ import {
   canShipOrder,
   getExistingPaymentAttemptState,
   getSuccessfulPaymentOrderOutcome,
+  getVendorCancellationBlockReason,
+  isSupportedOrderPaymentMethod,
   normalizeMobileMoneyProvider,
   normalizeProviderEventStatus,
   isProviderInitiationFailureRetryable,
@@ -79,4 +81,39 @@ test("un statut fournisseur inconnu reste inconnu, jamais transformé en échec"
 test("seul un refus explicite permet de réessayer l'initiation", () => {
   assert.equal(isProviderInitiationFailureRetryable({ safeToRetry: true }), true);
   assert.equal(isProviderInitiationFailureRetryable(new Error("network timeout")), false);
+});
+
+test("seul Mobile Money est accepté pour les nouvelles commandes", () => {
+  assert.equal(isSupportedOrderPaymentMethod("mobile_money"), true);
+  assert.equal(isSupportedOrderPaymentMethod("cod"), false);
+  assert.equal(isSupportedOrderPaymentMethod("COD"), false);
+});
+
+test("une commande déjà payée ne peut pas être annulée par le vendeur", () => {
+  assert.equal(
+    getVendorCancellationBlockReason({ payment_status: "paid" }),
+    "payment_confirmed"
+  );
+});
+
+test("une tentative fournisseur en cours bloque l'annulation vendeur", () => {
+  assert.equal(
+    getVendorCancellationBlockReason({
+      payment_status: "pending",
+      hasSuccessfulPayment: false,
+      hasInitiatedPayment: true,
+    }),
+    "payment_in_progress"
+  );
+});
+
+test("une tentative explicitement échouée ne bloque pas l'annulation vendeur", () => {
+  assert.equal(
+    getVendorCancellationBlockReason({
+      payment_status: "pending",
+      hasSuccessfulPayment: false,
+      hasInitiatedPayment: false,
+    }),
+    null
+  );
 });

@@ -3,7 +3,7 @@ import { createNotification } from "@/lib/notifications";
 import sql from "@/lib/db";
 import { requireVendor } from "@/lib/authHelpers";
 import { sendOrderShippedEmail } from "@/lib/email/orders";
-import { canShipOrder } from "@/lib/payment/financial-guards.mjs";
+import { canShipOrder, getVendorCancellationBlockReason } from "@/lib/payment/financial-guards.mjs";
 
 // PATCH /api/vendor/orders/:orderId
 // VENDEUR : peut passer preparation → shipped, ou preparation → cancelled.
@@ -47,6 +47,35 @@ export async function PATCH(request, { params }) {
       `;
       if (!order) return { error: "Commande introuvable.", status: 404 };
       if (order.status === "cancelled") return { error: "Commande annulée.", status: 400 };
+
+      // Une commande payée ou une tentative fournisseur encore active ne peut
+      // pas être annulée par le vendeur sans processus de remboursement sécurisé.
+      if (status === "cancelled") {
+        const paymentRows = await tx`
+          SELECT status
+          FROM payments
+          WHERE order_id = ${orderId}
+            AND status IN ('initiated', 'success')
+        `;
+        const blockReason = getVendorCancellationBlockReason({
+          payment_status: order.payment_status,
+          hasSuccessfulPayment: paymentRows.some((payment) => payment.status === "success"),
+          hasInitiatedPayment: paymentRows.some((payment) => payment.status === "initiated"),
+        });
+
+        if (blockReason === "payment_confirmed") {
+          return {
+            error: "Cette commande a déjà été payée. Son annulation vendeur est bloquée jusqu'à la disponibilité d'un processus de remboursement sécurisé. Contactez l'administration.",
+            status: 409,
+          };
+        }
+        if (blockReason === "payment_in_progress") {
+          return {
+            error: "Un paiement Mobile Money est encore en cours. Attendez le statut final du prestataire avant toute annulation.",
+            status: 409,
+          };
+        }
+      }
 
       if (status === "shipped" && order.payment_method === "mobile_money") {
         const [successfulPayment] = await tx`
