@@ -58,11 +58,21 @@ Ne pas modifier les variables Production pendant les essais. Le simulateur KIMOX
 
 Après chaque test, vérifier en base `payments.status`, `orders.payment_status`, `orders.status`, `shop_commission_ledger` et `security_audit_log`. Vérifier aussi que le vendeur ne voit et ne prépare jamais une commande non confirmée.
 
-## 5. Point technique encore à terminer : réconciliation des paiements pending
+## 5. Réconciliation périodique des paiements pending
 
-Le callback est le flux principal, mais la checklist officielle LigdiCash demande un mécanisme de fallback qui interroge périodiquement `confirm` pour les transactions restées `pending` après quelques minutes, en utilisant toujours le token enregistré à la création. Ce polling doit s'arrêter après une durée bornée (par exemple 24 h) sans convertir automatiquement le statut en échec.
+La route `/api/cron/reconcile-ligdicash` est ajoutée pour rattraper les notifications absentes ou tardives. Elle appelle le même endpoint webhook que le callback public : elle ne modifie jamais directement le statut financier et réutilise le token stocké côté serveur.
 
-**Ce mécanisme de réconciliation périodique n'est pas encore implémenté dans cette branche.** Il reste un critère bloquant avant le feu vert Production. Le rythme du planificateur devra être compatible avec le plan Vercel utilisé; ne pas ajouter une fréquence Cron qui ferait échouer le déploiement sur un plan qui ne la permet pas.
+Cadence progressive :
+- première vérification après 2 minutes ;
+- toutes les 5 minutes pendant la première heure ;
+- toutes les 30 minutes jusqu'à 24 heures ;
+- une fois par jour ensuite, tant que la transaction reste ouverte.
+
+Un statut `pending` reste en attente sans limite arbitraire et peut encore être confirmé par un callback ultérieur. Aucune nouvelle facture n'est créée automatiquement. Une transaction qui reste irrésolue au-delà de plusieurs jours nécessite une revue support ; elle n'est pas déclarée échouée par simple expiration locale.
+
+Le planificateur Vercel Schedules est configuré toutes les 15 minutes avec 15 minutes de jitter sur l'équipe Hobby. Il est protégé par `CRON_SECRET` et reste inactif tant que `PAYMENT_PROVIDER` n'est pas `ligdicash`. Sa fréquence réelle est moins précise qu'un plan Pro ; ce mécanisme est un filet de rattrapage, pas un remplacement du callback fournisseur.
+
+La route et la migration 042 sont maintenant présentes dans la branche. Leur validation d'exécution dépend encore de la migration sur une branche Neon de test et des essais avec les identifiants temporaires d'intégration.
 
 ## 6. Conditions du passage en Production
 
