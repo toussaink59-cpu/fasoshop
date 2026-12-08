@@ -8,18 +8,22 @@
 ALTER TABLE shop_commission_ledger
   ADD COLUMN IF NOT EXISTS payout_request_id INTEGER;
 
-DO $$
+CREATE UNIQUE INDEX IF NOT EXISTS idx_payout_requests_id_shop
+  ON payout_requests(id, shop_id);
+
+DO $
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
-    WHERE conname = 'shop_commission_ledger_payout_request_fk'
+    WHERE conname = 'shop_commission_ledger_payout_request_shop_fk'
   ) THEN
     ALTER TABLE shop_commission_ledger
-      ADD CONSTRAINT shop_commission_ledger_payout_request_fk
-      FOREIGN KEY (payout_request_id) REFERENCES payout_requests(id);
+      ADD CONSTRAINT shop_commission_ledger_payout_request_shop_fk
+      FOREIGN KEY (payout_request_id, shop_id)
+      REFERENCES payout_requests(id, shop_id);
   END IF;
 END
-$$;
+$;
 
 CREATE INDEX IF NOT EXISTS idx_ledger_payout_request
   ON shop_commission_ledger(payout_request_id)
