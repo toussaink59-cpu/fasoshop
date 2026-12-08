@@ -11,7 +11,8 @@ export async function GET() {
     }
 
     const rows = await sql`
-      SELECT * FROM shops WHERE vendor_id = ${user.id} LIMIT 1
+      SELECT s.*, COALESCE(s.mobile_money_provider, s.mobile_money_operator) AS mobile_money_provider
+      FROM shops s WHERE s.vendor_id = ${user.id} LIMIT 1
     `;
 
     return NextResponse.json({ shop: rows[0] || null });
@@ -85,15 +86,20 @@ export async function PATCH(request) {
       if (!/^\d{8,15}$/.test(cleaned)) {
         return NextResponse.json({ error: "Numéro Mobile Money invalide (8-15 chiffres)" }, { status: 400 });
       }
-      fields.push(`mobile_money_number = $${idx++}`);
+      fields.push(`mobile_money_number = ${idx++}`);
       values.push(cleaned);
+      if (mobileMoneyOperator === undefined) {
+        fields.push("mobile_money_provider = COALESCE(mobile_money_provider, mobile_money_operator)");
+      }
     }
 
     if (mobileMoneyOperator !== undefined) {
       if (!["orange_money", "moov_money"].includes(mobileMoneyOperator)) {
         return NextResponse.json({ error: "Opérateur invalide" }, { status: 400 });
       }
-      fields.push(`mobile_money_operator = $${idx++}`);
+      fields.push(`mobile_money_operator = ${idx++}`);
+      values.push(mobileMoneyOperator);
+      fields.push(`mobile_money_provider = ${idx++}`);
       values.push(mobileMoneyOperator);
     }
 
