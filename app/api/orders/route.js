@@ -104,8 +104,10 @@ export async function POST(request) {
 
   // === Résolution des produits avec stock réel ===
   const products = await sql`
-    SELECT p.id, p.price, p.stock_quantity, p.name, p.shop_id, p.status
+    SELECT p.id, p.price, p.stock_quantity, p.name, p.shop_id, p.status,
+           s.vendor_id
     FROM products p
+    JOIN shops s ON s.id = p.shop_id
     WHERE p.id = ANY(${productIds}::int[])
   `;
 
