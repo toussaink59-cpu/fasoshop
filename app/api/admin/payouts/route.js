@@ -1,6 +1,5 @@
 import sql from "@/lib/db";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
-import { payoutMode } from "@/lib/payouts";
 import { adminGuard } from "@/lib/adminAuth";
 
 const MAX_RESULTS_PER_PAGE = 100;
@@ -75,7 +74,9 @@ export async function GET(request) {
       JOIN orders o ON o.id = c.order_id
       LEFT JOIN shops s ON s.id = c.shop_id
       LEFT JOIN shop_commission_ledger l
-        ON l.order_id = c.order_id AND (c.shop_id IS NULL OR l.shop_id = c.shop_id)
+        ON c.shop_id IS NOT NULL
+       AND l.order_id = c.order_id
+       AND l.shop_id = c.shop_id
       WHERE (l.delivery_status = 'delivered' OR (c.shop_id IS NULL AND o.status = 'delivered'))
         AND o.payment_status = 'paid'
         AND o.status <> 'cancelled'
@@ -94,7 +95,7 @@ export async function GET(request) {
       VALUES (${userId}, 'view_payouts', 'payout', ${clientKey(request)})
     `.catch(() => {});
 
-    return Response.json({ payouts, couriers, limit, offset, payoutMode: payoutMode() });
+    return Response.json({ payouts, couriers, limit, offset, payoutMode: "manual" });
   } catch (err) {
     console.error("[admin/payouts GET]", err.message);
     return Response.json({ error: "Impossible de charger les payouts." }, { status: 500 });
