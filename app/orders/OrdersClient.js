@@ -119,13 +119,12 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId, co
       <SiteHeader initialUser={initialUser} categories={categories} />
       <div className="orders-wrap">
 
-        {paidId && (
+        {paidId && orders.some((o) => String(o.id) === String(paidId) && o.payment_status === "paid" && o.has_successful_payment === true && o.status !== "cancelled") && (
           <div className="order-confirm-banner" style={{ background: "#e8f5e9", borderColor: "#2e7d32" }}>
             <div className="order-confirm-icon" style={{ color: "#2e7d32", display: "inline-flex" }}><CheckCircleIcon size={32} /></div>
-            <h2>Paiement réussi !</h2>
+            <h2>Paiement confirmé !</h2>
             <p>
-              Merci ! Votre paiement Mobile Money de la commande #{paidId} a bien été reçu.
-              Elle passe en préparation — vous serez notifié à chaque étape.
+              Le prestataire a confirmé le paiement de la commande #{paidId}. Elle peut maintenant être transmise au vendeur pour préparation.
             </p>
             <div className="order-steps">
               <div className="order-step is-active">
@@ -146,14 +145,32 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId, co
           </div>
         )}
 
+        {paidId && orders.some((o) => String(o.id) === String(paidId) && o.payment_status === "paid" && o.has_successful_payment === true && o.status === "cancelled") && (
+          <div className="order-confirm-banner" style={{ background: "#fff7ed", borderColor: "#fdba74" }}>
+            <div className="order-confirm-icon" style={{ color: "#c2410c", display: "inline-flex" }}><CreditCardIcon size={32} /></div>
+            <h2>Paiement reçu — vérification nécessaire</h2>
+            <p>
+              Le prestataire a confirmé un paiement pour la commande #{paidId}, mais la commande est annulée. L'équipe KIMOXA doit vérifier la situation. Aucun nouveau paiement ne doit être effectué.
+            </p>
+          </div>
+        )}
+
+        {paidId && !orders.some((o) => String(o.id) === String(paidId) && o.payment_status === "paid" && o.has_successful_payment === true) && (
+          <div className="order-confirm-banner" style={{ background: "#fff7ed", borderColor: "#fdba74" }}>
+            <div className="order-confirm-icon" style={{ color: "#c2410c", display: "inline-flex" }}><CreditCardIcon size={32} /></div>
+            <h2>Paiement en attente de confirmation</h2>
+            <p>
+              Le retour de la page de paiement ne confirme pas à lui seul l'encaissement. KIMOXA attend la confirmation sécurisée du prestataire. Ne relancez pas le paiement ; actualisez cette page dans un instant.
+            </p>
+          </div>
+        )}
+
         {confirmedId && (
           <div className="order-confirm-banner">
             <div className="order-confirm-icon" style={{ color: "var(--gold-600)", display: "inline-flex" }}><CheckCircleIcon size={32} /></div>
-            <h2>Commande #{confirmedId} confirmée !</h2>
+            <h2>Commande #{confirmedId} créée — paiement requis</h2>
             <p>
-              {confirmedMethod === "mobile_money"
-                ? "Cliquez sur « Payer maintenant » ci-dessous pour finaliser votre paiement Mobile Money."
-                : "Paiement à la livraison — nous vous contacterons au numéro fourni."}
+              Le paiement Mobile Money est obligatoire. La commande ne sera transmise au vendeur et ne pourra être préparée qu'après confirmation du prestataire. Cliquez sur « Payer maintenant » ci-dessous.
             </p>
             <div className="order-steps">
               <div className="order-step is-active">
@@ -234,11 +251,11 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId, co
                       <MapPinIcon size={14} /> {order.shipping_address}
                     </span>
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      {order.payment_method === "mobile_money" ? <><SmartphoneIcon size={14} /> Mobile Money</> : <><CreditCardIcon size={14} /> À la livraison</>}
+                      {order.payment_method === "mobile_money" ? <><SmartphoneIcon size={14} /> Mobile Money</> : <><CreditCardIcon size={14} /> Espèces — ancienne commande</>}
                     </span>
                   </div>
 
-                  {order.payment_method === "mobile_money" && order.status === "pending" && (
+                  {order.payment_method === "mobile_money" && order.status === "pending" && order.payment_status !== "paid" && (
                     <div className="order-actions" style={{ marginTop: 10 }}>
                       <button
                         className="btn btn-primary"
