@@ -7,8 +7,8 @@ import {
 } from "@/app/components/Icons";
 
 const STEPS = [
-  { Icon: ShoppingCartIcon, title: "1. Vous commandez", text: "Choisissez vos produits et payez par Mobile Money (Orange / Moov) ou à la livraison." },
-  { Icon: LockIcon, title: "2. Kimoxa sécurise votre argent", text: "Votre paiement est gardé sous séquestre par Kimoxa. Le vendeur ne le reçoit pas tant que vous n'avez rien reçu." },
+  { Icon: ShoppingCartIcon, title: "1. Vous commandez", text: "Choisissez vos produits et réglez le total par Mobile Money (Orange Money ou Moov Money). Le vendeur ne reçoit la commande à préparer qu'après confirmation du paiement." },
+  { Icon: LockIcon, title: "2. Kimoxa sécurise votre argent", text: "Votre paiement est conservé sous séquestre par Kimoxa. Le vendeur ne peut pas le retirer avant la confirmation de réception et les contrôles prévus." },
   { Icon: PackageIcon, title: "3. Le vendeur vous livre", text: "Le vendeur prépare et livre votre commande. Vous suivez son avancement en temps réel." },
   { Icon: CheckCircleIcon, title: "4. Vous confirmez la réception", text: "Une fois le colis reçu et vérifié, vous confirmez. Kimoxa libère alors le paiement au vendeur. Sans confirmation de votre part, libération automatique après 3 jours." },
 ];
