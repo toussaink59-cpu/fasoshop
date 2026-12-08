@@ -59,6 +59,10 @@ export default defineConfig({
       PAYMENT_PROVIDER:
         process.env.PAYMENT_PROVIDER || "sandbox",
 
+      // Sandbox autorisée uniquement dans ce serveur de test Playwright.
+      ALLOW_SANDBOX_SIMULATION:
+        process.env.ALLOW_SANDBOX_SIMULATION || "1",
+
       JWT_SECRET:
         process.env.JWT_SECRET || "ci-jwt-secret-e2e",
 
