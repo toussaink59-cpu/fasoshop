@@ -8,6 +8,7 @@ import ServiceWorker from "@/app/components/ServiceWorker";
 import PwaInstallPrompt from "@/app/components/PwaInstallPrompt";
 import WhatsAppFloat from "@/app/components/WhatsAppFloat";
 import NotificationBell from "@/app/components/NotificationBell";
+import EmailVerifyBanner from "@/app/components/EmailVerifyBanner";
 
 // Inter : police principale de toute l'interface.
 const inter = Inter({
@@ -86,6 +87,7 @@ export default function RootLayout({ children }) {
           />
         )}
 
+        <EmailVerifyBanner />
         <ToastProvider>{children}</ToastProvider>
 
         <NotificationBell />

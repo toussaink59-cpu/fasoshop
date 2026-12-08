@@ -5,6 +5,7 @@ import sql from "@/lib/db";
 import { signToken, AUTH_COOKIE_NAME } from "@/lib/auth";
 import { COUNTRIES } from "@/lib/countries";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
+import { sendVerificationEmail } from "@/lib/emailVerification";
 
 // POST /api/auth/register
 // Inscription simple. La pièce d'identité du vendeur est soumise
@@ -109,6 +110,9 @@ export async function POST(request) {
         VALUES (${user.id}, ${shopName.trim()}, 'pending', ${city?.trim() || null}, ${mainCategoryId || null})
       `;
     }
+
+    // Lien de confirmation d'e-mail (n'échoue jamais : un bandeau permet de le renvoyer).
+    await sendVerificationEmail(user);
 
     const token = await signToken({ userId: user.id, role: user.role });
     const response = NextResponse.json({ user }, { status: 201 });

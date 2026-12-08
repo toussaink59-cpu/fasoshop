@@ -59,6 +59,9 @@ const WHITELIST = {
   "/auth/google/callback":
     "OAuth Google callback : échange le code puis définit la session",
 
+  "/auth/verify-email":
+    "Lien reçu par e-mail : public par design, protégé par jeton aléatoire à usage unique + rate-limit",
+
   "/auth/reset-password":
     "Public par design, protégé par token de réinitialisation + rate-limit",
 
