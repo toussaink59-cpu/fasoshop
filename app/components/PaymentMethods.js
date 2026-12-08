@@ -21,10 +21,6 @@ export default function PaymentMethods() {
         <span style={mark("#0066B3")}>M</span>
         <span style={label}><b style={{ color: "#0066B3" }}>moov</b> money</span>
       </span>
-      <span style={card}>
-        <span style={mark("#1DC8FF")}>W</span>
-        <span style={{ ...label, fontWeight: 800, color: "#0AA6C9" }}>wave</span>
-      </span>
     </div>
   );
 }
