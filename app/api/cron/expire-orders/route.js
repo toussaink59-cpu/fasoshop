@@ -12,7 +12,7 @@ export async function POST(request) {
   try {
     const expired = await sql.begin(async (tx) => {
       const orders = await tx`
-        SELECT id FROM orders
+        SELECT id, promo_code FROM orders
         WHERE status = 'pending'
           AND payment_status <> 'paid'
           AND created_at < NOW() - INTERVAL '24 hours'
@@ -30,6 +30,22 @@ export async function POST(request) {
           await tx`
             UPDATE products SET stock_quantity = stock_quantity + ${it.quantity}
             WHERE id = ${it.product_id}
+          `;
+        }
+
+        // La commande n'a jamais été payée : libérer les réservations
+        // de frais livreur et de code promo créées au checkout.
+        await tx`
+          DELETE FROM courier_payouts
+          WHERE order_id = ${o.id}
+            AND status = 'due'
+        `;
+
+        if (o.promo_code) {
+          await tx`
+            UPDATE promo_codes
+            SET used_count = GREATEST(used_count - 1, 0)
+            WHERE code = ${o.promo_code}
           `;
         }
 
