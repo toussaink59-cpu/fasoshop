@@ -75,7 +75,7 @@ WITH ranked_requests AS (
     ROW_NUMBER() OVER (
       PARTITION BY shop_id
       ORDER BY created_at DESC, id DESC
-    ) AS rank
+    ) AS request_rank
   FROM payout_requests
   WHERE status IN ('pending', 'approved')
 ),
