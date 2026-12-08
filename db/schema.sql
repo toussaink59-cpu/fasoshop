@@ -487,10 +487,13 @@ CREATE UNIQUE INDEX idx_payout_requests_one_pending_per_shop
   WHERE status = 'pending';
 CREATE INDEX idx_payout_requests_shop_status
   ON payout_requests(shop_id, status, created_at DESC);
+CREATE UNIQUE INDEX idx_payout_requests_id_shop
+  ON payout_requests(id, shop_id);
 
 ALTER TABLE shop_commission_ledger
-  ADD CONSTRAINT shop_commission_ledger_payout_request_fk
-  FOREIGN KEY (payout_request_id) REFERENCES payout_requests(id);
+  ADD CONSTRAINT shop_commission_ledger_payout_request_shop_fk
+  FOREIGN KEY (payout_request_id, shop_id)
+  REFERENCES payout_requests(id, shop_id);
 CREATE INDEX idx_ledger_payout_request
   ON shop_commission_ledger(payout_request_id)
   WHERE payout_request_id IS NOT NULL;
