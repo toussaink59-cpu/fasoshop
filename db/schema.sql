@@ -215,6 +215,11 @@ CREATE TABLE payments (
   CONSTRAINT payments_status_check CHECK (status IN ('initiated','success','failed'))
 );
 CREATE INDEX idx_payments_order_id ON payments(order_id);
+CREATE INDEX idx_payments_ligdicash_pending_reconcile
+  ON payments(provider_last_checked_at, created_at, id)
+  WHERE provider = 'ligdicash'
+    AND status = 'initiated'
+    AND provider_token IS NOT NULL;
 
 -- ---------- PAYOUTS (DEPRECATED — remplacé par shop_commission_ledger, conservé pour historique) ----------
 CREATE TABLE payouts (
@@ -402,6 +407,11 @@ CREATE TABLE sponsorship_requests (
 );
 CREATE INDEX idx_sponsor_status ON sponsorship_requests(status); -- [M001]
 CREATE INDEX idx_sponsorship_requests_payment_id ON sponsorship_requests(payment_id) WHERE payment_id IS NOT NULL;
+CREATE INDEX idx_sponsorship_ligdicash_pending_reconcile
+  ON sponsorship_requests(provider_last_checked_at, requested_at, id)
+  WHERE status = 'pending'
+    AND payment_id IS NOT NULL
+    AND provider_token IS NOT NULL;
 
 -- ---------- STOCK MOVEMENTS ----------
 CREATE TABLE stock_movements (
