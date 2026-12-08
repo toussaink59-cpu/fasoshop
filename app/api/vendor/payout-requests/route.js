@@ -65,7 +65,8 @@ export async function POST(request) {
     // est ignorée : le serveur détermine les ventes et le solde à retirer.
     const result = await sql.begin(async (tx) => {
       const [shop] = await tx`
-        SELECT id, status, mobile_money_number, mobile_money_provider
+        SELECT id, status, mobile_money_number,
+               COALESCE(mobile_money_provider, mobile_money_operator) AS mobile_money_provider
         FROM shops
         WHERE vendor_id = ${auth.user.id}
         FOR UPDATE
