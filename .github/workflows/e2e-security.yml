@@ -47,6 +47,17 @@ jobs:
 
       - run: npm ci
 
+      # Vérifier l'identité de la branche Neon avant toute migration CI.
+      - name: Verify isolated Neon E2E branch
+        run: node scripts/assert-e2e-database.mjs
+        env:
+          DATABASE_URL: ${{ secrets.E2E_DATABASE_URL }}
+
+      - name: Apply migrations to isolated E2E branch
+        run: npm run db:migrate
+        env:
+          DATABASE_URL: ${{ secrets.E2E_DATABASE_URL }}
+
       - name: Run financial guard unit tests
         run: node --test tests/payment-financial-guards.test.mjs
 

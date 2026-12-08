@@ -93,7 +93,7 @@ function RegisterForm() {
     const data = await res.json();
     setSubmitting(false);
     if (!res.ok) { setError(data.error || "Erreur lors de l'inscription."); return; }
-    router.push(role === "vendor" ? "/vendor/dashboard" : "/");
+    router.push("/verifier-email?statut=attente");
   }
 
   const inputStyle = {

@@ -31,20 +31,20 @@ export async function middleware(request) {
   const isCartRoute = pathname.startsWith("/api/cart");
   const isPromosRoute = pathname.startsWith("/api/promos");
   const isAccountRoute = pathname.startsWith("/api/account");
+  const protectedPageRoots = [
+    "/admin", "/vendor", "/orders", "/checkout", "/account",
+    "/profile", "/favorites", "/messages", "/notifications",
+    "/settings", "/addresses",
+  ];
+  const isProtectedPage = protectedPageRoots.some(
+    (root) => pathname === root || pathname.startsWith(root + "/")
+  );
+  const isProtectedApi =
+    isVendorRoute || isAdminRoute || isOrdersRoute || isAddressesRoute ||
+    isConversationsRoute || isFavoritesRoute || isCartRoute ||
+    isPromosRoute || isAccountRoute || (isProductsRoute && method !== "GET");
 
-  // Routes non concernées par le middleware d'authentification.
-  if (
-    !isVendorRoute &&
-    !isAdminRoute &&
-    !isOrdersRoute &&
-    !isProductsRoute &&
-    !isAddressesRoute &&
-    !isConversationsRoute &&
-    !isFavoritesRoute &&
-    !isCartRoute &&
-    !isPromosRoute &&
-    !isAccountRoute
-  ) {
+  if (!isProtectedApi && !isProtectedPage && !(isProductsRoute && method === "GET")) {
     return NextResponse.next();
   }
 
@@ -60,7 +60,7 @@ export async function middleware(request) {
 
   // Catalogue produits :
   // route publique, mais attache l'utilisateur si un JWT valide existe.
-  if (isProductsRoute) {
+  if (isProductsRoute && method === "GET") {
     if (!token) {
       return NextResponse.next({
         request: { headers: cleanHeaders },
@@ -85,12 +85,18 @@ export async function middleware(request) {
 
   // Authentification obligatoire.
   if (!token) {
+    if (isProtectedPage) {
+      return NextResponse.redirect(new URL("/login?next=" + encodeURIComponent(pathname), request.url));
+    }
     return NextResponse.json(AUTH_ERROR, { status: 401 });
   }
 
   const payload = await verifyToken(token);
 
   if (!payload) {
+    if (isProtectedPage) {
+      return NextResponse.redirect(new URL("/login?next=" + encodeURIComponent(pathname), request.url));
+    }
     return NextResponse.json(AUTH_ERROR, { status: 401 });
   }
 
@@ -138,6 +144,16 @@ export async function middleware(request) {
 
   if (!st) {
     return NextResponse.json(AUTH_ERROR, { status: 403 });
+  }
+
+  if (!st.email_verified_at) {
+    if (isProtectedPage) {
+      return NextResponse.redirect(new URL("/verifier-email?statut=attente", request.url));
+    }
+    return NextResponse.json(
+      { error: "Adresse e-mail non vérifiée.", code: "EMAIL_NOT_VERIFIED" },
+      { status: 403 }
+    );
   }
 
   // Session invalidée par un reset de mot de passe ou rotation
@@ -214,5 +230,16 @@ export const config = {
     "/api/cart/:path*",
     "/api/promos/:path*",
     "/api/account/:path*",
+    "/admin/:path*",
+    "/vendor/:path*",
+    "/orders/:path*",
+    "/checkout/:path*",
+    "/account/:path*",
+    "/profile/:path*",
+    "/favorites/:path*",
+    "/messages/:path*",
+    "/notifications/:path*",
+    "/settings/:path*",
+    "/addresses/:path*",
   ],
 };
