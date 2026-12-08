@@ -172,7 +172,8 @@ export async function POST(request, { params }) {
 
     // Le token opaque est conservé dans sa colonne dédiée et exclu du JSON
     // de diagnostic pour éviter sa diffusion via les vues de réponses brutes.
-    const { providerToken: _providerToken, ...safeProviderData } = initiation.providerData || {};
+    const safeProviderData = { ...(initiation.providerData || {}) };
+    delete safeProviderData.providerToken;
 
     await sql`
       UPDATE payments
