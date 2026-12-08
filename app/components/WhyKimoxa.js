@@ -10,7 +10,7 @@ const REASONS = [
   {
     image: "/images/lifestyle-shopping-femme.jpg",
     title: "Simple à utiliser",
-    text: "Parcourez, ajoutez au panier, payez à la livraison — sans compliqué.",
+    text: "Parcourez, ajoutez au panier et réglez en ligne par Mobile Money, simplement et en sécurité.",
   },
   {
     image: "/images/lifestyle-famille-supermarche.jpg",
