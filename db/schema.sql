@@ -207,6 +207,7 @@ CREATE TABLE payments (
   status VARCHAR NOT NULL DEFAULT 'initiated',
   amount NUMERIC NOT NULL,
   provider_token TEXT,
+  provider_last_checked_at TIMESTAMPTZ,
   raw_response JSONB,
   created_at TIMESTAMP NOT NULL DEFAULT now(),
   updated_at TIMESTAMP NOT NULL DEFAULT now(),
@@ -394,6 +395,7 @@ CREATE TABLE sponsorship_requests (
   price_fcfa INTEGER NOT NULL DEFAULT 2000,
   payment_id TEXT,
   provider_token TEXT,
+  provider_last_checked_at TIMESTAMPTZ,
   requested_at TIMESTAMP NOT NULL DEFAULT now(),
   reviewed_at TIMESTAMP,
   CONSTRAINT sponsorship_requests_status_check CHECK (status IN ('pending','approved','rejected'))
