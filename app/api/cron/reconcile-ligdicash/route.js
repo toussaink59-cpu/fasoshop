@@ -35,6 +35,9 @@ async function invokeLigdiCashWebhook(origin, transactionId) {
       return { transactionId, outcome: "retry", httpStatus: response.status };
     }
 
+    if (payload.manualReviewRequired) {
+      return { transactionId, outcome: "manual_review" };
+    }
     if (payload.status === "success" || payload.status === "approved") {
       return { transactionId, outcome: "confirmed" };
     }
@@ -43,9 +46,6 @@ async function invokeLigdiCashWebhook(origin, transactionId) {
     }
     if (payload.status === "pending") {
       return { transactionId, outcome: "pending" };
-    }
-    if (payload.manualReviewRequired) {
-      return { transactionId, outcome: "manual_review" };
     }
     if (payload.ignored || payload.alreadyProcessed) {
       return { transactionId, outcome: "ignored" };
@@ -69,6 +69,7 @@ async function reserveDuePayments() {
       WHERE provider = 'ligdicash'
         AND status = 'initiated'
         AND provider_token IS NOT NULL
+        AND provider_reconciliation_paused_at IS NULL
         AND created_at <= NOW() - INTERVAL '2 minutes'
         AND (
           provider_last_checked_at IS NULL
@@ -101,6 +102,7 @@ async function reserveDueSponsorships() {
       WHERE status = 'pending'
         AND payment_id IS NOT NULL
         AND provider_token IS NOT NULL
+        AND provider_reconciliation_paused_at IS NULL
         AND requested_at <= NOW() - INTERVAL '2 minutes'
         AND (
           provider_last_checked_at IS NULL
@@ -148,12 +150,12 @@ async function runReconciliation(request) {
       reserveDueSponsorships(),
     ]);
 
-    const transactionIds = [
-      ...payments.map((row) => row.transaction_id),
-      ...sponsorships.map((row) => row.transaction_id),
+    const transactions = [
+      ...payments.map((row) => ({ transactionId: row.transaction_id, kind: "payment" })),
+      ...sponsorships.map((row) => ({ transactionId: row.transaction_id, kind: "sponsorship" })),
     ];
 
-    if (transactionIds.length === 0) {
+    if (transactions.length === 0) {
       return Response.json({ ok: true, checked: 0, outcomes: {} });
     }
 
@@ -163,9 +165,28 @@ async function runReconciliation(request) {
     // statut financier lui-même.
     const origin = new URL(request.url).origin;
     const results = await Promise.all(
-      transactionIds.map((transactionId) =>
-        invokeLigdiCashWebhook(origin, transactionId)
-      )
+      transactions.map(async (transaction) => {
+        const result = await invokeLigdiCashWebhook(origin, transaction.transactionId);
+        if (result.outcome === "manual_review") {
+          if (transaction.kind === "payment") {
+            await sql`
+              UPDATE payments
+              SET provider_reconciliation_paused_at = NOW()
+              WHERE transaction_id = ${transaction.transactionId}
+                AND provider = 'ligdicash'
+                AND status = 'initiated'
+            `;
+          } else {
+            await sql`
+              UPDATE sponsorship_requests
+              SET provider_reconciliation_paused_at = NOW()
+              WHERE payment_id = ${transaction.transactionId}
+                AND status = 'pending'
+            `;
+          }
+        }
+        return result;
+      })
     );
 
     const outcomes = results.reduce((counts, result) => {
