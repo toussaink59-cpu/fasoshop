@@ -129,7 +129,7 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) 
             <div className="order-steps">
               <div className="order-step is-active">
                 <span className="order-step-dot"><PackageIcon size={18} /></span>
-                En préparation
+                Paiement requis
               </div>
               <div className="order-step-line" />
               <div className="order-step">
