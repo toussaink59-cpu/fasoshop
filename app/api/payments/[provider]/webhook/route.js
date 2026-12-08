@@ -142,6 +142,20 @@ export async function POST(request, { params }) {
         return Response.json({ error: "Payment confirmation temporarily unavailable." }, { status: 503 });
       }
 
+      if (
+        confirmation.transactionId &&
+        String(confirmation.transactionId) !== callbackTransactionId
+      ) {
+        logger.error("LigdiCash confirmation transaction id mismatch", {
+          route: "/api/payments/ligdicash/webhook",
+          method: "POST",
+          request_id: requestId,
+          transaction_id: callbackTransactionId,
+          confirmed_transaction_id: String(confirmation.transactionId),
+        });
+        return Response.json({ received: true, manualReviewRequired: true });
+      }
+
       const confirmedStatus = normalizeLigdicashStatus(confirmation.status);
       if (confirmedStatus === "pending") {
         // pending peut durer plusieurs jours. On ne clôture pas, ne libère pas
