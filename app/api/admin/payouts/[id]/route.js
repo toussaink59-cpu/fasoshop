@@ -2,328 +2,249 @@ import { createNotification } from "@/lib/notifications";
 import sql from "@/lib/db";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { adminGuard } from "@/lib/adminAuth";
-import {
-  payoutMode,
-  validatePayout,
-  prepareAttempt,
-  sendPayout,
-  checkPayoutStatus,
-} from "@/lib/payouts";
 import { logger, generateRequestId } from "@/lib/logger";
 
-const ALLOWED_PAYMENT_METHODS = ["orange_money", "moov_money", "bank_transfer", "cash"];
+const ALLOWED_PAYMENT_METHODS = new Set([
+  "orange_money",
+  "moov_money",
+  "bank_transfer",
+  "cash",
+]);
 
-function sanitize(str, maxLength = 200) {
-  if (typeof str !== "string") return "";
-  return str.replace(/[<>"'`$\\]/g, "").trim().slice(0, maxLength);
+function cleanReference(value) {
+  return String(value || "").trim().replace(/[^a-zA-Z0-9._:/-]/g, "").slice(0, 100);
 }
 
-// Finalise le payout côté DB (transaction courte, sans appel réseau dedans)
-// Atomicité complète : markSucceeded DANS la transaction
-// pour éviter l'incohérence "argent parti mais ledger non payé"
-async function finalizeLedgerPaid(ledgerId, userId, ip, { amount, method, reference, notes, idempotencyKey }) {
-  return sql.begin(async (tx) => {
-    const [ledger] = await tx`
-      SELECT id, payout_status, shop_id, payout_amount
-      FROM shop_commission_ledger
-      WHERE id = ${ledgerId}
-      FOR UPDATE
-    `;
-    if (!ledger) throw Object.assign(new Error("Payout introuvable."), { code: "not_found" });
-    if (ledger.payout_status === "paid") throw Object.assign(new Error("already_paid"), { code: "already_paid" });
-    if (ledger.payout_status !== "released") throw Object.assign(new Error("Payout non disponible."), { code: "bad_status" });
-
-    // Vérification montant (tolérance 1%)
-    const expected = Number(ledger.payout_amount);
-    if (Math.abs(amount - expected) / expected > 0.01) {
-      throw Object.assign(new Error("Montant incohérent."), { code: "amount_mismatch" });
-    }
-
-    // 1) Marquer payout_attempts = succeeded (atomicité avec ledger)
-    if (idempotencyKey) {
-      await tx`
-        UPDATE payout_attempts
-        SET status = 'succeeded', provider_reference = ${reference}, error_message = NULL, updated_at = NOW()
-        WHERE idempotency_key = ${idempotencyKey}
-      `;
-    }
-
-    // 2) Marquer ledger = paid
-    await tx`
-      UPDATE shop_commission_ledger
-      SET payout_status = 'paid', payout_paid_at = NOW()
-      WHERE id = ${ledgerId}
-    `;
-
-    // 3) Insérer transaction admin
-    await tx`
-      INSERT INTO admin_payout_transactions
-        (ledger_id, admin_id, amount_paid, payment_method, transaction_reference, notes, ip_address)
-      VALUES (${ledgerId}, ${userId}, ${amount}, ${method}, ${reference}, ${notes || null}, ${ip})
-    `;
-
-    // 4) Clôturer payout_requests du shop (uniquement si somme <= montant payé)
-    const [reqSum] = await tx`
-      SELECT COALESCE(SUM(amount), 0)::int AS sum
-      FROM payout_requests
-      WHERE shop_id = ${ledger.shop_id} AND status IN ('pending', 'approved')
-    `;
-    if ((reqSum?.sum || 0) <= amount) {
-      await tx`
-        UPDATE payout_requests
-        SET status = 'paid', processed_at = NOW(), processed_by = ${userId}
-        WHERE shop_id = ${ledger.shop_id} AND status IN ('pending', 'approved')
-      `;
-    }
-
-    // 5) Audit log
-    await tx`
-      INSERT INTO security_audit_log (user_id, action, resource_type, resource_id, ip_address)
-      VALUES (${userId}, 'payout_paid_atomic', 'payout', ${ledgerId}, ${ip})
-    `.catch(() => {});
-
-    return true;
-  });
+function cleanNotes(value) {
+  return typeof value === "string"
+    ? value.replace(/[<>\x00-\x1F]/g, " ").trim().slice(0, 500)
+    : "";
 }
 
 export async function POST(request, { params }) {
   const requestId = generateRequestId();
-  const startTime = Date.now();
+  const startedAt = Date.now();
 
   const guardError = await adminGuard(request);
   if (guardError) return guardError;
 
   const userId = request.headers.get("x-user-id");
   const userRole = request.headers.get("x-user-role");
-
   if (!userId || userRole !== "admin") {
     return Response.json({ error: "Accès refusé." }, { status: 403 });
   }
 
-  const key = `admin-payout:${userId}`;
-  if (!(await rateLimit(key, { limit: 1, windowMs: 10_000 }))) {
-    return Response.json({ error: "Veuillez patienter avant un autre paiement." }, { status: 429 });
+  const ip = clientKey(request);
+  const ipAllowed = await rateLimit(`admin-payout:ip:${ip}`, { limit: 5, windowMs: 60_000 });
+  const adminAllowed = await rateLimit(`admin-payout:user:${userId}`, { limit: 5, windowMs: 60_000 });
+  if (!ipAllowed || !adminAllowed) {
+    return Response.json({ error: "Trop d'opérations financières. Réessayez dans une minute." }, { status: 429 });
   }
 
   try {
     const { id } = await params;
     const ledgerId = Number(id);
-    if (!Number.isInteger(ledgerId) || ledgerId <= 0) {
+    if (!Number.isSafeInteger(ledgerId) || ledgerId <= 0) {
       return Response.json({ error: "Payout invalide." }, { status: 400 });
     }
 
-    const [admin] = await sql`SELECT id, role, status FROM users WHERE id = ${userId}`;
+    const contentLength = Number(request.headers.get("content-length") || 0);
+    if (contentLength > 8 * 1024) {
+      return Response.json({ error: "Requête trop volumineuse." }, { status: 413 });
+    }
+
+    const body = await request.json().catch(() => null);
+    if (!body || body.mode === "auto") {
+      return Response.json({ error: "Seul le paiement manuel est autorisé." }, { status: 400 });
+    }
+
+    const amountPaid = Number(body.amountPaid);
+    const paymentMethod = String(body.paymentMethod || "").toLowerCase();
+    const transactionReference = cleanReference(body.transactionReference);
+    const notes = cleanNotes(body.notes);
+
+    if (!Number.isSafeInteger(amountPaid) || amountPaid <= 0) {
+      return Response.json({ error: "Le montant payé doit être un nombre entier en FCFA." }, { status: 400 });
+    }
+    if (!ALLOWED_PAYMENT_METHODS.has(paymentMethod)) {
+      return Response.json({ error: "Méthode de paiement invalide." }, { status: 400 });
+    }
+    if (transactionReference.length < 5) {
+      return Response.json({ error: "Référence de transaction requise (5 caractères minimum)." }, { status: 400 });
+    }
+
+    const [admin] = await sql`
+      SELECT id, role, status FROM users WHERE id = ${userId}
+    `;
     if (!admin || admin.role !== "admin" || admin.status === "suspended") {
       return Response.json({ error: "Accès refusé." }, { status: 403 });
     }
 
-    const body = await request.json().catch(() => ({}));
-    const wantAuto = body.mode === "auto" && payoutMode() === "auto";
-    const ip = clientKey(request);
-
-    // ================= MODE AUTO =================
-    if (wantAuto) {
-      // --- Pré-lecture (hors transaction) ---
-      const [ledger] = await sql`
-        SELECT id, payout_amount, payout_status, shop_id
-        FROM shop_commission_ledger WHERE id = ${ledgerId}
-      `;
-      if (!ledger || ledger.payout_status !== "released") {
-        return Response.json({ error: "Payout non disponible pour paiement." }, { status: 400 });
-      }
-      const [shop] = await sql`
-        SELECT mobile_money_number, mobile_money_provider FROM shops WHERE id = ${ledger.shop_id}
-      `;
-      const provider = shop?.mobile_money_provider === "moov" ? "moov_money" : "orange_money";
-
-      // --- Validation métier stricte ---
-      const v = validatePayout({
-        amount: Number(ledger.payout_amount),
-        phone: shop?.mobile_money_number,
-        provider,
-      });
-      if (!v.ok) return Response.json({ error: v.error }, { status: 400 });
-
-      // --- Idempotence ---
-      const prep = await prepareAttempt({
-        resourceType: "ledger",
-        resourceId: ledgerId,
-        amount: v.amount,
-        phone: v.phoneLocal,
-        provider,
-      });
-
-      if (!prep.canSend) {
-        if (prep.reason === "already_paid") {
-          return Response.json({ error: "Ce payout a déjà été payé." }, { status: 400 });
-        }
-        // pending AVEC référence : check de statut OBLIGATOIRE avant quoi que ce soit
-        const chk = await checkPayoutStatus(prep.attempt);
-        if (chk.status === "succeeded") {
-          // L'argent était parti : on finalise proprement côté DB
-          try {
-            await finalizeLedgerPaid(ledgerId, userId, ip, {
-              amount: v.amount, method: provider, reference: chk.reference, notes: "Finalisé après check de statut.",
-            });
-            return Response.json({ ok: true, payout: { reference: chk.reference, recovered: true } });
-          } catch (e) {
-            return Response.json({ error: "Paiement confirmé chez le fournisseur; régularisation DB requise." }, { status: 409 });
-          }
-        }
-        if (chk.status === "failed") {
-          return Response.json({ error: "La tentative précédente a échoué. Vous pouvez relancer le paiement." }, { status: 400 });
-        }
-        return Response.json({ error: "Un paiement est déjà en cours pour ce payout. Réessayez dans quelques minutes." }, { status: 409 });
-      }
-
-      // --- Envoi (hors transaction SQL) ---
-      const sent = await sendPayout({
-        idempotencyKey: prep.idempotencyKey,
-        amount: v.amount,
-        phoneLocal: v.phoneLocal,
-        provider,
-        description: `Payout Kimoxa #${ledgerId}`,
-      });
-
-      // succès fournisseur = TOUJOURS appeler finalizeLedgerPaid avec idempotencyKey
-      if (sent.status === "succeeded") {
-        try {
-          await finalizeLedgerPaid(ledgerId, userId, ip, {
-            amount: v.amount, method: provider, reference: sent.reference, notes: null,
-            idempotencyKey: prep.idempotencyKey,
-          });
-        } catch (e) {
-          // Si already_paid, c'est OK (idempotence)
-          if (e?.code === "already_paid") {
-            return Response.json({ ok: true, payout: { reference: sent.reference, idempotent: true } });
-          }
-          // Sinon, alerter mais ne pas renvoyer 500 (l'argent est parti)
-          console.error("[payout] finalizeLedgerPaid error (ledger=" + ledgerId + ", ref=" + sent.reference + "):", e.message);
-          return Response.json({ error: "Paiement envoyé; régularisation DB en cours. Ne pas renvoyer.", reference: sent.reference }, { status: 500 });
-        }
-        return Response.json({ ok: true, payout: { reference: sent.reference } });
-      }
-
-      if (sent.status === "failed") {
-        return Response.json({ error: `Paiement refusé : ${sent.error}` }, { status: 400 });
-      }
-
-      // unconfirmed : on ne renvoie JAMAIS
-      return Response.json({ error: sent.error }, { status: 409 });
-    }
-
-    // ================= MODE MANUEL =================
-    // FIX BUG CRITIQUE (audit 2026-09-12) :
-    // AVANT : `const [ledger] = ...` était déclaré DANS le callback sql.begin,
-    //         or le bloc de notification (après la transaction) référençait
-    //         `ledger` → ReferenceError → l'API renvoyait une ERREUR 400
-    //         ALORS QUE le payout était déjà commité en base. Résultat :
-    //         l'admin retentait, le vendeur ne recevait jamais sa notif,
-    //         et chaque retry ajoutait de la confusion ("déjà payé").
-    // MAINTENANT : paidLedger est déclaré dans la portée de POST et
-    //         renseigné à l'intérieur de la transaction.
-    let paidLedger = null;
-
-    const amountPaid = Number(body.amountPaid);
-    const paymentMethod = String(body.paymentMethod || "").toLowerCase();
-    const transactionReference = sanitize(body.transactionReference, 100);
-    const notes = sanitize(body.notes, 500);
-
-    if (!Number.isFinite(amountPaid) || amountPaid <= 0) {
-      return Response.json({ error: "Montant payé invalide." }, { status: 400 });
-    }
-    if (!ALLOWED_PAYMENT_METHODS.includes(paymentMethod)) {
-      return Response.json({ error: "Méthode de paiement invalide." }, { status: 400 });
-    }
-    if (!transactionReference || transactionReference.length < 5) {
-      return Response.json({ error: "Référence de transaction requise." }, { status: 400 });
-    }
-
-    await sql.begin(async (tx) => {
+    const result = await sql.begin(async (tx) => {
       const [ledger] = await tx`
-        SELECT id, payout_amount, payout_status, shop_id
-        FROM shop_commission_ledger WHERE id = ${ledgerId}
+        SELECT id, order_id, shop_id, payout_amount, payout_status,
+               delivery_status, payout_request_id
+        FROM shop_commission_ledger
+        WHERE id = ${ledgerId}
         FOR UPDATE
       `;
-      if (!ledger) throw new Error("Payout introuvable.");
-      if (ledger.payout_status !== "released") throw new Error("Payout non disponible pour paiement.");
-
-      const expected = Number(ledger.payout_amount);
-      if (Math.abs(amountPaid - expected) / expected > 0.01) {
-        throw new Error("Le montant payé ne correspond pas au montant dû.");
+      if (!ledger) throw Object.assign(new Error("Payout introuvable."), { code: "not_found" });
+      if (ledger.payout_status !== "released" || ledger.delivery_status !== "delivered") {
+        throw Object.assign(new Error("Cette vente n'est pas éligible au retrait."), { code: "not_released" });
       }
-      const [shop] = await tx`
-        SELECT mobile_money_number FROM shops WHERE id = ${ledger.shop_id}
+      if (!ledger.payout_request_id) {
+        throw Object.assign(new Error("Aucune demande de retrait ne réserve cette vente."), { code: "not_requested" });
+      }
+
+      const [withdrawal] = await tx`
+        SELECT id, shop_id, amount, status
+        FROM payout_requests
+        WHERE id = ${ledger.payout_request_id}
+          AND shop_id = ${ledger.shop_id}
+        FOR UPDATE
       `;
-      if ((paymentMethod === "orange_money" || paymentMethod === "moov_money") && !shop?.mobile_money_number) {
-        throw new Error("Le vendeur n'a pas de moyen de paiement configuré.");
+      if (!withdrawal || !["pending", "approved"].includes(withdrawal.status)) {
+        throw Object.assign(new Error("La demande de retrait n'est plus active."), { code: "request_inactive" });
       }
 
+      const [requestTotals] = await tx`
+        SELECT COALESCE(ROUND(SUM(payout_amount)), 0)::int AS total,
+               COUNT(*)::int AS ledger_count
+        FROM shop_commission_ledger
+        WHERE payout_request_id = ${withdrawal.id}
+      `;
+      if (Number(requestTotals?.total || 0) !== Number(withdrawal.amount) || Number(requestTotals?.ledger_count || 0) < 1) {
+        throw Object.assign(new Error("Le total réservé ne correspond plus au montant de la demande. Vérification administrative requise."), { code: "request_mismatch" });
+      }
+
+      const [order] = await tx`
+        SELECT o.id, o.payment_status
+        FROM orders o
+        WHERE o.id = ${ledger.order_id}
+          AND o.payment_status = 'paid'
+          AND o.status <> 'cancelled'
+          AND COALESCE(o.dispute_open, FALSE) = FALSE
+          AND EXISTS (
+            SELECT 1 FROM payments p
+            WHERE p.order_id = o.id AND p.status = 'success'
+          )
+        FOR UPDATE
+      `;
+      if (!order) {
+        throw Object.assign(new Error("Le paiement de la vente n'est pas confirmé."), { code: "payment_unverified" });
+      }
+
+      const expectedAmount = Math.round(Number(ledger.payout_amount));
+      if (!Number.isSafeInteger(expectedAmount) || amountPaid !== expectedAmount) {
+        throw Object.assign(new Error(`Montant incorrect. Le montant exact à payer est de ${expectedAmount.toLocaleString("fr-FR")} FCFA.`), { code: "amount_mismatch" });
+      }
+
+      // Sérialise la vérification de référence et empêche sa réutilisation.
       await tx`
-        UPDATE shop_commission_ledger SET payout_status = 'paid', payout_paid_at = NOW()
-        WHERE id = ${ledgerId}
+        SELECT pg_advisory_xact_lock(hashtext('admin-payout-reference'), hashtext(${transactionReference}))
       `;
+      const [duplicateReference] = await tx`
+        SELECT id FROM admin_payout_transactions
+        WHERE transaction_reference = ${transactionReference}
+        LIMIT 1
+      `;
+      if (duplicateReference) {
+        throw Object.assign(new Error("Cette référence de transaction a déjà été utilisée."), { code: "duplicate_reference" });
+      }
+
+      const [updatedLedger] = await tx`
+        UPDATE shop_commission_ledger
+        SET payout_status = 'paid', payout_paid_at = NOW()
+        WHERE id = ${ledgerId}
+          AND payout_status = 'released'
+          AND payout_request_id = ${withdrawal.id}
+        RETURNING id, shop_id, payout_amount
+      `;
+      if (!updatedLedger) {
+        throw Object.assign(new Error("Cette ligne a déjà été traitée."), { code: "already_paid" });
+      }
+
       await tx`
         INSERT INTO admin_payout_transactions
           (ledger_id, admin_id, amount_paid, payment_method, transaction_reference, notes, ip_address)
-        VALUES (${ledgerId}, ${userId}, ${amountPaid}, ${paymentMethod}, ${transactionReference}, ${notes || null}, ${ip})
+        VALUES
+          (${ledgerId}, ${userId}, ${amountPaid}, ${paymentMethod},
+           ${transactionReference}, ${notes || null}, ${ip})
       `;
+
+      const [remaining] = await tx`
+        SELECT COUNT(*)::int AS count
+        FROM shop_commission_ledger
+        WHERE payout_request_id = ${withdrawal.id}
+          AND payout_status <> 'paid'
+      `;
+      const completed = Number(remaining?.count || 0) === 0;
+      if (completed) {
+        await tx`
+          UPDATE payout_requests
+          SET status = 'paid', processed_at = NOW(), processed_by = ${userId}
+          WHERE id = ${withdrawal.id}
+            AND status IN ('pending', 'approved')
+        `;
+      }
+
       await tx`
         INSERT INTO security_audit_log (user_id, action, resource_type, resource_id, ip_address)
-        VALUES (${userId}, 'payout_paid_manual', 'payout', ${ledgerId}, ${ip})
+        VALUES (${userId}, 'payout_paid_manual', 'payout_request', ${withdrawal.id}, ${ip})
       `.catch(() => {});
 
-      // Clôture UNIQUE des demandes de reversement
-      await tx`
-        UPDATE payout_requests
-        SET status = 'paid', processed_at = NOW(), processed_by = ${userId}
-        WHERE shop_id = ${ledger.shop_id} AND status IN ('pending', 'approved')
-      `;
-
-      // FIX : expose le ledger au code post-transaction
-      paidLedger = ledger;
+      return {
+        shopId: ledger.shop_id,
+        requestId: withdrawal.id,
+        ledgerId: ledger.id,
+        amount: amountPaid,
+        completed,
+      };
     });
 
-    // NOTIF: payout_paid - vendeur voit son reversement versé
     try {
-      if (paidLedger && paidLedger.shop_id) {
-        const [vendorUser] = await sql`SELECT u.id FROM users u JOIN shops s ON s.vendor_id = u.id WHERE s.id = ${paidLedger.shop_id} LIMIT 1`;
-        if (vendorUser) {
-          await createNotification({
-            userId: vendorUser.id,
-            type: 'payout_paid',
-            title: 'Reversement envoyé',
-            body: Number(amountPaid || paidLedger.payout_amount || 0).toLocaleString('fr-FR') + ' FCFA versés sur votre Mobile Money',
-            link: '/vendor/revenue',
-            data: { ledgerId: paidLedger.id },
-          });
-        }
+      const [vendor] = await sql`
+        SELECT u.id
+        FROM users u JOIN shops s ON s.vendor_id = u.id
+        WHERE s.id = ${result.shopId}
+        LIMIT 1
+      `;
+      if (vendor) {
+        await createNotification({
+          userId: vendor.id,
+          type: "payout_paid",
+          title: "Versement effectué",
+          body: `${result.amount.toLocaleString("fr-FR")} FCFA ont été versés. ${result.completed ? "Votre demande est entièrement traitée." : "Le traitement de votre demande continue."}`,
+          link: "/vendor/revenue",
+          data: { payoutRequestId: result.requestId, ledgerId: result.ledgerId },
+        });
       }
-    } catch (notifErr) {
-      console.error('[notif] payout_paid error:', notifErr.message);
+    } catch (notificationError) {
+      console.error("[admin payout] notification:", notificationError?.message || notificationError);
     }
 
-    logger.info("Admin payout processed", {
+    logger.info("Manual vendor payout completed", {
       route: "/api/admin/payouts/[id]",
       method: "POST",
       request_id: requestId,
       admin_id: userId,
-      reference: transactionReference,
-      duration_ms: Date.now() - startTime,
+      payout_request_id: result.requestId,
+      duration_ms: Date.now() - startedAt,
     });
-    return Response.json({ ok: true, payout: { reference: transactionReference } });
+
+    return Response.json({ ok: true, payout: { reference: transactionReference }, requestCompleted: result.completed });
   } catch (err) {
-    logger.error("Admin payout failed", {
+    logger.warn("Manual vendor payout rejected", {
       route: "/api/admin/payouts/[id]",
       method: "POST",
       request_id: requestId,
       admin_id: userId,
-      error: err.message,
-      duration_ms: Date.now() - startTime,
+      code: err?.code || "error",
+      duration_ms: Date.now() - startedAt,
     });
-    if (err.code === "already_paid") {
-      return Response.json({ error: "Ce payout a déjà été payé." }, { status: 400 });
-    }
-    return Response.json({ error: "Impossible de traiter le paiement." }, { status: 400 });
+    const status = ["not_found"].includes(err?.code) ? 404
+      : ["not_released", "not_requested", "request_inactive", "payment_unverified", "amount_mismatch", "duplicate_reference", "already_paid", "request_mismatch"].includes(err?.code) ? 409
+      : 400;
+    return Response.json({ error: err?.message || "Impossible de traiter le paiement." }, { status });
   }
 }

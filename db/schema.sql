@@ -223,6 +223,7 @@ CREATE TABLE shop_commission_ledger (
   payout_released_at TIMESTAMPTZ,
   payout_paid_at TIMESTAMPTZ,
   delivery_fee_amount NUMERIC NOT NULL DEFAULT 0,
+  payout_request_id INTEGER,
   CONSTRAINT shop_commission_ledger_status_check CHECK (status IN ('due','settled','voided')),
   CONSTRAINT shop_commission_ledger_delivery_status_check CHECK (delivery_status IN ('preparation','shipped','delivered','cancelled')),
   CONSTRAINT ledger_payout_status_check CHECK (payout_status IN ('held','released','paid','cod_pending'))
@@ -253,6 +254,7 @@ CREATE INDEX idx_payout_tx_created ON admin_payout_transactions(created_at);
 CREATE TABLE courier_payouts (
   id SERIAL PRIMARY KEY,
   order_id INTEGER NOT NULL REFERENCES orders(id),
+  shop_id INTEGER REFERENCES shops(id),
   amount NUMERIC NOT NULL,
   status TEXT NOT NULL DEFAULT 'due',
   payment_reference TEXT,
@@ -262,6 +264,10 @@ CREATE TABLE courier_payouts (
 );
 CREATE INDEX idx_courier_status ON courier_payouts(status);
 CREATE INDEX idx_courier_order_id ON courier_payouts(order_id); -- [M001]
+CREATE INDEX idx_courier_shop_status ON courier_payouts(shop_id, status, created_at DESC);
+CREATE UNIQUE INDEX idx_courier_order_shop_unique
+  ON courier_payouts(order_id, shop_id)
+  WHERE shop_id IS NOT NULL;
 
 -- ---------- PAYOUT ATTEMPTS (idempotence financière) ----------
 CREATE TABLE payout_attempts (
@@ -481,6 +487,16 @@ CREATE UNIQUE INDEX idx_payout_requests_one_pending_per_shop
   WHERE status = 'pending';
 CREATE INDEX idx_payout_requests_shop_status
   ON payout_requests(shop_id, status, created_at DESC);
+CREATE UNIQUE INDEX idx_payout_requests_id_shop
+  ON payout_requests(id, shop_id);
+
+ALTER TABLE shop_commission_ledger
+  ADD CONSTRAINT shop_commission_ledger_payout_request_shop_fk
+  FOREIGN KEY (payout_request_id, shop_id)
+  REFERENCES payout_requests(id, shop_id);
+CREATE INDEX idx_ledger_payout_request
+  ON shop_commission_ledger(payout_request_id)
+  WHERE payout_request_id IS NOT NULL;
 
 -- ---------- PROMO CODES ----------
 CREATE TABLE promo_codes (

@@ -8,20 +8,12 @@ import { getCurrentUser } from "@/lib/session";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { logger, generateRequestId } from "@/lib/logger";
 
-// FIX FINANCE (audit 2026-09-12) : le taux de commission ne doit JAMAIS
-// reposer sur un fallback silencieux. docs/finance.md annonce 5,5 % tandis
-// que l'ancien code appliquait 8 % par défaut — écart de reversements.
-// Désormais la variable COMMISSION_RATE_PERCENT est OBLIGATOIRE et validée
-// (0-100) à chaque commande : une config manquante = erreur explicite,
-// pas un taux inventé. SOURCE DE VÉRITÉ : COMMISSION_RATE_PERCENT (env).
+// Taux commercial officiel KIMOXA : 8 % sur les produits uniquement.
+// Il est fixé côté serveur et ne dépend jamais d'une variable modifiable
+// dans l'environnement ou d'une donnée fournie par le navigateur.
+const COMMISSION_RATE_PERCENT = 8;
 function getCommissionRate() {
-  const raw = Number(process.env.COMMISSION_RATE_PERCENT);
-  if (!Number.isFinite(raw) || raw < 0 || raw > 100) {
-    throw new Error(
-      "COMMISSION_RATE_PERCENT manquant ou invalide (nombre entre 0 et 100 requis dans .env.local)."
-    );
-  }
-  return raw / 100;
+  return COMMISSION_RATE_PERCENT / 100;
 }
 
 export async function POST(request) {
@@ -32,6 +24,18 @@ export async function POST(request) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  }
+
+  // Limitation distribuée : une limite globale par IP et une limite par acheteur.
+  const ipAllowed = await rateLimit(`order:create:ip:${clientKey(request)}`, { limit: 20, windowMs: 60_000 });
+  const userAllowed = await rateLimit(`order:create:user:${user.id}`, { limit: 5, windowMs: 60_000 });
+  if (!ipAllowed || !userAllowed) {
+    return NextResponse.json({ error: "Trop de commandes. Réessayez dans une minute." }, { status: 429 });
+  }
+
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > 64 * 1024) {
+    return NextResponse.json({ error: "Requête trop volumineuse." }, { status: 413 });
   }
 
   let body;
@@ -143,7 +147,7 @@ export async function POST(request) {
   // === Chargement des boutiques ===
   const shopIds = [...new Set(products.map((p) => p.shop_id))];
   const shops = await sql`
-    SELECT id, name, status, delivery_fee, offers_delivery, offers_pickup
+    SELECT id, name, status, delivery_fee, offers_delivery, offers_pickup, delivers_own_orders
     FROM shops
     WHERE id = ANY(${shopIds}::int[])
   `;
@@ -179,6 +183,16 @@ export async function POST(request) {
     }
   }
 
+  // Exécution de la livraison par boutique : aucun frais ne doit être
+  // attribué au vendeur si celui-ci ne réalise pas la livraison.
+  const shopsDelivering = shops.filter((shop) => Boolean(shop.delivers_own_orders)).length;
+  const shopsUsingPlatformDelivery = shops.length - shopsDelivering;
+  const fulfilledBy = deliveryMethod !== "delivery"
+    ? "vendor"
+    : shopsDelivering > 0 && shopsUsingPlatformDelivery > 0
+      ? "mixed"
+      : shopsUsingPlatformDelivery > 0 ? "kimoxa" : "vendor";
+
   // === Total final ===
   const subtotalProducts = items.reduce(
     (sum, i) => sum + Number(productsMap[Number(i.productId)].price) * i.quantity,
@@ -191,7 +205,7 @@ export async function POST(request) {
   let validPromoCode = null;
   let finalTotal = grandTotal;
 
-  // Taux de commission validé (fail-fast si env manquante)
+  // Taux commercial fixe, calculé uniquement côté serveur.
   const COMMISSION_RATE = getCommissionRate();
 
   // === Transaction atomique : commande + stock + ledger ===
@@ -227,9 +241,9 @@ export async function POST(request) {
       // 1. Création commande
       const [newOrder] = await tx`
         INSERT INTO orders (buyer_id, shipping_address, phone, payment_method,
-                            total, subtotal, delivery_fee, status, delivery_method, promo_code, promo_discount)
+                            total, subtotal, delivery_fee, status, delivery_method, fulfilled_by, promo_code, promo_discount)
         VALUES (${user.id}, ${shippingAddress || ""}, ${cleanPhone}, ${paymentMethod},
-                ${finalTotal}, ${subtotalProducts}, ${deliveryFee}, 'pending', ${deliveryMethod}, ${validPromoCode}, ${promoDiscount})
+                ${finalTotal}, ${subtotalProducts}, ${deliveryFee}, 'pending', ${deliveryMethod}, ${fulfilledBy}, ${validPromoCode}, ${promoDiscount})
         RETURNING id, total, subtotal, delivery_fee, status
       `;
 
@@ -273,19 +287,33 @@ export async function POST(request) {
       // 3. Commission ledger par boutique
       for (const [shopId, shopSubtotal] of Object.entries(subtotalsByShop)) {
         const commissionAmount = Math.round(shopSubtotal * COMMISSION_RATE);
-        const shopDeliveryFee =
-          deliveryMethod === "delivery" ? Number(shopsMap[shopId]?.delivery_fee || 0) : 0;
-        // NOTE finance : la remise promo est financée par Kimoxa (elle réduit
-        // le total payé par l'acheteur mais PAS le sous-total commissionné).
-        const payoutAmount = shopSubtotal - commissionAmount + shopDeliveryFee;
+        const shop = shopsMap[Number(shopId)];
+        const shopDeliveryFee = deliveryMethod === "delivery"
+          ? Math.max(0, Math.round(Number(shop?.delivery_fee || 0)))
+          : 0;
+        const vendorDelivers = deliveryMethod === "delivery" && Boolean(shop?.delivers_own_orders);
+        const vendorDeliveryFee = vendorDelivers ? shopDeliveryFee : 0;
+
+        // La commission s'applique uniquement aux produits. La livraison est
+        // ajoutée au vendeur uniquement lorsqu'il livre lui-même.
+        const payoutAmount = shopSubtotal - commissionAmount + vendorDeliveryFee;
 
         await tx`
           INSERT INTO shop_commission_ledger
             (shop_id, order_id, commission_amount, gross_amount, status,
              commission_rate, payout_amount, payout_status, delivery_fee_amount)
           VALUES (${Number(shopId)}, ${newOrder.id}, ${commissionAmount}, ${shopSubtotal}, 'due',
-                  ${COMMISSION_RATE * 100}, ${payoutAmount}, 'held', ${shopDeliveryFee})
+                  ${COMMISSION_RATE * 100}, ${payoutAmount}, 'held', ${vendorDeliveryFee})
         `;
+
+        // Si KIMOXA prend en charge la livraison, les frais sont isolés dans
+        // le ledger livreur et ne gonflent jamais le solde retirable du vendeur.
+        if (shopDeliveryFee > 0 && !vendorDelivers) {
+          await tx`
+            INSERT INTO courier_payouts (order_id, shop_id, amount, status)
+            VALUES (${newOrder.id}, ${Number(shopId)}, ${shopDeliveryFee}, 'due')
+          `;
+        }
       }
 
       return newOrder;

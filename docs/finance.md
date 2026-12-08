@@ -1,32 +1,32 @@
 # KIMOXA — Modèle financier (document de référence)
 
 > Statut : RÉFÉRENCE ABSOLUE. Tout code financier doit respecter ce document.
-> Dernière mise à jour : 2026-08-11 (audit clos)
+> Dernière mise à jour : 2026-12-08 (Lot 1 — règles financières et sécurité)
 
 ## 1. Acteurs et flux d'argent
 
 | Acteur | Rôle financier |
 |---|---|
 | Acheteur (buyer) | Paie le total = produits + livraison |
-| Vendeur (vendor) | Reçoit le prix de ses produits MINUS commission 5,5 % |
-| Kimoxa (plateforme) | Encaisse la commission 5,5 % ; supporte les frais de paiement en ligne |
+| Vendeur (vendor) | Reçoit le prix de ses produits MINUS commission 8 % |
+| Kimoxa (plateforme) | Encaisse la commission 8 % ; supporte les frais de paiement en ligne |
 | Livreur | Reçoit 100 % des frais de livraison quand il livre |
 
 ## 2. Formule d'une commande
 
 **Exemple** : produits 10 000 F, livraison 1 000 F (livreur Kimoxa)
 - Acheteur paie : 11 000 F
-- Commission Kimoxa : 550 F
-- Vendeur (séquestre) : 9 450 F
+- Commission Kimoxa : 800 F
+- Vendeur (séquestre) : 9 200 F
 - Livreur : 1 000 F
 
 ## 3. Règles absolues (non négociables)
 
 | # | Règle | Implémentation |
 |---|---|---|
-| R1 | Commission 5,5 % sur les PRODUITS uniquement | `orders/route.js` : COMMISSION_RATE = 0.055 |
+| R1 | Commission 8 % sur les PRODUITS uniquement (hors livraison) | Constante serveur `COMMISSION_RATE_PERCENT = 8` dans `app/api/orders/route.js` |
 | R2 | Les frais de paiement en ligne (CinetPay) sont supportés par KIMOXA, jamais déduits du vendeur | À respecter à l'activation CinetPay |
-| R3 | Frais de livraison : 100 % à celui qui livre (`delivers_own_orders` + boutique unique → boutique ; sinon → livreur) | `fulfilled_by` dans orders |
+| R3 | Frais de livraison : 100 % attribués à la personne qui livre, calculés par boutique | `shops.delivers_own_orders`, `courier_payouts.shop_id` et `orders.fulfilled_by` (résumé) |
 | R4 | Séquestre : l'argent du vendeur est `held` jusqu'à livraison, puis `released`, puis `paid` par l'admin | `shop_commission_ledger.payout_status` |
 | R5 | Le prix payé est figé à la commande (anti-arnaque) | `order_items.price_at_purchase` |
 | R6 | Un produit vendu ne peut JAMAIS être supprimé | DELETE stock/[id] → 409 + audit `delete_product_denied` |
@@ -38,10 +38,13 @@
 
 ## 5. Payouts (règles opérationnelles)
 
-- Seul un ADMIN peut déclencher un payout.
-- Méthodes : orange_money, moov_money, bank_transfer, cash.
-- Idempotence obligatoire via `payout_attempts.idempotency_key`.
-- Un payout ne peut concerner qu'un ledger `released`.
+- Le parcours de demande de retrait est toujours visible dans l'espace vendeur.
+- Une demande est créée uniquement si la boutique possède des ventes payées et livrées : `payments.status = 'success'`, `orders.payment_status = 'paid'` et `shop_commission_ledger.delivery_status = 'delivered'`.
+- Le montant est calculé exclusivement par le serveur depuis le ledger ; tout montant envoyé par le navigateur est ignoré.
+- La création réserve atomiquement les lignes concernées via `shop_commission_ledger.payout_request_id`. Une ligne ne peut appartenir qu'à une seule demande.
+- Seul un ADMIN peut effectuer le transfert manuel. Il doit saisir le montant exact et une référence de transaction non réutilisée.
+- Une demande n'est marquée `paid` que lorsque toutes les lignes qui lui sont rattachées sont payées.
+- Les reversements automatiques et le cron correspondant sont désactivés.
 
 ## 6. Annulations & expirations
 
@@ -61,11 +64,12 @@
 | `payout_attempts` | Idempotence anti double-paiement |
 | `payments` | Collecte CinetPay (Phase 3C) |
 
-## 8. Contrôles prévus (P2, Phase 6)
+## 8. Contrôles de sécurité
 
 - Réconciliation quotidienne : Σ ledger vs Σ commandes vs Σ payouts.
-- Alerte si montant négatif ou payout sans ledger `released`.
-- Remplacement rate-limit mémoire → Upstash (multi-serveur).
+- Alerte si montant négatif, demande sans lignes réservées ou paiement sans ledger éligible.
+- Rate-limit Redis atomique partagé entre les instances ; aucune mémoire locale de secours en production.
+- Protection WAF/CDN en amont, limites de taille des requêtes et surveillance des pics de trafic.
 
 ## 9. Historique des décisions
 

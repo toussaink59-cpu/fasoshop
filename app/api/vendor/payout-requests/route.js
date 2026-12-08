@@ -1,103 +1,167 @@
-﻿import sql from "@/lib/db";
+import sql from "@/lib/db";
+import { getCurrentUser } from "@/lib/session";
+import { sameOrigin } from "@/lib/csrf";
+import { rateLimit, clientKey } from "@/lib/rate-limit";
+
+const MIN_WITHDRAWAL_FCFA = 1000;
+
+async function getVendor(request, isWrite = false) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "vendor") {
+    return { error: Response.json({ error: "Accès réservé aux vendeurs." }, { status: 401 }) };
+  }
+  const ipAllowed = await rateLimit(`payout-request:ip:${clientKey(request)}`, {
+    limit: isWrite ? 10 : 30,
+    windowMs: isWrite ? 15 * 60_000 : 60_000,
+  });
+  const userAllowed = await rateLimit(`payout-request:user:${user.id}`, {
+    limit: isWrite ? 3 : 60,
+    windowMs: isWrite ? 60 * 60_000 : 60_000,
+  });
+  if (!ipAllowed || !userAllowed) {
+    return { error: Response.json({ error: "Trop de demandes. Réessayez plus tard." }, { status: 429 }) };
+  }
+  return { user };
+}
 
 export async function GET(request) {
-  const userId = request.headers.get("x-user-id");
-  if (!userId) return Response.json({ error: "Non authentifie." }, { status: 401 });
+  const auth = await getVendor(request, false);
+  if (auth.error) return auth.error;
 
-  const [shop] = await sql`SELECT id FROM shops WHERE vendor_id = ${userId}`;
-  if (!shop) return Response.json({ requests: [] });
+  try {
+    const [shop] = await sql`
+      SELECT id FROM shops WHERE vendor_id = ${auth.user.id} LIMIT 1
+    `;
+    if (!shop) return Response.json({ requests: [] });
 
-  const rows = await sql`
-    SELECT id, amount, status, created_at, admin_notes, processed_at
-    FROM payout_requests
-    WHERE shop_id = ${shop.id}
-    ORDER BY created_at DESC
-    LIMIT 20
-  `;
-  return Response.json({ requests: rows });
+    const requests = await sql`
+      SELECT id, amount, status, created_at, admin_notes, processed_at
+      FROM payout_requests
+      WHERE shop_id = ${shop.id}
+      ORDER BY created_at DESC
+      LIMIT 20
+    `;
+    return Response.json({ requests });
+  } catch (err) {
+    console.error("[payout-requests GET]", err?.message || err);
+    return Response.json({ error: "Impossible de charger les demandes." }, { status: 500 });
+  }
 }
 
 export async function POST(request) {
-  const userId = request.headers.get("x-user-id");
-  if (!userId) return Response.json({ error: "Non authentifie." }, { status: 401 });
-
-  let body;
-  try { body = await request.json(); } catch { return Response.json({ error: "JSON invalide" }, { status: 400 }); }
-
-  const amount = Number(body?.amount);
-  if (!amount || amount < 1000) {
-    return Response.json({ error: "Montant minimum de reversement : 1 000 FCFA." }, { status: 400 });
+  if (!sameOrigin(request)) {
+    return Response.json({ error: "Origine non autorisée." }, { status: 403 });
+  }
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > 4 * 1024) {
+    return Response.json({ error: "Requête trop volumineuse." }, { status: 413 });
   }
 
-  const [shop] = await sql`
-    SELECT s.id, s.status, s.mobile_money_number, s.mobile_money_operator
-    FROM shops s WHERE s.vendor_id = ${userId}
-  `;
-  if (!shop) return Response.json({ error: "Boutique introuvable." }, { status: 404 });
-  if (shop.status !== 'active') {
-    return Response.json({ error: "Boutique non vérifiée. Les reversements sont réservés aux boutiques vérifiées." }, { status: 403 });
-  }
-  if (!shop.mobile_money_number) {
-    return Response.json({ error: "Renseignez d'abord votre numéro Mobile Money dans 'Compte vendeur'." }, { status: 400 });
-  }
+  const auth = await getVendor(request, true);
+  if (auth.error) return auth.error;
 
-// P0-02 (audit) : atomicite des demandes de reversement
-  // P0-02 (audit) : TOUT en transaction + FOR UPDATE sur le shop pour
-  // verrouiller la ligne et empecher tout calcul concurrent. Double-check
-  // du available APRES verrou pour neutraliser la race condition.
-  let req;
   try {
-    req = await sql.begin(async (tx) => {
-      // Verrouiller la ligne du shop (serialise les demandes concurrentes)
-      const [lockedShop] = await tx`
-        SELECT id FROM shops WHERE id = ${shop.id} FOR UPDATE
+    // Le navigateur n'envoie aucun montant. Toute valeur éventuelle du corps
+    // est ignorée : le serveur détermine les ventes et le solde à retirer.
+    const result = await sql.begin(async (tx) => {
+      const [shop] = await tx`
+        SELECT id, status, mobile_money_number, mobile_money_provider
+        FROM shops
+        WHERE vendor_id = ${auth.user.id}
+        FOR UPDATE
       `;
-      if (!lockedShop) throw Object.assign(new Error("Boutique introuvable."), { code: "shop_missing" });
-
-      // Verifier qu'aucune demande pending n'existe (sous verrou)
-      const [pending] = await tx`
-        SELECT id FROM payout_requests WHERE shop_id = ${shop.id} AND status = 'pending'
-      `;
-      if (pending) throw Object.assign(new Error("Une demande est deja en cours de traitement par l'admin."), { code: "pending_exists" });
-
-      // Recalculer available SOUS verrou (chiffres fiables)
-      const [pendingSum] = await tx`
-        SELECT COALESCE(SUM(amount), 0)::int AS sum FROM payout_requests
-        WHERE shop_id = ${shop.id} AND status IN ('pending', 'approved')
-      `;
-      const [totalReleased] = await tx`
-        SELECT COALESCE(SUM(scl.payout_amount), 0)::int AS total
-        FROM shop_commission_ledger scl
-        WHERE scl.shop_id = ${shop.id} AND scl.payout_status = 'released'
-      `;
-      const alreadyRequested = pendingSum?.sum || 0;
-      const available = (totalReleased?.total || 0) - alreadyRequested;
-
-      if (amount > available) {
-        throw Object.assign(new Error(
-          "Montant demande (" + amount.toLocaleString("fr-FR") + " FCFA) superieur au disponible (" + available.toLocaleString("fr-FR") + " FCFA)."
-        ), { code: "insufficient" });
+      if (!shop) throw Object.assign(new Error("Boutique introuvable."), { code: "shop_missing" });
+      if (shop.status !== "active") {
+        throw Object.assign(new Error("Votre boutique doit être vérifiée pour demander un retrait."), { code: "shop_unverified" });
+      }
+      if (!shop.mobile_money_number || !shop.mobile_money_provider) {
+        throw Object.assign(new Error("Configurez et vérifiez votre moyen de paiement dans votre compte vendeur."), { code: "payment_method_missing" });
       }
 
-      const [inserted] = await tx`
+      const [existing] = await tx`
+        SELECT id FROM payout_requests
+        WHERE shop_id = ${shop.id} AND status IN ('pending', 'approved')
+        LIMIT 1
+        FOR UPDATE
+      `;
+      if (existing) {
+        throw Object.assign(new Error("Une demande de retrait est déjà en cours."), { code: "request_pending" });
+      }
+
+      // Les écritures doivent correspondre à une commande payée et livrée,
+      // à une confirmation de livraison pour cette boutique et à un paiement
+      // fournisseur effectivement confirmé.
+      const eligibleLedgers = await tx`
+        SELECT l.id, l.payout_amount
+        FROM shop_commission_ledger l
+        JOIN orders o ON o.id = l.order_id
+        WHERE l.shop_id = ${shop.id}
+          AND l.payout_status = 'released'
+          AND l.delivery_status = 'delivered'
+          AND l.payout_request_id IS NULL
+          AND o.payment_status = 'paid'
+          AND o.status <> 'cancelled'
+          AND COALESCE(o.dispute_open, FALSE) = FALSE
+          AND EXISTS (
+            SELECT 1
+            FROM payments p
+            WHERE p.order_id = o.id
+              AND p.status = 'success'
+          )
+        ORDER BY l.id
+        FOR UPDATE OF l
+      `;
+
+      const amount = Math.round(eligibleLedgers.reduce(
+        (sum, row) => sum + Number(row.payout_amount || 0),
+        0
+      ));
+      if (!Number.isSafeInteger(amount) || amount < MIN_WITHDRAWAL_FCFA) {
+        throw Object.assign(
+          new Error(`Aucun solde éligible suffisant. Le minimum est de ${MIN_WITHDRAWAL_FCFA.toLocaleString("fr-FR")} FCFA. Seules les ventes payées et livrées sont prises en compte.`),
+          { code: "insufficient_balance" }
+        );
+      }
+      if (amount > 2_147_483_647) {
+        throw Object.assign(new Error("Le montant dépasse la limite de traitement."), { code: "amount_too_large" });
+      }
+
+      const [created] = await tx`
         INSERT INTO payout_requests (shop_id, amount, status, created_at)
         VALUES (${shop.id}, ${amount}, 'pending', NOW())
         RETURNING id, amount, status, created_at
       `;
-      return inserted;
-    });
-  } catch (txErr) {
-    const msg = txErr?.message || "Erreur serveur.";
-    if (txErr?.code === "pending_exists" || txErr?.code === "insufficient" || txErr?.code === "shop_missing") {
-      return Response.json({ error: msg }, { status: 400 });
-    }
-    // Violation de contrainte unique (si migration 001 appliquee)
-    if (/duplicate|unique/i.test(msg)) {
-      return Response.json({ error: "Une demande est deja en cours de traitement par l'admin." }, { status: 400 });
-    }
-    console.error("[payout-requests POST]", msg);
-    return Response.json({ error: "Erreur serveur." }, { status: 500 });
-  }
+      const ledgerIds = eligibleLedgers.map((row) => Number(row.id));
+      const reserved = await tx`
+        UPDATE shop_commission_ledger
+        SET payout_request_id = ${created.id}
+        WHERE id = ANY(${ledgerIds}::int[])
+          AND payout_status = 'released'
+          AND payout_request_id IS NULL
+        RETURNING id
+      `;
+      if (reserved.length !== ledgerIds.length) {
+        throw Object.assign(new Error("Le solde a changé pendant la demande. Réessayez."), { code: "balance_changed" });
+      }
 
-  return Response.json({ request: req, success: true });
+      await tx`
+        INSERT INTO security_audit_log (user_id, action, resource_type, resource_id)
+        VALUES (${auth.user.id}, 'payout_request_created', 'payout_request', ${created.id})
+      `.catch(() => {});
+
+      return { request: created, reservedLedgerCount: reserved.length };
+    });
+
+    return Response.json({ success: true, ...result }, { status: 201 });
+  } catch (err) {
+    const code = err?.code;
+    const status = code === "shop_missing" ? 404
+      : code === "shop_unverified" || code === "payment_method_missing" ? 403
+      : code === "request_pending" || code === "insufficient_balance" || code === "amount_too_large" || code === "balance_changed" ? 409
+      : 500;
+    if (status === 500) console.error("[payout-requests POST]", err?.message || err);
+    return Response.json({
+      error: status === 500 ? "Impossible de créer la demande de retrait." : err.message
+    }, { status });
+  }
 }

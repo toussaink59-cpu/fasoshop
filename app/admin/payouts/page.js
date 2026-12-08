@@ -92,11 +92,10 @@ export default function AdminPayoutsPage() {
     if (!payingPayout) return "Aucun payout sélectionné.";
     if (payMode === "auto") return "";
     const amount = Number(form.amountPaid);
-    const expected = Number(payingPayout.payout_amount);
-    if (!Number.isFinite(amount) || amount <= 0) return "Montant payé invalide.";
-    const diff = Math.abs(amount - expected) / expected;
-    if (diff > 0.01) {
-      return `Le montant payé (${amount.toLocaleString("fr-FR")} FCFA) ne correspond pas au montant dû (${expected.toLocaleString("fr-FR")} FCFA). Tolérance : ±1%.`;
+    const expected = Math.round(Number(payingPayout.payout_amount));
+    if (!Number.isSafeInteger(amount) || amount <= 0) return "Montant payé invalide.";
+    if (amount !== expected) {
+      return `Le montant payé doit correspondre exactement au montant dû : ${expected.toLocaleString("fr-FR")} FCFA.`;
     }
     if (!form.transactionReference || form.transactionReference.trim().length < 5) {
       return "La référence de transaction doit contenir au moins 5 caractères.";
@@ -161,7 +160,7 @@ export default function AdminPayoutsPage() {
     router.push("/login");
   }
 
-  const toPay = payouts.filter((p) => p.payout_status === "released");
+  const toPay = payouts.filter((p) => p.payout_status === "released" && p.payout_request_id && ["pending", "approved"].includes(p.payout_request_status));
   const held = payouts.filter((p) => p.payout_status === "held");
   const paid = payouts.filter((p) => p.payout_status === "paid");
   const couriersDue = couriers.filter((c) => c.status === "due");
@@ -170,7 +169,7 @@ export default function AdminPayoutsPage() {
   const sumCourier = (list) => list.reduce((t, c) => t + Number(c.amount || 0), 0);
   const amountNum = Number(form.amountPaid);
   const expectedAmount = payingPayout ? Number(payingPayout.payout_amount) : 0;
-  const isAmountMatch = payMode === "manual" && Number.isFinite(amountNum) && Math.abs(amountNum - expectedAmount) / expectedAmount <= 0.01;
+  const isAmountMatch = payMode === "manual" && Number.isSafeInteger(amountNum) && amountNum === Math.round(expectedAmount);
 
   function renderVendorRow(p) {
     const ui = STATUS_UI[p.payout_status];
@@ -187,6 +186,7 @@ export default function AdminPayoutsPage() {
               <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><UserIcon size={12} /> {p.vendor_name}</span>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><SmartphoneIcon size={12} /> {p.vendor_phone || "—"}</span>
               <span>Commande #{p.order_id}</span>
+              {p.payout_request_id && <span>Demande #{p.payout_request_id}</span>}
             </span>
           </div>
           <span className={`status-pill ${ui.cls}`} style={{ border: "1px solid var(--border)", display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -198,7 +198,7 @@ export default function AdminPayoutsPage() {
           <div className="order-item-row"><span className="order-item-name">Commission Kimoxa</span><span className="order-item-qty">− {Number(p.commission_amount).toLocaleString("fr-FR")} FCFA</span></div>
           {deliveryFee > 0 && (
             <div className="order-item-row">
-              <span className="order-item-name" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><TruckIcon size={14} /> Livraison incluse (boutique livre)</span>
+              <span className="order-item-name" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><TruckIcon size={14} /> Livraison attribuée au vendeur</span>
               <span className="order-item-qty">+ {deliveryFee.toLocaleString("fr-FR")} FCFA</span>
             </div>
           )}
@@ -330,7 +330,7 @@ export default function AdminPayoutsPage() {
             <div style={{ background: "#faf7f2", border: "1px dashed var(--border)", borderRadius: 8, padding: 12, marginBottom: 16 }}>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4, fontSize: "0.85rem" }}><span>Brut vendu</span><span>{Number(payingPayout.gross_amount).toLocaleString("fr-FR")} FCFA</span></div>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4, fontSize: "0.85rem" }}>
-                <span>Commission Kimoxa ({Number(payingPayout.gross_amount) > 0 ? ((Number(payingPayout.commission_amount) / Number(payingPayout.gross_amount)) * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : "9"}%)</span>
+                <span>Commission Kimoxa ({Number(payingPayout.gross_amount) > 0 ? ((Number(payingPayout.commission_amount) / Number(payingPayout.gross_amount)) * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : "8"}%)</span>
                 <span>− {Number(payingPayout.commission_amount).toLocaleString("fr-FR")} FCFA</span>
               </div>
               {Number(payingPayout.delivery_fee_amount || 0) > 0 && (
@@ -387,7 +387,7 @@ export default function AdminPayoutsPage() {
                       style={{ width: "100%", padding: "10px 12px", border: `2px solid ${form.amountPaid && !isAmountMatch ? "#dc2626" : isAmountMatch ? "#16a34a" : "var(--border)"}`, borderRadius: 8, fontSize: "1rem", fontWeight: 600 }}
                       placeholder={String(payingPayout.payout_amount)} />
                     {form.amountPaid && isAmountMatch && <small style={{ color: "#16a34a", fontSize: "0.75rem", display: "flex", alignItems: "center", gap: 4 }}><CheckCircleIcon size={12} /> Montant cohérent</small>}
-                    {form.amountPaid && !isAmountMatch && <small style={{ color: "#dc2626", fontSize: "0.75rem" }}>x Doit correspondre à {expectedAmount.toLocaleString("fr-FR")} FCFA (±1%)</small>}
+                    {form.amountPaid && !isAmountMatch && <small style={{ color: "#dc2626", fontSize: "0.75rem" }}>x Doit correspondre exactement à {Math.round(expectedAmount).toLocaleString("fr-FR")} FCFA</small>}
                   </div>
 
                   <div className="form-group" style={{ marginBottom: 12 }}>
