@@ -208,6 +208,7 @@ CREATE TABLE payments (
   amount NUMERIC NOT NULL,
   provider_token TEXT,
   provider_last_checked_at TIMESTAMPTZ,
+  provider_reconciliation_paused_at TIMESTAMPTZ,
   raw_response JSONB,
   created_at TIMESTAMP NOT NULL DEFAULT now(),
   updated_at TIMESTAMP NOT NULL DEFAULT now(),
@@ -219,7 +220,8 @@ CREATE INDEX idx_payments_ligdicash_pending_reconcile
   ON payments(provider_last_checked_at, created_at, id)
   WHERE provider = 'ligdicash'
     AND status = 'initiated'
-    AND provider_token IS NOT NULL;
+    AND provider_token IS NOT NULL
+    AND provider_reconciliation_paused_at IS NULL;
 
 -- ---------- PAYOUTS (DEPRECATED — remplacé par shop_commission_ledger, conservé pour historique) ----------
 CREATE TABLE payouts (
@@ -401,6 +403,7 @@ CREATE TABLE sponsorship_requests (
   payment_id TEXT,
   provider_token TEXT,
   provider_last_checked_at TIMESTAMPTZ,
+  provider_reconciliation_paused_at TIMESTAMPTZ,
   requested_at TIMESTAMP NOT NULL DEFAULT now(),
   reviewed_at TIMESTAMP,
   CONSTRAINT sponsorship_requests_status_check CHECK (status IN ('pending','approved','rejected'))
@@ -411,7 +414,8 @@ CREATE INDEX idx_sponsorship_ligdicash_pending_reconcile
   ON sponsorship_requests(provider_last_checked_at, requested_at, id)
   WHERE status = 'pending'
     AND payment_id IS NOT NULL
-    AND provider_token IS NOT NULL;
+    AND provider_token IS NOT NULL
+    AND provider_reconciliation_paused_at IS NULL;
 
 -- ---------- STOCK MOVEMENTS ----------
 CREATE TABLE stock_movements (
