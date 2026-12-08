@@ -11,7 +11,7 @@ export async function GET() {
     }
 
     const rows = await sql`
-      SELECT s.*, COALESCE(s.mobile_money_provider, s.mobile_money_operator) AS mobile_money_provider
+      SELECT s.*, COALESCE(s.mobile_money_provider, s.mobile_money_operator) AS mobile_money_provider_effective
       FROM shops s WHERE s.vendor_id = ${user.id} LIMIT 1
     `;
 
