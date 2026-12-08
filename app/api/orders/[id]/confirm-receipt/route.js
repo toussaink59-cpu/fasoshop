@@ -173,7 +173,6 @@ export async function POST(request, { params }) {
       ok: true,
       alreadyProcessed: !!result.alreadyProcessed,
       payoutReleased: !!result.payoutReleased,
-      payoutAuto: payoutResult,
     });
   } catch (err) {
     console.error("[confirm-receipt] Erreur :", err);
