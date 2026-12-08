@@ -86,7 +86,364 @@ export async function PATCH(request) {
       if (!/^\d{8,15}$/.test(cleaned)) {
         return NextResponse.json({ error: "Numéro Mobile Money invalide (8-15 chiffres)" }, { status: 400 });
       }
-      fields.push(`mobile_money_number = ${idx++}`);
+      fields.push('mobile_money_number = 
+      values.push(cleaned);
+      if (mobileMoneyOperator === undefined) {
+        fields.push("mobile_money_provider = COALESCE(mobile_money_provider, mobile_money_operator)");
+      }
+    }
+
+    if (mobileMoneyOperator !== undefined) {
+      if (!["orange_money", "moov_money"].includes(mobileMoneyOperator)) {
+        return NextResponse.json({ error: "Opérateur invalide" }, { status: 400 });
+      }
+      fields.push('mobile_money_operator = 
+      values.push(mobileMoneyOperator);
+      fields.push('mobile_money_provider = 
+      values.push(mobileMoneyOperator);
+    }
+
+    if (city !== undefined) {
+      fields.push(`city = $${idx++}`);
+      values.push(String(city).trim() || null);
+    }
+
+    if (deliveryFee !== undefined) {
+      const fee = Math.max(0, Math.min(50000, Number(deliveryFee) || 0));
+      fields.push(`delivery_fee = $${idx++}`);
+      values.push(fee);
+    }
+
+    if (offersDelivery !== undefined) {
+      fields.push(`offers_delivery = $${idx++}`);
+      values.push(Boolean(offersDelivery));
+    }
+
+    if (offersPickup !== undefined) {
+      fields.push(`offers_pickup = $${idx++}`);
+      values.push(Boolean(offersPickup));
+    }
+
+    if (fields.length === 0) {
+      return NextResponse.json({ error: "Aucune modification fournie" }, { status: 400 });
+    }
+
+    values.push(shopId);
+    const updated = await sql.unsafe(
+      `UPDATE shops SET ${fields.join(", ")}
+       WHERE id = $${idx}
+       RETURNING *`,
+      values
+    );
+
+    return NextResponse.json({ shop: updated[0] });
+  } catch (err) {
+    console.error("[vendor/shop] PATCH error:", err);
+    // Audit KIMOXA - correctif SEC-1 : voir la note équivalente dans GET().
+    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
+  }
+} + idx++);
+      values.push(cleaned);
+      if (mobileMoneyOperator === undefined) {
+        fields.push("mobile_money_provider = COALESCE(mobile_money_provider, mobile_money_operator)");
+      }
+    }
+
+    if (mobileMoneyOperator !== undefined) {
+      if (!["orange_money", "moov_money"].includes(mobileMoneyOperator)) {
+        return NextResponse.json({ error: "Opérateur invalide" }, { status: 400 });
+      }
+      fields.push(`mobile_money_operator = ${idx++}`);
+      values.push(mobileMoneyOperator);
+      fields.push(`mobile_money_provider = ${idx++}`);
+      values.push(mobileMoneyOperator);
+    }
+
+    if (city !== undefined) {
+      fields.push(`city = $${idx++}`);
+      values.push(String(city).trim() || null);
+    }
+
+    if (deliveryFee !== undefined) {
+      const fee = Math.max(0, Math.min(50000, Number(deliveryFee) || 0));
+      fields.push(`delivery_fee = $${idx++}`);
+      values.push(fee);
+    }
+
+    if (offersDelivery !== undefined) {
+      fields.push(`offers_delivery = $${idx++}`);
+      values.push(Boolean(offersDelivery));
+    }
+
+    if (offersPickup !== undefined) {
+      fields.push(`offers_pickup = $${idx++}`);
+      values.push(Boolean(offersPickup));
+    }
+
+    if (fields.length === 0) {
+      return NextResponse.json({ error: "Aucune modification fournie" }, { status: 400 });
+    }
+
+    values.push(shopId);
+    const updated = await sql.unsafe(
+      `UPDATE shops SET ${fields.join(", ")}
+       WHERE id = $${idx}
+       RETURNING *`,
+      values
+    );
+
+    return NextResponse.json({ shop: updated[0] });
+  } catch (err) {
+    console.error("[vendor/shop] PATCH error:", err);
+    // Audit KIMOXA - correctif SEC-1 : voir la note équivalente dans GET().
+    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
+  }
+} + idx++);
+      values.push(mobileMoneyOperator);
+      fields.push(`mobile_money_provider = ${idx++}`);
+      values.push(mobileMoneyOperator);
+    }
+
+    if (city !== undefined) {
+      fields.push(`city = $${idx++}`);
+      values.push(String(city).trim() || null);
+    }
+
+    if (deliveryFee !== undefined) {
+      const fee = Math.max(0, Math.min(50000, Number(deliveryFee) || 0));
+      fields.push(`delivery_fee = $${idx++}`);
+      values.push(fee);
+    }
+
+    if (offersDelivery !== undefined) {
+      fields.push(`offers_delivery = $${idx++}`);
+      values.push(Boolean(offersDelivery));
+    }
+
+    if (offersPickup !== undefined) {
+      fields.push(`offers_pickup = $${idx++}`);
+      values.push(Boolean(offersPickup));
+    }
+
+    if (fields.length === 0) {
+      return NextResponse.json({ error: "Aucune modification fournie" }, { status: 400 });
+    }
+
+    values.push(shopId);
+    const updated = await sql.unsafe(
+      `UPDATE shops SET ${fields.join(", ")}
+       WHERE id = $${idx}
+       RETURNING *`,
+      values
+    );
+
+    return NextResponse.json({ shop: updated[0] });
+  } catch (err) {
+    console.error("[vendor/shop] PATCH error:", err);
+    // Audit KIMOXA - correctif SEC-1 : voir la note équivalente dans GET().
+    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
+  }
+} + idx++);
+      values.push(cleaned);
+      if (mobileMoneyOperator === undefined) {
+        fields.push("mobile_money_provider = COALESCE(mobile_money_provider, mobile_money_operator)");
+      }
+    }
+
+    if (mobileMoneyOperator !== undefined) {
+      if (!["orange_money", "moov_money"].includes(mobileMoneyOperator)) {
+        return NextResponse.json({ error: "Opérateur invalide" }, { status: 400 });
+      }
+      fields.push(`mobile_money_operator = ${idx++}`);
+      values.push(mobileMoneyOperator);
+      fields.push(`mobile_money_provider = ${idx++}`);
+      values.push(mobileMoneyOperator);
+    }
+
+    if (city !== undefined) {
+      fields.push(`city = $${idx++}`);
+      values.push(String(city).trim() || null);
+    }
+
+    if (deliveryFee !== undefined) {
+      const fee = Math.max(0, Math.min(50000, Number(deliveryFee) || 0));
+      fields.push(`delivery_fee = $${idx++}`);
+      values.push(fee);
+    }
+
+    if (offersDelivery !== undefined) {
+      fields.push(`offers_delivery = $${idx++}`);
+      values.push(Boolean(offersDelivery));
+    }
+
+    if (offersPickup !== undefined) {
+      fields.push(`offers_pickup = $${idx++}`);
+      values.push(Boolean(offersPickup));
+    }
+
+    if (fields.length === 0) {
+      return NextResponse.json({ error: "Aucune modification fournie" }, { status: 400 });
+    }
+
+    values.push(shopId);
+    const updated = await sql.unsafe(
+      `UPDATE shops SET ${fields.join(", ")}
+       WHERE id = $${idx}
+       RETURNING *`,
+      values
+    );
+
+    return NextResponse.json({ shop: updated[0] });
+  } catch (err) {
+    console.error("[vendor/shop] PATCH error:", err);
+    // Audit KIMOXA - correctif SEC-1 : voir la note équivalente dans GET().
+    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
+  }
+} + idx++);
+      values.push(mobileMoneyOperator);
+    }
+
+    if (city !== undefined) {
+      fields.push(`city = $${idx++}`);
+      values.push(String(city).trim() || null);
+    }
+
+    if (deliveryFee !== undefined) {
+      const fee = Math.max(0, Math.min(50000, Number(deliveryFee) || 0));
+      fields.push(`delivery_fee = $${idx++}`);
+      values.push(fee);
+    }
+
+    if (offersDelivery !== undefined) {
+      fields.push(`offers_delivery = $${idx++}`);
+      values.push(Boolean(offersDelivery));
+    }
+
+    if (offersPickup !== undefined) {
+      fields.push(`offers_pickup = $${idx++}`);
+      values.push(Boolean(offersPickup));
+    }
+
+    if (fields.length === 0) {
+      return NextResponse.json({ error: "Aucune modification fournie" }, { status: 400 });
+    }
+
+    values.push(shopId);
+    const updated = await sql.unsafe(
+      `UPDATE shops SET ${fields.join(", ")}
+       WHERE id = $${idx}
+       RETURNING *`,
+      values
+    );
+
+    return NextResponse.json({ shop: updated[0] });
+  } catch (err) {
+    console.error("[vendor/shop] PATCH error:", err);
+    // Audit KIMOXA - correctif SEC-1 : voir la note équivalente dans GET().
+    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
+  }
+} + idx++);
+      values.push(cleaned);
+      if (mobileMoneyOperator === undefined) {
+        fields.push("mobile_money_provider = COALESCE(mobile_money_provider, mobile_money_operator)");
+      }
+    }
+
+    if (mobileMoneyOperator !== undefined) {
+      if (!["orange_money", "moov_money"].includes(mobileMoneyOperator)) {
+        return NextResponse.json({ error: "Opérateur invalide" }, { status: 400 });
+      }
+      fields.push(`mobile_money_operator = ${idx++}`);
+      values.push(mobileMoneyOperator);
+      fields.push(`mobile_money_provider = ${idx++}`);
+      values.push(mobileMoneyOperator);
+    }
+
+    if (city !== undefined) {
+      fields.push(`city = $${idx++}`);
+      values.push(String(city).trim() || null);
+    }
+
+    if (deliveryFee !== undefined) {
+      const fee = Math.max(0, Math.min(50000, Number(deliveryFee) || 0));
+      fields.push(`delivery_fee = $${idx++}`);
+      values.push(fee);
+    }
+
+    if (offersDelivery !== undefined) {
+      fields.push(`offers_delivery = $${idx++}`);
+      values.push(Boolean(offersDelivery));
+    }
+
+    if (offersPickup !== undefined) {
+      fields.push(`offers_pickup = $${idx++}`);
+      values.push(Boolean(offersPickup));
+    }
+
+    if (fields.length === 0) {
+      return NextResponse.json({ error: "Aucune modification fournie" }, { status: 400 });
+    }
+
+    values.push(shopId);
+    const updated = await sql.unsafe(
+      `UPDATE shops SET ${fields.join(", ")}
+       WHERE id = $${idx}
+       RETURNING *`,
+      values
+    );
+
+    return NextResponse.json({ shop: updated[0] });
+  } catch (err) {
+    console.error("[vendor/shop] PATCH error:", err);
+    // Audit KIMOXA - correctif SEC-1 : voir la note équivalente dans GET().
+    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
+  }
+} + idx++);
+      values.push(mobileMoneyOperator);
+      fields.push(`mobile_money_provider = ${idx++}`);
+      values.push(mobileMoneyOperator);
+    }
+
+    if (city !== undefined) {
+      fields.push(`city = $${idx++}`);
+      values.push(String(city).trim() || null);
+    }
+
+    if (deliveryFee !== undefined) {
+      const fee = Math.max(0, Math.min(50000, Number(deliveryFee) || 0));
+      fields.push(`delivery_fee = $${idx++}`);
+      values.push(fee);
+    }
+
+    if (offersDelivery !== undefined) {
+      fields.push(`offers_delivery = $${idx++}`);
+      values.push(Boolean(offersDelivery));
+    }
+
+    if (offersPickup !== undefined) {
+      fields.push(`offers_pickup = $${idx++}`);
+      values.push(Boolean(offersPickup));
+    }
+
+    if (fields.length === 0) {
+      return NextResponse.json({ error: "Aucune modification fournie" }, { status: 400 });
+    }
+
+    values.push(shopId);
+    const updated = await sql.unsafe(
+      `UPDATE shops SET ${fields.join(", ")}
+       WHERE id = $${idx}
+       RETURNING *`,
+      values
+    );
+
+    return NextResponse.json({ shop: updated[0] });
+  } catch (err) {
+    console.error("[vendor/shop] PATCH error:", err);
+    // Audit KIMOXA - correctif SEC-1 : voir la note équivalente dans GET().
+    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
+  }
+} + idx++);
       values.push(cleaned);
       if (mobileMoneyOperator === undefined) {
         fields.push("mobile_money_provider = COALESCE(mobile_money_provider, mobile_money_operator)");
