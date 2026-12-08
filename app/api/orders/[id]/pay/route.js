@@ -170,10 +170,14 @@ export async function POST(request, { params }) {
       throw new Error("LigdiCash n'a pas retourné le token de confirmation requis.");
     }
 
+    // Le token opaque est conservé dans sa colonne dédiée et exclu du JSON
+    // de diagnostic pour éviter sa diffusion via les vues de réponses brutes.
+    const { providerToken: _providerToken, ...safeProviderData } = initiation.providerData || {};
+
     await sql`
       UPDATE payments
       SET provider_token = ${providerToken},
-          raw_response = ${JSON.stringify(initiation.providerData || {})}::jsonb,
+          raw_response = ${JSON.stringify(safeProviderData)}::jsonb,
           updated_at = NOW()
       WHERE id = ${payment.id} AND status = 'initiated'
     `;
