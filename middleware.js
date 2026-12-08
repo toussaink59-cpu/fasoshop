@@ -64,6 +64,13 @@ export async function middleware(request) {
   cleanHeaders.delete("x-user-id");
   cleanHeaders.delete("x-user-role");
 
+  // La sandbox applique d'abord son contrôle de capability : sans cookie,
+  // elle doit conserver son 404 anti-énumération natif. Dès qu'un JWT valide
+  // existe, le contrôle central ci-dessous impose aussi l'e-mail vérifié.
+  if (isSandboxRoute && !token) {
+    return NextResponse.next({ request: { headers: cleanHeaders } });
+  }
+
   // Catalogue produits :
   // route publique, mais attache l'utilisateur si un JWT valide existe.
   if (isProductsRoute && method === "GET") {
