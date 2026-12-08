@@ -45,8 +45,9 @@ async function createVendorWithShop(request, { email, password, full_name }) {
     data: { vendorEmail: email, productName: `Test-${ts}`, price: 1000, stock: 5 },
   });
   expect(product.ok(), `create-shop-product failed: ${await product.text()}`).toBeTruthy();
-  
-  return vendor;
+  const productData = await product.json();
+
+  return { ...vendor, shopId: productData.shopId, productId: productData.productId };
 }
 
 // ===== TEST 1 : Acheteur A ne peut pas confirmer la commande d'acheteur B =====
@@ -86,17 +87,32 @@ test.describe("1. Acheteur A ≠ Commande B", () => {
 
 // ===== TEST 2 : Vendeur A ne peut pas modifier boutique B =====
 test.describe("2. Vendeur A ≠ Boutique B", () => {
-  test("PUT /api/vendor/orders/[id] d'un autre vendeur → 403", async ({ request }) => {
+  test("PATCH /api/vendor/orders/[id] d'un autre vendeur → 403", async ({ request }) => {
+    test.setTimeout(60000);
     const ts = Date.now();
-    const vendorA = await createVendorWithShop(request, { email: `vendor-a-${ts}@test.com`, password: "Test1234!", full_name: "Vendor A" });
-    const vendorB = await createVendorWithShop(request, { email: `vendor-b-${ts}@test.com`, password: "Test1234!", full_name: "Vendor B" });
+    const vendorA = await createVendorWithShop(request, { email: "vendor-a-" + ts + "@test.com", password: "Test1234!", full_name: "Vendor A" });
+    const vendorB = await createVendorWithShop(request, { email: "vendor-b-" + ts + "@test.com", password: "Test1234!", full_name: "Vendor B" });
+    const buyer = await createUser(request, { email: "buyer-vendor-idor-" + ts + "@test.com", password: "Test1234!", role: "buyer", full_name: "Buyer" });
+
+    await login(request, { email: buyer.email, password: "Test1234!" });
+    const orderRes = await request.post("/api/orders", {
+      data: {
+        items: [{ productId: vendorB.productId, quantity: 1 }],
+        phone: "+22600000000",
+        paymentMethod: "mobile_money",
+        deliveryMethod: "pickup",
+      },
+    });
+    expect(orderRes.ok(), "order creation failed: " + await orderRes.text()).toBeTruthy();
+    const orderData = await orderRes.json();
+    const orderId = orderData.order?.id;
+    expect(orderId).toBeTruthy();
 
     await login(request, { email: vendorA.email, password: "Test1234!" });
-
-    const r = await request.put("/api/vendor/orders/999", {
-      data: { status: "shipped" },
+    const response = await request.patch("/api/vendor/orders/" + orderId, {
+      data: { status: "cancelled" },
     });
-    expect(r.status()).toBe(403);
+    expect(response.status()).toBe(403);
   });
 });
 
