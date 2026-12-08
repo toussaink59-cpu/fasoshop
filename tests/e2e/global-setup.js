@@ -24,6 +24,8 @@ export default async function globalSetup() {
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS promo_code TEXT`;
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS promo_discount INTEGER DEFAULT 0`;
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'pending'`;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ`;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS dispute_open BOOLEAN NOT NULL DEFAULT FALSE`;
       console.log("[global-setup] ✓ Colonnes orders OK");
     } catch (e) {
       console.warn("[global-setup] ⚠ Migration orders:", e.message);
