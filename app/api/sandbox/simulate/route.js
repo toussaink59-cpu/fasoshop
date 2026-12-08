@@ -91,24 +91,27 @@ async function forwardToWebhook({
 
 export async function POST(request) {
   // =====================================================
-  // 1. Sandbox explicitement activée
+  // 1. Sandbox explicitement activée (local ou Preview Vercel uniquement)
   // =====================================================
 
-  if (
-    process.env.ALLOW_SANDBOX_SIMULATION !== "1"
-  ) {
+  const isLocalDevelopment = process.env.NODE_ENV !== "production";
+  const isEnabledVercelPreview =
+    process.env.VERCEL_ENV === "preview" &&
+    process.env.ALLOW_SANDBOX_SIMULATION === "1";
+
+  // Une Preview peut utiliser la simulation pour les tests fonctionnels.
+  // Aucun déploiement Production ne peut jamais exposer cette route, même si
+  // une variable d'environnement est ajoutée par erreur.
+  if (!isLocalDevelopment && !isEnabledVercelPreview) {
     return Response.json(
       { error: "Not found." },
       { status: 404 }
     );
   }
 
-  // JAMAIS de simulation sandbox en production réelle.
-  if (
-    process.env.NODE_ENV === "production"
-  ) {
+  if (process.env.ALLOW_SANDBOX_SIMULATION !== "1") {
     return Response.json(
-      { error: "Not found." },
+      { error: "Mode sandbox inactif." },
       { status: 404 }
     );
   }
