@@ -64,6 +64,7 @@ jobs:
 
           # Payment sandbox
           PAYMENT_PROVIDER: sandbox
+          ALLOW_SANDBOX_SIMULATION: "1"
           ALLOW_SANDBOX_IN_PROD: "1"
           PAYMENT_SANDBOX_SECRET: ci-test-secret-webhook
 
