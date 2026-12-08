@@ -16,7 +16,6 @@
     "@neondatabase/serverless": "^1.1.0",
     "@sentry/nextjs": "^10.70.0",
     "@vercel/blob": "^2.8.0",
-    "@vercel/kv": "^3.0.0",
     "bcryptjs": "^2.4.3",
     "jose": "^5.9.6",
     "next": "^15.5.24",
@@ -24,7 +23,8 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "resend": "^6.19.0",
-    "web-push": "^3.6.7"
+    "web-push": "^3.6.7",
+    "@upstash/redis": "^1.38.2"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
