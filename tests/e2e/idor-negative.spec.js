@@ -59,6 +59,12 @@ test.describe("1. Acheteur A ≠ Commande B", () => {
 
     await login(request, { email: buyerB.email, password: "Test1234!" });
     const product = await createProductForTest(request, { stock: 10 });
+
+    const cashOnDelivery = await request.post("/api/orders", {
+      data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "cod", deliveryMethod: "pickup" },
+    });
+    expect(cashOnDelivery.status()).toBe(400);
+
     const orderRes = await request.post("/api/orders", {
       data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "mobile_money", deliveryMethod: "pickup" },
     });
