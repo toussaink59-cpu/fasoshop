@@ -34,6 +34,7 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) 
   const [payingKey, setPayingKey] = useState(null);
   const [error, setError] = useState("");
   const [orderFilter, setOrderFilter] = useState("all");
+  const returnedOrder = paidId ? orders.find((o) => String(o.id) === String(paidId)) : null;
 
   async function handleContact(orderId, shopId) {
     const key = `${orderId}-${shopId}`;
@@ -129,7 +130,7 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) 
             <div className="order-steps">
               <div className="order-step is-active">
                 <span className="order-step-dot"><PackageIcon size={18} /></span>
-                Paiement requis
+                Commande transmise au vendeur
               </div>
               <div className="order-step-line" />
               <div className="order-step">
@@ -158,9 +159,19 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) 
         {paidId && !orders.some((o) => String(o.id) === String(paidId) && o.payment_status === "paid" && o.has_successful_payment === true) && (
           <div className="order-confirm-banner" style={{ background: "#fff7ed", borderColor: "#fdba74" }}>
             <div className="order-confirm-icon" style={{ color: "#c2410c", display: "inline-flex" }}><CreditCardIcon size={32} /></div>
-            <h2>Paiement en attente de confirmation</h2>
+            <h2>
+              {returnedOrder?.status === "cancelled"
+                ? "Commande annulée — paiement non confirmé"
+                : returnedOrder?.has_initiated_payment
+                  ? "Paiement en cours de vérification"
+                  : "Paiement non confirmé"}
+            </h2>
             <p>
-              Le retour de la page de paiement ne confirme pas à lui seul l'encaissement. KIMOXA attend la confirmation sécurisée du prestataire. Ne relancez pas le paiement ; actualisez cette page dans un instant.
+              {returnedOrder?.status === "cancelled"
+                ? "La fenêtre de paiement a expiré et la commande a été annulée. Aucun paiement confirmé n'est enregistré."
+                : returnedOrder?.has_initiated_payment
+                  ? "Une tentative est toujours en cours chez le prestataire. Ne relancez pas le paiement : attendez le statut final."
+                  : "Le retour de la page de paiement ne prouve pas l'encaissement. Le paiement n'a pas été confirmé ; vous pouvez réessayer depuis la commande tant que la session est encore valide."}
             </p>
           </div>
         )}
@@ -255,7 +266,19 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) 
                     </span>
                   </div>
 
-                  {order.payment_method === "mobile_money" && order.status === "pending" && order.payment_status !== "paid" && (
+                  {order.payment_method === "mobile_money" && order.status === "pending" && order.payment_status !== "paid" && order.has_initiated_payment && (
+                    <div className="payment-status-note" style={{ marginTop: 10, padding: 10, borderRadius: 8, background: "#fff7ed", color: "#9a3412", fontSize: "0.82rem" }}>
+                      Une tentative Mobile Money est en cours de vérification. Ne relancez pas le paiement tant que le prestataire n'a pas communiqué son statut final.
+                    </div>
+                  )}
+
+                  {order.payment_method === "mobile_money" && order.status === "pending" && order.payment_status !== "paid" && !order.has_initiated_payment && order.expires_at && new Date(order.expires_at).getTime() <= Date.now() && (
+                    <div className="payment-status-note" style={{ marginTop: 10, padding: 10, borderRadius: 8, background: "#fff7ed", color: "#9a3412", fontSize: "0.82rem" }}>
+                      La session de paiement a expiré. Cette commande ne peut plus être payée ; créez une nouvelle commande.
+                    </div>
+                  )}
+
+                  {order.payment_method === "mobile_money" && order.status === "pending" && order.payment_status !== "paid" && !order.has_initiated_payment && (!order.expires_at || new Date(order.expires_at).getTime() > Date.now()) && (
                     <div className="order-actions" style={{ marginTop: 10 }}>
                       <button
                         className="btn btn-primary"
