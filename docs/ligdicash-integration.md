@@ -1,6 +1,6 @@
 # KIMOXA — Runbook d'intégration LigdiCash
 
-> État au 8 décembre 2026 : intégration de code en cours sur la PR #33. Les clés LigdiCash ne sont pas encore disponibles. Aucune clé réelle n'est enregistrée dans le dépôt et aucune migration 040/041 n'a été appliquée à la branche Neon Production.
+> État au 8 décembre 2026 : intégration de code en cours sur la PR #33. Les clés du compte d'intégration temporaire ne sont pas encore disponibles. Aucune clé réelle n'est enregistrée dans le dépôt et aucune migration 040/041/042 n'a été appliquée à la branche Neon Production. Les trois migrations ont été appliquées uniquement à une branche Neon de test dédiée.
 
 ## 1. Portée actuelle
 
@@ -72,7 +72,7 @@ Un statut `pending` reste en attente sans limite arbitraire et peut encore être
 
 Le planificateur Vercel Schedules est configuré toutes les 15 minutes avec 15 minutes de jitter sur l'équipe Hobby. Il est protégé par `CRON_SECRET` et reste inactif tant que `PAYMENT_PROVIDER` n'est pas `ligdicash`. Sa fréquence réelle est moins précise qu'un plan Pro ; ce mécanisme est un filet de rattrapage, pas un remplacement du callback fournisseur.
 
-La route et la migration 042 sont maintenant présentes dans la branche. Leur validation d'exécution dépend encore de la migration sur une branche Neon de test et des essais avec les identifiants temporaires d'intégration.
+La migration 042 a été appliquée et vérifiée sur la branche Neon de test `online-payment-trigger-test-20261208` : les 4 colonnes et les 2 index attendus sont présents, les 4 anciennes commandes COD sont conservées et la branche Production reste inchangée. Le code et les tests simulés de l'API sont validés par CI ; la validation réelle du callback, de `confirm` et du cron attend encore le compte temporaire LigdiCash et un déploiement Preview correspondant au commit testé.
 
 ## 6. Hébergement Vercel avant lancement commercial
 
