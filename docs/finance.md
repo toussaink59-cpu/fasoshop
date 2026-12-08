@@ -34,6 +34,21 @@
 | R8 | 1 vendeur = 1 boutique | Migration 003 (index unique) |
 | R9 | Commande pending non confirmée sous 24 h = annulée + stock restauré + vendeur notifié | Migration 002 + `cancelExpiredOrders.js` |
 
+| R10 | Toutes les nouvelles commandes et réservations doivent être payées en ligne avant confirmation/transmission vendeur | `payment_method = 'mobile_money'`, `payments.status = 'success'`, migration 040 |
+| R11 | Aucun vendeur ne voit ni ne prépare une commande avant confirmation du prestataire | `app/api/vendor/orders/route.js` + dispatch vendeur post-webhook |
+| R12 | Une tentative de paiement échouée ou ambiguë ne vaut jamais paiement encaissé | Webhook signé + `payment_status` + `payments.status` |
+
+### Politique de paiement en ligne obligatoire
+
+- Les nouvelles commandes et réservations sont réglées intégralement par Mobile Money (Orange Money ou Moov Money).
+- Le paiement à la livraison et les règlements en espèces au vendeur ne sont plus proposés pour les nouvelles commandes.
+- La commande créée au checkout est un enregistrement temporaire en attente de paiement : le stock est réservé pendant 24 h pour éviter la survente, mais la commande n'est ni confirmée ni transmise au vendeur avant le webhook de succès du prestataire.
+- Une tentative `initiated`, une redirection vers le prestataire ou une réponse de navigateur ne prouvent pas l'encaissement. Seul un webhook signé, avec transaction et montant vérifiés, peut faire passer le paiement à `success` et la commande à `payment_status = 'paid'`.
+- En cas d'absence de paiement confirmé sous 24 h, la commande expire et le stock est restauré.
+- Les anciennes commandes COD sont conservées en lecture historique. Elles ne doivent pas être transformées rétroactivement en commandes payées ni être réintégrées au flux des nouvelles commandes.
+- L'environnement Production ne doit pas utiliser l'endpoint de simulation Sandbox. Les simulations ne sont autorisées qu'en local ou sur une Preview Vercel de test explicitement activée.
+- L'activation Production reste conditionnée à l'intégration réelle et à la vérification du prestataire de paiement et de ses clés/webhooks.
+
 ## 4. Cycle de vie de l'argent vendeur
 
 ## 5. Payouts (règles opérationnelles)
