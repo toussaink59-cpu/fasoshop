@@ -34,3 +34,14 @@ de la boutique pour les frais de livraison gérés par KIMOXA. Elle réconcilie
 également le statut de paiement des commandes à partir des paiements réussis.
 
 À appliquer sur une branche Neon de test avant la production.
+
+
+## Migration 040 — paiement en ligne obligatoire
+
+`040_online_payment_required.sql` définit Mobile Money comme méthode par défaut
+et ajoute un garde-fou PostgreSQL sur les insertions et changements de méthode
+de paiement : toute nouvelle commande doit être créée en `mobile_money`.
+
+Les commandes COD déjà présentes restent conservées pour l'historique ; cette
+migration ne les convertit pas et ne déclenche aucun paiement ou remboursement.
+À tester sur une branche Neon avant toute application sur la production.
