@@ -391,12 +391,16 @@ CREATE TABLE sponsorship_requests (
   shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
   status VARCHAR NOT NULL DEFAULT 'pending',
   admin_notes TEXT,
+  duration_days INTEGER NOT NULL DEFAULT 30,
+  price_fcfa INTEGER NOT NULL DEFAULT 2000,
+  payment_id TEXT,
   provider_token TEXT,
   requested_at TIMESTAMP NOT NULL DEFAULT now(),
   reviewed_at TIMESTAMP,
   CONSTRAINT sponsorship_requests_status_check CHECK (status IN ('pending','approved','rejected'))
 );
 CREATE INDEX idx_sponsor_status ON sponsorship_requests(status); -- [M001]
+CREATE INDEX idx_sponsorship_requests_payment_id ON sponsorship_requests(payment_id) WHERE payment_id IS NOT NULL;
 
 -- ---------- STOCK MOVEMENTS ----------
 CREATE TABLE stock_movements (
