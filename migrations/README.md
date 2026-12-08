@@ -72,15 +72,19 @@ toute application en production.
 
 ## Migration 042 — réconciliation périodique LigdiCash
 
-`042_ligdicash_reconciliation.sql` ajoute `provider_last_checked_at` aux tables
-`payments` et `sponsorship_requests`. Cette date sert à cadencer les appels
-périodiques de confirmation sans modifier le statut financier des transactions.
+`042_ligdicash_reconciliation.sql` ajoute `provider_last_checked_at` et
+`provider_reconciliation_paused_at` aux tables `payments` et
+`sponsorship_requests`, avec des index partiels. Le premier champ cadence les
+appels de confirmation ; le second suspend les relances automatiques après une
+incohérence nécessitant une revue manuelle. Le statut financier reste inchangé.
 
 La route `/api/cron/reconcile-ligdicash` réutilise le webhook existant afin que
 le traitement métier, le contrôle du token, du montant, de la référence et les
 verrous transactionnels restent centralisés. Les transactions `pending`
 continuent d'être vérifiées à cadence progressive ; elles ne sont jamais
-transformées automatiquement en échec par le Cron.
+transformées automatiquement en échec par le Cron. Lorsqu'une incohérence est
+signalée pour revue manuelle, les vérifications Cron sont suspendues pour cette
+transaction, mais un callback public ultérieur peut toujours la traiter.
 
 Sur l'équipe Vercel Hobby, le déploiement utilise Vercel Schedules toutes les
 15 minutes avec une fenêtre de jitter de 15 minutes. Les exécutions restent
