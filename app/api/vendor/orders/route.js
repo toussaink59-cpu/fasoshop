@@ -17,6 +17,14 @@ export async function GET(request) {
     JOIN orders o ON o.id = oi.order_id
     LEFT JOIN shop_commission_ledger l ON l.order_id = o.id AND l.shop_id = s.id
     WHERE s.vendor_id = ${userId}
+      AND o.payment_method = 'mobile_money'
+      AND o.payment_status = 'paid'
+      AND EXISTS (
+        SELECT 1
+        FROM payments paid
+        WHERE paid.order_id = o.id
+          AND paid.status = 'success'
+      )
     ORDER BY o.created_at DESC
   `;
 
