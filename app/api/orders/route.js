@@ -5,6 +5,8 @@ import sql from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { logger, generateRequestId } from "@/lib/logger";
+import { isSupportedOrderPaymentMethod } from "@/lib/payment/financial-guards.mjs";
+import { cancelExpiredOrders } from "@/lib/queries/cancelExpiredOrders";
 
 // Taux commercial officiel KIMOXA : 8 % sur les produits uniquement.
 // Il est fixé côté serveur et ne dépend jamais d'une variable modifiable
@@ -73,11 +75,10 @@ export async function POST(request) {
     return NextResponse.json({ error: "Format de numéro de téléphone invalide." }, { status: 400 });
   }
 
-  if (paymentMethod !== "mobile_money") {
-    return NextResponse.json(
-      { error: "Le paiement en ligne Mobile Money est obligatoire pour toutes les commandes et réservations." },
-      { status: 400 }
-    );
+  if (!isSupportedOrderPaymentMethod(paymentMethod)) {
+    return NextResponse.json({
+      error: "Le paiement en ligne Mobile Money est obligatoire pour toute nouvelle commande. Le paiement à la livraison n'est plus accepté.",
+    }, { status: 400 });
   }
 
   if (!["delivery", "pickup"].includes(deliveryMethod)) {
@@ -102,12 +103,17 @@ export async function POST(request) {
     }
   }
 
+  // Libérer les commandes de paiement expirées avant de vérifier le stock.
+  await cancelExpiredOrders();
+
   // === Résolution des produits avec stock réel ===
   const products = await sql`
-    SELECT p.id, p.price, p.stock_quantity, p.name, p.shop_id, p.status,
-           s.vendor_id
+    SELECT p.id, p.price, p.stock_quantity, p.name, p.shop_id, p.status, p.low_stock_threshold,
+           s.name AS shop_name, s.delivery_fee AS shop_delivery_fee, u.id AS vendor_id,
+           u.email AS vendor_email, u.full_name AS vendor_name
     FROM products p
     JOIN shops s ON s.id = p.shop_id
+    JOIN users u ON u.id = s.vendor_id
     WHERE p.id = ANY(${productIds}::int[])
   `;
 
@@ -239,11 +245,10 @@ export async function POST(request) {
       // 1. Création commande
       const [newOrder] = await tx`
         INSERT INTO orders (buyer_id, shipping_address, phone, payment_method,
-                            total, subtotal, delivery_fee, status, delivery_method, fulfilled_by,
-                            promo_code, promo_discount, expires_at)
-        VALUES (${user.id}, ${shippingAddress || ""}, ${cleanPhone}, 'mobile_money',
-                ${finalTotal}, ${subtotalProducts}, ${deliveryFee}, 'pending', ${deliveryMethod}, ${fulfilledBy},
-                ${validPromoCode}, ${promoDiscount}, NOW() + INTERVAL '24 hours')
+                            total, subtotal, delivery_fee, status, delivery_method, fulfilled_by, promo_code, promo_discount, expires_at)
+        VALUES (${user.id}, ${shippingAddress || ""}, ${cleanPhone}, ${paymentMethod},
+                ${finalTotal}, ${subtotalProducts}, ${deliveryFee}, 'pending', ${deliveryMethod}, ${fulfilledBy}, ${validPromoCode}, ${promoDiscount},
+                NOW() + INTERVAL '15 minutes')
         RETURNING id, total, subtotal, delivery_fee, status, expires_at
       `;
 
@@ -259,7 +264,8 @@ export async function POST(request) {
           VALUES (${newOrder.id}, ${p.id}, ${item.quantity}, ${Number(p.price)})
         `;
 
-        // Verrouiller le stock puis le réserver pendant le délai de paiement.
+        const oldStock = p.stock_quantity;
+        // Verrouiller la ligne produit avant UPDATE
         const [locked] = await tx`
           SELECT id, stock_quantity FROM products WHERE id = ${p.id} FOR UPDATE
         `;
@@ -275,6 +281,7 @@ export async function POST(request) {
         if (!upd) {
           throw new Error(`Stock insuffisant pour "${p.name}" (concurrence)`);
         }
+        p.stock_quantity = oldStock - item.quantity;
 
         if (!subtotalsByShop[p.shop_id]) subtotalsByShop[p.shop_id] = 0;
         subtotalsByShop[p.shop_id] += lineTotal;
@@ -315,9 +322,9 @@ export async function POST(request) {
       return newOrder;
     });
 
-    // La commande est uniquement une réservation temporaire de stock.
-    // Aucun vendeur n'est notifié et aucun email de confirmation n'est envoyé
-    // avant le webhook qui confirme le paiement en ligne.
+    // Aucune confirmation opérationnelle ni notification vendeur n'est envoyée
+    // ici : la commande est encore en attente du paiement. Le webhook fournisseur
+    // notifiera les boutiques uniquement après une confirmation signée et validée.
 
     logger.info("Order created", {
       route: "/api/orders",
