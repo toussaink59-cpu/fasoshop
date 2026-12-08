@@ -17,13 +17,20 @@ export async function GET(request) {
     JOIN orders o ON o.id = oi.order_id
     LEFT JOIN shop_commission_ledger l ON l.order_id = o.id AND l.shop_id = s.id
     WHERE s.vendor_id = ${userId}
-      AND o.payment_method = 'mobile_money'
-      AND o.payment_status = 'paid'
-      AND EXISTS (
-        SELECT 1
-        FROM payments paid
-        WHERE paid.order_id = o.id
-          AND paid.status = 'success'
+      AND (
+        (
+          o.payment_method = 'mobile_money'
+          AND o.payment_status = 'paid'
+          AND EXISTS (
+            SELECT 1
+            FROM payments paid
+            WHERE paid.order_id = o.id
+              AND paid.status = 'success'
+          )
+        )
+        -- Les commandes COD déjà clôturées restent visibles à titre d'historique.
+        -- Aucune ancienne commande COD encore en attente n'est exposée au vendeur.
+        OR (o.payment_method = 'cod' AND o.status <> 'pending')
       )
     ORDER BY o.created_at DESC
   `;
