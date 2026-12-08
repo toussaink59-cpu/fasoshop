@@ -10,7 +10,7 @@ import SiteHeader from "@/app/components/SiteHeader";
 import BottomNav from "@/app/components/BottomNav";
 import {
   ShoppingCartIcon, TrashIcon, StoreIcon, TruckIcon, MapPinIcon,
-  SmartphoneIcon, CreditCardIcon, PackageIcon, BadgeCheckIcon,
+  SmartphoneIcon, PackageIcon, BadgeCheckIcon,
   InfoIcon, AlertTriangleIcon, MinusIcon, PlusIcon, CheckCircleIcon,
 } from "@/app/components/Icons";
 
