@@ -32,7 +32,16 @@ export default async function globalSetup() {
       console.warn("[global-setup] ⚠ Migration orders:", e.message);
     }
 
-    // 2. Table notifications (avec catch)
+    // 2. Tokens de confirmation LigdiCash (sans modifier les données historiques).
+    try {
+      await sql`ALTER TABLE payments ADD COLUMN IF NOT EXISTS provider_token TEXT`;
+      await sql`ALTER TABLE sponsorship_requests ADD COLUMN IF NOT EXISTS provider_token TEXT`;
+      console.log("[global-setup] ✓ Colonnes provider_token OK");
+    } catch (e) {
+      console.warn("[global-setup] ⚠ Colonnes provider_token:", e.message);
+    }
+
+    // 3. Table notifications (avec catch)
     try {
       await sql`
         CREATE TABLE IF NOT EXISTS notifications (
@@ -55,7 +64,7 @@ export default async function globalSetup() {
       console.warn("[global-setup] ⚠ Table notifications:", e.message);
     }
 
-    // 3. Vérifier qu'il y a au moins un shop
+    // 4. Vérifier qu'il y a au moins un shop
     try {
       const [shopCount] = await sql`SELECT COUNT(*) as count FROM shops`;
       if (parseInt(shopCount.count) === 0) {
@@ -73,7 +82,7 @@ export default async function globalSetup() {
       console.warn("[global-setup] ⚠ Check shops:", e.message);
     }
 
-    // 4. Vérifier produit 1
+    // 5. Vérifier produit 1
     try {
       const [prod] = await sql`SELECT id, stock_quantity FROM products WHERE id = 1`;
       if (prod) {
