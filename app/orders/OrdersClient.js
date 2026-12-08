@@ -23,7 +23,7 @@ const StatusIcon = ({ status, size = 16 }) => {
   return null;
 };
 
-function OrdersContent({ initialUser, categories, initialOrders, confirmedId, confirmedMethod }) {
+function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const paidId = searchParams.get("paid");
