@@ -1,6 +1,7 @@
 import sql from "@/lib/db";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { getProvider } from "@/lib/payment/provider";
+import { isProviderInitiationFailureRetryable } from "@/lib/payment/financial-guards.mjs";
 import { getSponsorPack } from "@/lib/sponsorship";
 
 // POST /api/vendor/products/[id]/sponsor/pay
@@ -68,18 +69,41 @@ export async function POST(request, { params }) {
         AND status = 'pending'
     `;
 
-    const { paymentUrl, providerData } = await adapter.initiate({
-      transactionId,
-      amount: pack.priceFcfa,
-      description: `Sponsoring Kimoxa ${pack.label} — ${product.name}`,
-      customerPhoneNumber: phone,
-      customerFullName: product.vendor_full_name,
-      customerEmail: product.vendor_email,
-      notifyUrl: `${baseUrl}/api/payments/${providerName}/webhook`,
-      returnUrl: `${baseUrl}/vendor/dashboard?sponsor-paid=${inserted.id}`,
-      cancelUrl: `${baseUrl}/vendor/dashboard?sponsor-cancelled=${inserted.id}`,
-      orderId: null,
-    });
+    let initiation;
+    try {
+      initiation = await adapter.initiate({
+        transactionId,
+        amount: pack.priceFcfa,
+        description: `Sponsoring Kimoxa ${pack.label} — ${product.name}`,
+        customerPhoneNumber: phone,
+        customerFullName: product.vendor_full_name,
+        customerEmail: product.vendor_email,
+        notifyUrl: `${baseUrl}/api/payments/${providerName}/webhook`,
+        returnUrl: `${baseUrl}/vendor/dashboard?sponsor-paid=${inserted.id}`,
+        cancelUrl: `${baseUrl}/vendor/dashboard?sponsor-cancelled=${inserted.id}`,
+        orderId: null,
+      });
+    } catch (initiationError) {
+      // Refus explicite : la demande est clôturée et le vendeur pourra
+      // en créer une nouvelle après correction des identifiants/configuration.
+      // Erreur réseau/5xx : conserver pending, car l'invoice peut exister
+      // chez le fournisseur ; ne jamais lancer une deuxième facture à l'aveugle.
+      if (isProviderInitiationFailureRetryable(initiationError)) {
+        await sql`
+          UPDATE sponsorship_requests
+          SET status = 'rejected',
+              admin_notes = COALESCE(admin_notes || ' | ', '') ||
+                'Initialisation fournisseur refusée : ' ||
+                ${String(initiationError?.message || "refus fournisseur").slice(0, 300)},
+              reviewed_at = NOW()
+          WHERE id = ${inserted.id}
+            AND status = 'pending'
+        `;
+      }
+      throw initiationError;
+    }
+
+    const { paymentUrl, providerData } = initiation;
 
     if (!paymentUrl) throw new Error("Le fournisseur n'a pas retourné d'URL de paiement.");
 
