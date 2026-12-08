@@ -1,0 +1,80 @@
+# KIMOXA — Runbook d'intégration LigdiCash
+
+> État au 8 décembre 2026 : intégration de code en cours sur la PR #33. Les clés LigdiCash ne sont pas encore disponibles. Aucune clé réelle n'est enregistrée dans le dépôt et aucune migration 040/041 n'a été appliquée à la branche Neon Production.
+
+## 1. Portée actuelle
+
+KIMOXA utilise le payin LigdiCash avec redirection hébergée. Le backend crée la facture, conserve le token de confirmation, puis redirige l'acheteur vers la page LigdiCash.
+
+La notification callback n'est jamais une preuve de paiement. Le backend retrouve la transaction avec `custom_data.transaction_id`, puis appelle l'endpoint `checkout-invoice/confirm` avec le token enregistré à la création. Seul le statut confirmé et le montant vérifié peuvent valider la commande.
+
+Les reversements vendeurs restent manuels. Aucun payout automatique n'est activé par cette intégration.
+
+## 2. Identifiants LigdiCash
+
+Deux variables serveur distinctes sont nécessaires :
+
+- `LIGDICASH_API_KEY`
+- `LIGDICASH_API_TOKEN`
+
+Ne jamais les placer dans du code navigateur, une réponse d'API destinée au navigateur, un fichier commité ou un journal.
+
+**LigdiCash ne fournit pas de sandbox publique séparée.** L'équipe technique remet un compte d'intégration temporaire réel pour les essais, puis active le projet API de Production après les tests de fin d'intégration et la validation formelle. Il faut donc confirmer que les identifiants reçus sont bien ceux du compte d'intégration temporaire, et non des identifiants destinés à la Production.
+
+Références officielles :
+- [Protocole d'intégration](https://developers.ligdicash.com/essentials/protocole-integration)
+- [Quickstart](https://developers.ligdicash.com/essentials/quickstart)
+- [Checklist de mise en production](https://developers.ligdicash.com/guides/checklist-production)
+
+## 3. Configuration de la Preview
+
+Sur l'environnement Vercel Preview uniquement, configurer :
+
+- `PAYMENT_PROVIDER=ligdicash`
+- `LIGDICASH_API_KEY` et `LIGDICASH_API_TOKEN` avec les identifiants temporaires d'intégration
+- `APP_BASE_URL`, `NEXT_PUBLIC_APP_URL` et `NEXT_PUBLIC_SITE_URL` vers le même domaine HTTPS de Preview
+- `LIGDICASH_STORE_WEBSITE_URL` vers le domaine HTTPS KIMOXA de Preview (ou laisser la valeur par défaut basée sur l'origine du retour)
+
+L'URL callback générée par l'application est :
+
+`https://<preview-domain>/api/payments/ligdicash/webhook`
+
+Elle doit être accessible publiquement depuis Internet. Les clés restent exclusivement côté serveur.
+
+Ne pas modifier les variables Production pendant les essais. Le simulateur KIMOXA Sandbox n'est pas le simulateur LigdiCash et ne doit jamais être présenté comme preuve du fonctionnement réel de LigdiCash.
+
+## 4. Scénarios de validation obligatoires
+
+À exécuter avec le compte d'intégration temporaire et les opérateurs activés par LigdiCash :
+
+1. **Paiement accepté** : la facture est créée, le navigateur est redirigé vers LigdiCash et le token est enregistré avant le retour de l'API KIMOXA.
+2. **Paiement réussi** : l'API `confirm` retourne `completed`; la ligne `payments` passe à `success`, la commande passe à `payment_status = 'paid'`, le séquestre est créé et le vendeur voit la commande.
+3. **Paiement annulé/refusé** : `confirm` retourne `notcompleted`; aucun paiement n'est marqué réussi, aucune expédition n'est possible, le stock n'est libéré qu'après confirmation de l'échec et expiration/annulation de la commande.
+4. **Transaction pending** : le statut reste en attente; il ne devient jamais automatiquement un échec et aucune seconde facture n'est lancée à l'aveugle.
+5. **Callback doublé** : envoyer/recevoir les formats `application/json` et `application/x-www-form-urlencoded` pour la même transaction; la logique métier ne doit être appliquée qu'une fois.
+6. **Payload falsifié** : un callback annonçant `completed` mais non confirmé par l'API ne doit jamais payer la commande.
+7. **Montant incohérent ou transaction inconnue** : aucune activation automatique; audit/revue manuelle.
+8. **Sponsoring** : valider également un paiement de pack accepté, refusé et doublé; le produit ne devient sponsorisé qu'après confirmation serveur.
+
+Après chaque test, vérifier en base `payments.status`, `orders.payment_status`, `orders.status`, `shop_commission_ledger` et `security_audit_log`. Vérifier aussi que le vendeur ne voit et ne prépare jamais une commande non confirmée.
+
+## 5. Point technique encore à terminer : réconciliation des paiements pending
+
+Le callback est le flux principal, mais la checklist officielle LigdiCash demande un mécanisme de fallback qui interroge périodiquement `confirm` pour les transactions restées `pending` après quelques minutes, en utilisant toujours le token enregistré à la création. Ce polling doit s'arrêter après une durée bornée (par exemple 24 h) sans convertir automatiquement le statut en échec.
+
+**Ce mécanisme de réconciliation périodique n'est pas encore implémenté dans cette branche.** Il reste un critère bloquant avant le feu vert Production. Le rythme du planificateur devra être compatible avec le plan Vercel utilisé; ne pas ajouter une fréquence Cron qui ferait échouer le déploiement sur un plan qui ne la permet pas.
+
+## 6. Conditions du passage en Production
+
+Ne pas activer les paiements réels tant que tous les points suivants ne sont pas vrais :
+
+- La CI GitHub est entièrement verte et un déploiement Preview correspondant exactement au dernier SHA est disponible.
+- Les scénarios de la section 4 sont validés avec le compte d'intégration temporaire.
+- Le mécanisme de réconciliation `pending` de la section 5 est implémenté et testé.
+- LigdiCash a validé les essais de fin d'intégration et fourni l'approbation/PV correspondant.
+- Les clés de Production sont disponibles et configurées exclusivement dans l'environnement Vercel Production.
+- `PAYMENT_PROVIDER=ligdicash` est activé en Production au même moment que les clés de Production.
+
+Après validation, appliquer les migrations 040 et 041 à Neon Production, puis vérifier le schéma, les triggers et les données historiques. Les quatre anciennes commandes COD doivent rester présentes et conservées comme historique; le défaut de paiement doit être `mobile_money`; les colonnes `provider_token` doivent être présentes. Faire ensuite un contrôle de cohérence entre le schéma Production, la branche de validation et le schéma versionné `db/schema.sql`.
+
+Aucune migration Production ne doit être exécutée avant l'autorisation explicite de lancement et la réussite de tous les tests ci-dessus.
