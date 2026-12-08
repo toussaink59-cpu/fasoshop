@@ -86,7 +86,7 @@ export async function PATCH(request) {
       if (!/^\d{8,15}$/.test(cleaned)) {
         return NextResponse.json({ error: "Numéro Mobile Money invalide (8-15 chiffres)" }, { status: 400 });
       }
-      fields.push('mobile_money_number = 
+      fields.push('mobile_money_number = ' + String.fromCharCode(36) + idx++);
       values.push(cleaned);
       if (mobileMoneyOperator === undefined) {
         fields.push("mobile_money_provider = COALESCE(mobile_money_provider, mobile_money_operator)");
@@ -97,9 +97,9 @@ export async function PATCH(request) {
       if (!["orange_money", "moov_money"].includes(mobileMoneyOperator)) {
         return NextResponse.json({ error: "Opérateur invalide" }, { status: 400 });
       }
-      fields.push('mobile_money_operator = 
+      fields.push('mobile_money_operator = ' + String.fromCharCode(36) + idx++);
       values.push(mobileMoneyOperator);
-      fields.push('mobile_money_provider = 
+      fields.push('mobile_money_provider = ' + String.fromCharCode(36) + idx++);
       values.push(mobileMoneyOperator);
     }
 
