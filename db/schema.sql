@@ -1,8 +1,8 @@
 -- =====================================================
 -- KIMOXA — schema.sql : SOURCE DE VÉRITÉ
--- Consolidé le 2026-09-22 à partir de Neon + migrations 001 à 038
+-- Consolidé le 2026-09-22 à partir de Neon + migrations 001 à 040
 -- + migration 001 intégrée (marquée [M001])
--- + migrations 002 à 038 intégrées selon l'état canonique du projet
+-- + migrations 002 à 040 intégrées selon l'état canonique du projet
 -- Règle : tout changement futur = fichier dans migrations/
 -- =====================================================
 
@@ -154,9 +154,35 @@ CREATE TABLE orders (
   released_at TIMESTAMPTZ,
   auto_release_at TIMESTAMPTZ,
   dispute_open BOOLEAN DEFAULT false,
-  CONSTRAINT orders_status_check CHECK (status IN ('pending','paid','shipped','delivered','cancelled')),
-  CONSTRAINT orders_payment_method_online_only CHECK (payment_method = 'mobile_money')
+  CONSTRAINT orders_status_check CHECK (status IN ('pending','paid','shipped','delivered','cancelled'))
 );
+
+-- Le trigger cible uniquement les nouvelles commandes et les changements
+-- explicites du moyen de paiement. Les commandes COD historiques peuvent
+-- continuer à être mises à jour pour leur traitement sans convertir l'historique.
+CREATE OR REPLACE FUNCTION enforce_orders_online_payment_method()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $
+BEGIN
+  IF NEW.payment_method IS DISTINCT FROM 'mobile_money' THEN
+    RAISE EXCEPTION
+      'Le paiement en ligne Mobile Money est obligatoire pour toute nouvelle commande.'
+      USING
+        ERRCODE = '23514',
+        CONSTRAINT = 'orders_payment_method_online_only';
+  END IF;
+
+  RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER trg_orders_online_payment_method
+  BEFORE INSERT OR UPDATE OF payment_method
+  ON orders
+  FOR EACH ROW
+  EXECUTE FUNCTION enforce_orders_online_payment_method();
+
 CREATE INDEX idx_orders_buyer_id ON orders(buyer_id);
 CREATE INDEX idx_orders_status ON orders(status);
 CREATE INDEX idx_orders_created_at ON orders(created_at DESC);
