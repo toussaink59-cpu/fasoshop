@@ -52,8 +52,12 @@ export async function POST(request) {
   if (!sameOrigin(request)) {
     return Response.json({ error: "Origine non autorisée." }, { status: 403 });
   }
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > 4 * 1024) {
+    return Response.json({ error: "Requête trop volumineuse." }, { status: 413 });
+  }
 
-  const auth = await getVendor(request);
+  const auth = await getVendor(request, true);
   if (auth.error) return auth.error;
 
   try {
@@ -96,6 +100,8 @@ export async function POST(request) {
           AND l.delivery_status = 'delivered'
           AND l.payout_request_id IS NULL
           AND o.payment_status = 'paid'
+          AND o.status <> 'cancelled'
+          AND COALESCE(o.dispute_open, FALSE) = FALSE
           AND EXISTS (
             SELECT 1
             FROM payments p
