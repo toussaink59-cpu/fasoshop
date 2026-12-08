@@ -225,7 +225,7 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) 
                   Toutes ({orders.length})
                 </button>
                 <button className={`vendor-filter-btn ${orderFilter === "preparation" ? "active" : ""}`} onClick={() => setOrderFilter("preparation")}>
-                  En préparation ({countBy("preparation")})
+                  Paiement requis ({countBy("preparation")})
                 </button>
                 <button className={`vendor-filter-btn ${orderFilter === "shipped" ? "active" : ""}`} onClick={() => setOrderFilter("shipped")}>
                   Expédiées ({countBy("shipped")})
