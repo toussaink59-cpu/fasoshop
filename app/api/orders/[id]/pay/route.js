@@ -2,7 +2,7 @@
 import sql from "@/lib/db";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { getProvider } from "@/lib/payment/provider";
-import { getExistingPaymentAttemptState } from "@/lib/payment/financial-guards.mjs";
+import { getExistingPaymentAttemptState, isProviderInitiationFailureRetryable } from "@/lib/payment/financial-guards.mjs";
 
 // POST /api/orders/[id]/pay
 // Réserve une seule tentative active par commande avant tout appel réseau au fournisseur.
@@ -119,23 +119,29 @@ export async function POST(request, { params }) {
         throw new Error("Le fournisseur n'a pas retourné d'URL de paiement.");
       }
     } catch (initiationError) {
-      // Une erreur réseau peut survenir après l'acceptation côté fournisseur.
-      // On conserve donc la tentative à 'initiated' et on interdit un doublon.
+      // Seul un refus certain libère la tentative. Une coupure réseau/5xx
+      // peut survenir après acceptation côté fournisseur : elle reste verrouillée.
+      const safeToRetry = isProviderInitiationFailureRetryable(initiationError);
       await sql`
         UPDATE payments
-        SET raw_response = ${JSON.stringify({
-          initiation_state: "provider_response_unconfirmed",
-          error_name: initiationError?.name || "ProviderError",
-        })}::jsonb,
-        updated_at = NOW()
+        SET
+          status = CASE WHEN ${safeToRetry} THEN 'failed' ELSE status END,
+          raw_response = ${JSON.stringify({
+            initiation_state: safeToRetry ? "provider_rejected" : "provider_response_unconfirmed",
+            error_name: initiationError?.name || "ProviderError",
+          })}::jsonb,
+          updated_at = NOW()
         WHERE id = ${payment.id} AND status = 'initiated'
       `.catch(() => {});
 
       console.error("[orders/pay] Initiation fournisseur non confirmée:", initiationError);
       return Response.json(
         {
-          error: "La réponse du fournisseur n'a pas pu être confirmée. Ne relancez pas le paiement et contactez le support.",
-          paymentPendingReview: true,
+          error: safeToRetry
+            ? "Le fournisseur a refusé l'initialisation. Vous pouvez réessayer."
+            : "La réponse du fournisseur n'a pas pu être confirmée. Ne relancez pas le paiement et contactez le support.",
+          paymentPendingReview: !safeToRetry,
+          retryAllowed: safeToRetry,
         },
         { status: 502 }
       );
