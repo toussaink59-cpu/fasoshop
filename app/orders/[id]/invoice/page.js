@@ -85,7 +85,7 @@ export default async function InvoicePage({ params }) {
           <div className="invoice-meta-block">
             <div className="invoice-meta-label">PAIEMENT</div>
             <div className="invoice-meta-value">
-              {invoice.payment_method === "mobile_money" ? <><SmartphoneIcon size={14} style={{ display: "inline-flex", marginRight: 4 }} /> Mobile Money</> : <><BanknoteIcon size={14} style={{ display: "inline-flex", marginRight: 4 }} /> À la réception</>}
+              {invoice.payment_method === "mobile_money" ? <><SmartphoneIcon size={14} style={{ display: "inline-flex", marginRight: 4 }} /> Mobile Money</> : <><BanknoteIcon size={14} style={{ display: "inline-flex", marginRight: 4 }} /> Ancien paiement à la livraison (historique)</>}
             </div>
             <div className="invoice-meta-detail">
               Statut : <strong style={{ color: invoice.total > 0 ? "var(--millet-600)" : "var(--ink-600)" }}>
