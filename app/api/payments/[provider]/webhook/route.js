@@ -2,8 +2,9 @@ export const runtime = "nodejs";
 
 // app/api/payments/[provider]/webhook/route.js
 import sql from "@/lib/db";
+import { createNotification } from "@/lib/notifications";
 import { getProvider } from "@/lib/payment/provider";
-import { sendMail, emailTemplates } from "@/lib/email";
+import { sendMail, emailTemplates, sendNewOrderToVendor } from "@/lib/email";
 import { logger, generateRequestId } from "@/lib/logger";
 import { getSuccessfulPaymentOrderOutcome } from "@/lib/payment/financial-guards.mjs";
 
@@ -928,6 +929,96 @@ export async function POST(request, { params }) {
           "[webhook] Email non envoyé:",
           emailErr.message
         );
+      }
+
+      // La commande ne devient visible et prépar-able par les vendeurs
+      // qu'après confirmation du paiement par le fournisseur.
+      try {
+        const paidOrderRows = await sql`
+          SELECT
+            oi.quantity,
+            oi.price_at_purchase,
+            p.name AS product_name,
+            s.id AS shop_id,
+            s.vendor_id,
+            s.name AS shop_name,
+            u.email AS vendor_email,
+            u.full_name AS vendor_name,
+            o.delivery_method,
+            o.shipping_address
+          FROM order_items oi
+          JOIN products p ON p.id = oi.product_id
+          JOIN shops s ON s.id = p.shop_id
+          JOIN users u ON u.id = s.vendor_id
+          JOIN orders o ON o.id = oi.order_id
+          WHERE oi.order_id = ${paymentResult.orderId}
+          ORDER BY s.id, oi.id
+        `;
+
+        const shops = new Map();
+        for (const row of paidOrderRows) {
+          const shopId = Number(row.shop_id);
+          if (!shops.has(shopId)) {
+            shops.set(shopId, {
+              shopId,
+              vendorId: row.vendor_id,
+              vendorEmail: row.vendor_email,
+              vendorName: row.vendor_name,
+              shopName: row.shop_name,
+              deliveryMethod: row.delivery_method,
+              shippingAddress: row.shipping_address,
+              items: [],
+              subtotal: 0,
+            });
+          }
+
+          const shop = shops.get(shopId);
+          const quantity = Number(row.quantity);
+          const price = Number(row.price_at_purchase);
+          const lineTotal = price * quantity;
+          shop.items.push({
+            name: row.product_name,
+            quantity,
+            price,
+            lineTotal,
+          });
+          shop.subtotal += lineTotal;
+        }
+
+        for (const shop of shops.values()) {
+          await createNotification({
+            userId: shop.vendorId,
+            type: "order_new",
+            title: `Nouvelle commande #${paymentResult.orderId}`,
+            body: `${Math.round(shop.subtotal).toLocaleString("fr-FR")} FCFA à préparer (${shop.shopName}) — paiement confirmé`,
+            link: "/vendor/orders",
+            data: {
+              orderId: Number(paymentResult.orderId),
+              shopId: shop.shopId,
+              paymentConfirmed: true,
+            },
+          }).catch((notificationError) => {
+            console.error("[webhook] Notification vendeur non envoyée:", notificationError?.message || notificationError);
+          });
+
+          await sendNewOrderToVendor({
+            vendorEmail: shop.vendorEmail,
+            vendorName: shop.vendorName,
+            shopName: shop.shopName,
+            orderId: Number(paymentResult.orderId),
+            items: shop.items,
+            subtotal: shop.subtotal,
+            deliveryMethod: shop.deliveryMethod,
+            deliveryAddress: shop.deliveryMethod === "delivery" ? shop.shippingAddress : null,
+          }).catch((vendorEmailError) => {
+            console.error("[webhook] Email vendeur non envoyé:", vendorEmailError?.message || vendorEmailError);
+          });
+        }
+      } catch (vendorDispatchError) {
+        // Le paiement est déjà confirmé : une erreur de notification ne doit
+        // jamais faire échouer l'ACK du webhook. L'ordre reste récupérable
+        // depuis l'espace vendeur, qui filtre directement les paiements réussis.
+        console.error("[webhook] Dispatch vendeur post-paiement échoué:", vendorDispatchError?.message || vendorDispatchError);
       }
 
       logger.info(
