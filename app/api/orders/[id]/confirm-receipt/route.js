@@ -160,7 +160,7 @@ export async function POST(request, { params }) {
           title: `Livraison confirmée #${orderId}`,
           body: result.payoutReleased
             ? "Le client a confirmé la réception. Vos fonds sont libérés ; vous pouvez demander un retrait depuis votre espace Revenus."
-            : "Le client a confirmé la réception (paiement à la livraison)",
+            : "Réception confirmée pour une ancienne commande avec paiement à la livraison (historique COD).",
           link: "/vendor/orders",
           data: { orderId: Number(orderId), shopId: Number(shopId) },
         });
