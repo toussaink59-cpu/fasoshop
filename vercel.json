@@ -16,5 +16,13 @@
       "path": "/api/cron/cleanup-reset-tokens",
       "schedule": "0 4 * * 1"
     }
-  ]
+  ],
+  "schedules": {
+    "reconcile-ligdicash-pending": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/cron/reconcile-ligdicash",
+      "requestMethod": "GET",
+      "jitter": 15
+    }
+  }
 }
