@@ -5,8 +5,9 @@ import { cancelExpiredOrders } from "@/lib/queries/cancelExpiredOrders";
 // Liste les lignes de commande concernant les produits du vendeur connecté,
 // avec les infos de livraison de SA sous-commande (indépendante des autres boutiques).
 export async function GET(request) {
-  await cancelExpiredOrders();
   const userId = request.headers.get("x-user-id");
+  if (!userId) return Response.json({ error: "Non authentifié." }, { status: 401 });
+  await cancelExpiredOrders();
 
   const items = await sql`
     SELECT oi.id AS item_id, oi.quantity, oi.price_at_purchase,
