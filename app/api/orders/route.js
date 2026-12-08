@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/session";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { logger, generateRequestId } from "@/lib/logger";
 import { isSupportedOrderPaymentMethod } from "@/lib/payment/financial-guards.mjs";
+import { cancelExpiredOrders } from "@/lib/queries/cancelExpiredOrders";
 
 // Taux commercial officiel KIMOXA : 8 % sur les produits uniquement.
 // Il est fixé côté serveur et ne dépend jamais d'une variable modifiable
@@ -102,6 +103,9 @@ export async function POST(request) {
       );
     }
   }
+
+  // Libérer les commandes de paiement expirées avant de vérifier le stock.
+  await cancelExpiredOrders();
 
   // === Résolution des produits avec stock réel ===
   const products = await sql`
@@ -243,10 +247,11 @@ export async function POST(request) {
       // 1. Création commande
       const [newOrder] = await tx`
         INSERT INTO orders (buyer_id, shipping_address, phone, payment_method,
-                            total, subtotal, delivery_fee, status, delivery_method, fulfilled_by, promo_code, promo_discount)
+                            total, subtotal, delivery_fee, status, delivery_method, fulfilled_by, promo_code, promo_discount, expires_at)
         VALUES (${user.id}, ${shippingAddress || ""}, ${cleanPhone}, ${paymentMethod},
-                ${finalTotal}, ${subtotalProducts}, ${deliveryFee}, 'pending', ${deliveryMethod}, ${fulfilledBy}, ${validPromoCode}, ${promoDiscount})
-        RETURNING id, total, subtotal, delivery_fee, status
+                ${finalTotal}, ${subtotalProducts}, ${deliveryFee}, 'pending', ${deliveryMethod}, ${fulfilledBy}, ${validPromoCode}, ${promoDiscount},
+                NOW() + INTERVAL '15 minutes')
+        RETURNING id, total, subtotal, delivery_fee, status, expires_at
       `;
 
       // 2. Items + déstockage
