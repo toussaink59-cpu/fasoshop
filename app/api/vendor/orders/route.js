@@ -1,9 +1,11 @@
 import sql from "@/lib/db";
+import { cancelExpiredOrders } from "@/lib/queries/cancelExpiredOrders";
 
 // GET /api/vendor/orders
 // Liste les lignes de commande concernant les produits du vendeur connecté,
 // avec les infos de livraison de SA sous-commande (indépendante des autres boutiques).
 export async function GET(request) {
+  await cancelExpiredOrders();
   const userId = request.headers.get("x-user-id");
 
   const items = await sql`
