@@ -21,6 +21,7 @@ export async function GET(request) {
         (
           o.payment_method = 'mobile_money'
           AND o.payment_status = 'paid'
+          AND o.status <> 'cancelled'
           AND EXISTS (
             SELECT 1
             FROM payments paid
