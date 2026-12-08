@@ -23,7 +23,7 @@ export default function LegalPage() {
 <h2>2. Compte utilisateur</h2>
 <p>L'achat est possible sans compte. La vente nécessite un compte vendeur vérifié (pièce d'identité contrôlée). Chaque utilisateur est responsable de la confidentialité de ses identifiants.</p>
 <h2>3. Commandes et paiement</h2>
-<p>Les paiements s'effectuent par Mobile Money (Orange Money, Moov Money) via notre prestataire de paiement, ou en espèces à la livraison lorsque cette option est proposée.</p>
+<p>Toutes les commandes et réservations sont payables en ligne par Mobile Money (Orange Money ou Moov Money) via le prestataire de paiement de Kimoxa. Le paiement doit être confirmé avant que la commande soit considérée comme confirmée et transmise au vendeur. Le paiement à la livraison n'est pas proposé.</p>
 <h2>4. Séquestre (protection de l'acheteur)</h2>
 <p>Les paiements en ligne sont conservés sous séquestre par Kimoxa jusqu'à confirmation de réception par l'acheteur. À défaut de confirmation, la libération intervient automatiquement après 3 jours. En cas de non-livraison constatée, l'acheteur est remboursé.</p>
 <h2>5. Vendeurs</h2>
