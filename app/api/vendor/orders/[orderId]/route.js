@@ -43,7 +43,7 @@ export async function PATCH(request, { params }) {
 
       // 2) Commande existe et non annulée
       const [order] = await tx`
-        SELECT id, status, payment_method, payment_status FROM orders WHERE id = ${orderId} FOR UPDATE
+        SELECT id, status, payment_method, payment_status, promo_code FROM orders WHERE id = ${orderId} FOR UPDATE
       `;
       if (!order) return { error: "Commande introuvable.", status: 404 };
       if (order.status === "cancelled") return { error: "Commande annulée.", status: 400 };
@@ -157,6 +157,15 @@ export async function PATCH(request, { params }) {
           SET commission_amount = 0, payout_amount = 0, status = 'voided'
           WHERE order_id = ${orderId} AND shop_id = ${shop.id}
         `;
+
+        // Aucun paiement n'a été encaissé : supprimer le frais livreur réservé
+        // pour cette boutique avant paiement, sans toucher aux lignes déjà payées.
+        await tx`
+          DELETE FROM courier_payouts
+          WHERE order_id = ${orderId}
+            AND shop_id = ${shop.id}
+            AND status = 'due'
+        `;
       }
 
       // 7) Statut global commande (agrégat)
@@ -174,6 +183,13 @@ export async function PATCH(request, { params }) {
         await tx`UPDATE orders SET status = 'delivered' WHERE id = ${orderId}`;
       } else if (allCancelled) {
         await tx`UPDATE orders SET status = 'cancelled' WHERE id = ${orderId}`;
+        if (order.promo_code) {
+          await tx`
+            UPDATE promo_codes
+            SET used_count = GREATEST(used_count - 1, 0)
+            WHERE code = ${order.promo_code}
+          `;
+        }
       } else if (anyShipped && order.status === "paid") {
         await tx`UPDATE orders SET status = 'shipped' WHERE id = ${orderId}`;
       }
