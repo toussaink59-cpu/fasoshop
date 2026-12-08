@@ -6,8 +6,7 @@ import { sendOrderShippedEmail } from "@/lib/email/orders";
 import { canShipOrder, getVendorCancellationBlockReason } from "@/lib/payment/financial-guards.mjs";
 
 // PATCH /api/vendor/orders/:orderId
-// VENDEUR : peut passer preparation → shipped, ou preparation → cancelled
-// uniquement si aucun paiement n'est confirmé ou en cours.
+// VENDEUR : peut passer preparation → shipped, ou preparation → cancelled.
 // P0 CRITIQUE : delivered INTERDIT au vendeur (c'est le rôle du client).
 // P0 CRITIQUE : cancel après shipped INTERDIT (colis déjà en route).
 export async function PATCH(request, { params }) {
@@ -24,7 +23,7 @@ export async function PATCH(request, { params }) {
   try {
     const { status, reason } = await request.json();
 
-    // P0 : seuls shipped (et cancel si préparation) autorisés
+ // P0 : seuls shipped (et cancel si préparation) autorisés
     const allowed = ["shipped", "cancelled"];
     if (!allowed.includes(status)) {
       return Response.json(
@@ -42,36 +41,28 @@ export async function PATCH(request, { params }) {
         return { error: "Aucune boutique associée à ce compte.", status: 404 };
       }
 
-      // 2) Commande verrouillée et état des paiements lu dans la même transaction.
-      // Le webhook et l'initiation Mobile Money verrouillent aussi la commande :
-      // cela évite qu'une annulation passe devant une confirmation déjà engagée.
+      // 2) Commande existe et non annulée
       const [order] = await tx`
-        SELECT
-          o.id,
-          o.status,
-          o.payment_method,
-          o.payment_status,
-          EXISTS (
-            SELECT 1 FROM payments p
-            WHERE p.order_id = o.id AND p.status = 'success'
-          ) AS "hasSuccessfulPayment",
-          EXISTS (
-            SELECT 1 FROM payments p
-            WHERE p.order_id = o.id AND p.status = 'initiated'
-          ) AS "hasInitiatedPayment"
-        FROM orders o
-        WHERE o.id = ${orderId}
-        FOR UPDATE OF o
+        SELECT id, status, payment_method, payment_status FROM orders WHERE id = ${orderId} FOR UPDATE
       `;
       if (!order) return { error: "Commande introuvable.", status: 404 };
       if (order.status === "cancelled") return { error: "Commande annulée.", status: 400 };
 
-      // Aucun flux de remboursement fournisseur n'est disponible pour le moment.
-      // Une vente payée ou dont l'initiation Mobile Money reste ambiguë ne peut
-      // donc pas être annulée par le vendeur : cela éviterait une vente annulée
-      // tout en laissant l'argent du client encaissé ou en cours d'encaissement.
+      // Une vente payée ou un paiement fournisseur encore en cours ne peut pas
+      // être annulé tant qu'un processus de remboursement sûr n'est pas disponible.
       if (status === "cancelled") {
-        const cancellationBlockReason = getVendorCancellationBlockReason(order);
+        const paymentRows = await tx`
+          SELECT status
+          FROM payments
+          WHERE order_id = ${orderId}
+            AND status IN ('initiated', 'success')
+        `;
+        const cancellationBlockReason = getVendorCancellationBlockReason({
+          payment_status: order.payment_status,
+          hasSuccessfulPayment: paymentRows.some((payment) => payment.status === "success"),
+          hasInitiatedPayment: paymentRows.some((payment) => payment.status === "initiated"),
+        });
+
         if (cancellationBlockReason === "payment_confirmed") {
           return {
             error: "Cette commande a déjà été payée. Son annulation vendeur est bloquée jusqu'à la disponibilité d'un processus de remboursement sécurisé. Contactez l'administration.",
@@ -87,7 +78,13 @@ export async function PATCH(request, { params }) {
       }
 
       if (status === "shipped" && order.payment_method === "mobile_money") {
-        if (!canShipOrder(order, order.hasSuccessfulPayment)) {
+        const [successfulPayment] = await tx`
+          SELECT id
+          FROM payments
+          WHERE order_id = ${orderId} AND status = 'success'
+          LIMIT 1
+        `;
+        if (!canShipOrder(order, Boolean(successfulPayment))) {
           return {
             error: "Cette commande Mobile Money ne peut être expédiée qu'après confirmation du paiement.",
             status: 409,
@@ -104,14 +101,14 @@ export async function PATCH(request, { params }) {
         return { error: "Cette commande ne concerne pas votre boutique.", status: 403 };
       }
 
-      // 4) Machine à états STRICTE (P0)
+ // 4) Machine à états STRICTE (P0)
       //    preparation → shipped OK
-      //    preparation → cancelled OK uniquement sans paiement confirmé/en cours
+      //    preparation → cancelled OK (avec restock à faire)
       //    shipped → rien (seul le client peut confirmer delivered)
       //    delivered/cancelled → rien
       const transitions = {
         preparation: ["shipped", "cancelled"],
-        shipped: [],
+        shipped: [],              // verrouillé : client-only
         delivered: [],
         cancelled: [],
       };
@@ -137,7 +134,7 @@ export async function PATCH(request, { params }) {
         return { error: "État déjà modifié, rechargez la page.", status: 409 };
       }
 
-      // 6) Si annulation depuis preparation → RESTOCK automatique
+ // 6) Si annulation depuis preparation → RESTOCK automatique
       if (status === "cancelled" && current.delivery_status === "preparation") {
         const items = await tx`
           SELECT oi.product_id, oi.quantity
@@ -196,7 +193,7 @@ export async function PATCH(request, { params }) {
                 ${request.headers.get("x-forwarded-for") || "unknown"})
       `.catch(() => {});
 
-      // EMAIL EXPEDITION (fire-and-forget, non-bloquant)
+ // EMAIL EXPEDITION (fire-and-forget, non-bloquant)
       if (status === "shipped") {
         try {
           const [buyer] = await tx`
@@ -217,29 +214,29 @@ export async function PATCH(request, { params }) {
         }
       }
 
-      // NOTIF: shipped_or_delivered - notifier le client
-      if (status === "shipped" || status === "delivered") {
-        try {
-          const [buyer] = await sql`SELECT id FROM users u JOIN orders o ON o.buyer_id = u.id WHERE o.id = ${orderId} LIMIT 1`;
-          if (buyer) {
-            const [shopName] = await sql`SELECT name FROM shops WHERE id = ${shop.id} LIMIT 1`;
-            await createNotification({
-              userId: buyer.id,
-              type: status === "shipped" ? "order_shipped" : "order_delivered",
-              title: status === "shipped" ? "Commande #" + orderId + " expédiée" : "Commande #" + orderId + " livrée",
-              body: status === "shipped"
-                ? "Votre commande de " + (shopName?.name || "la boutique") + " est en route"
-                : "Votre commande a été livrée — confirmez la réception pour libérer le paiement",
-              link: "/orders",
-              data: { orderId: Number(orderId), status },
-            });
+        // NOTIF: shipped_or_delivered - notifier le client
+        if (status === "shipped" || status === "delivered") {
+          try {
+            const [buyer] = await sql`SELECT id FROM users u JOIN orders o ON o.buyer_id = u.id WHERE o.id = ${orderId} LIMIT 1`;
+            if (buyer) {
+              const [shopName] = await sql`SELECT name FROM shops WHERE id = ${shop.id} LIMIT 1`;
+              await createNotification({
+                userId: buyer.id,
+                type: status === "shipped" ? 'order_shipped' : 'order_delivered',
+                title: status === "shipped" ? 'Commande #' + orderId + ' expédiée' : 'Commande #' + orderId + ' livrée',
+                body: status === "shipped"
+                  ? 'Votre commande de ' + (shopName?.name || 'la boutique') + ' est en route'
+                  : 'Votre commande a été livrée — confirmez la réception pour libérer le paiement',
+                link: '/orders',
+                data: { orderId: Number(orderId), status },
+              });
+            }
+          } catch (notifErr) {
+            console.error('[notif] shipped/delivered error:', notifErr.message);
           }
-        } catch (notifErr) {
-          console.error("[notif] shipped/delivered error:", notifErr.message);
         }
-      }
 
-      return { ok: true, subOrder: updated, restocked: status === "cancelled" && current.delivery_status === "preparation" };
+        return { ok: true, subOrder: updated, restocked: status === "cancelled" && current.delivery_status === "preparation" };
     });
 
     if (result.error) {
