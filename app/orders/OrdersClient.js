@@ -272,13 +272,13 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) 
                     </div>
                   )}
 
-                  {order.payment_method === "mobile_money" && order.status === "pending" && order.payment_status !== "paid" && !order.has_initiated_payment && order.expires_at && new Date(order.expires_at).getTime() <= Date.now() && (
+                  {order.payment_method === "mobile_money" && order.status === "pending" && order.payment_status !== "paid" && !order.has_initiated_payment && order.payment_window_expired === true && (
                     <div className="payment-status-note" style={{ marginTop: 10, padding: 10, borderRadius: 8, background: "#fff7ed", color: "#9a3412", fontSize: "0.82rem" }}>
                       La session de paiement a expiré. Cette commande ne peut plus être payée ; créez une nouvelle commande.
                     </div>
                   )}
 
-                  {order.payment_method === "mobile_money" && order.status === "pending" && order.payment_status !== "paid" && !order.has_initiated_payment && (!order.expires_at || new Date(order.expires_at).getTime() > Date.now()) && (
+                  {order.payment_method === "mobile_money" && order.status === "pending" && order.payment_status !== "paid" && !order.has_initiated_payment && order.payment_window_expired !== true && (
                     <div className="order-actions" style={{ marginTop: 10 }}>
                       <button
                         className="btn btn-primary"
