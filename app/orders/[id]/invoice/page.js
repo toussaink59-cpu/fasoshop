@@ -41,6 +41,21 @@ export default async function InvoicePage({ params }) {
 
   const deliveryFee = Number(invoice.deliveryFee) || 0;
   const subtotalProducts = Number(invoice.total) - deliveryFee;
+  const paymentConfirmed = invoice.payment_status === "paid" && invoice.has_successful_payment === true;
+  const paymentStatusLabel = paymentConfirmed
+    ? "Payé — confirmé par le prestataire"
+    : invoice.status === "cancelled"
+      ? "Commande annulée — non payée"
+      : invoice.has_initiated_payment
+        ? "Paiement en cours de vérification"
+        : "En attente de règlement";
+  const paymentTotalLabel = paymentConfirmed
+    ? "TOTAL PAYÉ"
+    : invoice.payment_method === "cod"
+      ? "TOTAL À RÉGLER À LA RÉCEPTION (ANCIENNE COMMANDE)"
+      : invoice.has_initiated_payment
+        ? "PAIEMENT EN COURS DE VÉRIFICATION"
+        : "TOTAL À RÉGLER AVANT PRÉPARATION";
 
   return (
     <div>
@@ -85,11 +100,11 @@ export default async function InvoicePage({ params }) {
           <div className="invoice-meta-block">
             <div className="invoice-meta-label">PAIEMENT</div>
             <div className="invoice-meta-value">
-              {invoice.payment_method === "mobile_money" ? <><SmartphoneIcon size={14} style={{ display: "inline-flex", marginRight: 4 }} /> Mobile Money</> : <><BanknoteIcon size={14} style={{ display: "inline-flex", marginRight: 4 }} /> Ancien paiement à la livraison (historique)</>}
+              {invoice.payment_method === "mobile_money" ? <><SmartphoneIcon size={14} style={{ display: "inline-flex", marginRight: 4 }} /> Mobile Money</> : <><BanknoteIcon size={14} style={{ display: "inline-flex", marginRight: 4 }} /> Espèces (ancienne commande)</>}
             </div>
             <div className="invoice-meta-detail">
-              Statut : <strong style={{ color: invoice.total > 0 ? "var(--millet-600)" : "var(--ink-600)" }}>
-                {invoice.total > 0 ? "Confirmé" : "En attente"}
+              Statut : <strong style={{ color: paymentConfirmed ? "var(--millet-600)" : "var(--ink-600)" }}>
+                {paymentStatusLabel}
               </strong>
             </div>
             <div className="invoice-meta-detail">
@@ -177,7 +192,7 @@ export default async function InvoicePage({ params }) {
             </span>
           </div>
           <div className="invoice-totals-row invoice-totals-grand">
-            <span>TOTAL PAYÉ</span>
+            <span>{paymentTotalLabel}</span>
             <span>{Number(invoice.total).toLocaleString("fr-FR")} FCFA</span>
           </div>
         </div>
