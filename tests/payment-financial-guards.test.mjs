@@ -38,10 +38,10 @@ test("une commande Mobile Money payée exige aussi une transaction réussie", ()
   assert.equal(canShipOrder(order, true), true);
 });
 
-test("le paiement à la livraison n'est pas bloqué par le garde-fou Mobile Money", () => {
+test("une commande à paiement à la livraison ne peut pas être expédiée", () => {
   assert.equal(
     canShipOrder({ status: "pending", payment_method: "cod", payment_status: "pending" }, false),
-    true
+    false
   );
 });
 
