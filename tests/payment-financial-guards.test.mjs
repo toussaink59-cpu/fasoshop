@@ -131,3 +131,13 @@ test("la simulation sandbox est toujours refusée sur Vercel Production", () => 
     allowSandboxInProd: "1",
   }), false);
 });
+
+
+test("la sandbox est refusée sur Vercel Production même hors NODE_ENV production", () => {
+  assert.equal(isSandboxEnabledForEnvironment({
+    nodeEnv: "test",
+    vercelEnv: "production",
+    allowSandboxSimulation: "1",
+    allowSandboxInProd: "1",
+  }), false);
+});
