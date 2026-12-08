@@ -42,11 +42,20 @@ export default async function InvoicePage({ params }) {
   const deliveryFee = Number(invoice.deliveryFee) || 0;
   const subtotalProducts = Number(invoice.total) - deliveryFee;
   const paymentConfirmed = invoice.payment_status === "paid" && invoice.has_successful_payment === true;
+  const paymentStatusLabel = paymentConfirmed
+    ? "Payé — confirmé par le prestataire"
+    : invoice.status === "cancelled"
+      ? "Commande annulée — non payée"
+      : invoice.has_initiated_payment
+        ? "Paiement en cours de vérification"
+        : "En attente de règlement";
   const paymentTotalLabel = paymentConfirmed
     ? "TOTAL PAYÉ"
     : invoice.payment_method === "cod"
       ? "TOTAL À RÉGLER À LA RÉCEPTION (ANCIENNE COMMANDE)"
-      : "TOTAL À RÉGLER AVANT PRÉPARATION";
+      : invoice.has_initiated_payment
+        ? "PAIEMENT EN COURS DE VÉRIFICATION"
+        : "TOTAL À RÉGLER AVANT PRÉPARATION";
 
   return (
     <div>
@@ -95,7 +104,7 @@ export default async function InvoicePage({ params }) {
             </div>
             <div className="invoice-meta-detail">
               Statut : <strong style={{ color: paymentConfirmed ? "var(--millet-600)" : "var(--ink-600)" }}>
-                {paymentConfirmed ? "Payé — confirmé par le prestataire" : "En attente de règlement"}
+                {paymentStatusLabel}
               </strong>
             </div>
             <div className="invoice-meta-detail">
