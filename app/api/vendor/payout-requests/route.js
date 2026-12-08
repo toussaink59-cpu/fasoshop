@@ -5,18 +5,18 @@ import { rateLimit, clientKey } from "@/lib/rate-limit";
 
 const MIN_WITHDRAWAL_FCFA = 1000;
 
-async function getVendor(request) {
+async function getVendor(request, isWrite = false) {
   const user = await getCurrentUser();
   if (!user || user.role !== "vendor") {
     return { error: Response.json({ error: "Accès réservé aux vendeurs." }, { status: 401 }) };
   }
   const ipAllowed = await rateLimit(`payout-request:ip:${clientKey(request)}`, {
-    limit: 10,
-    windowMs: 15 * 60_000,
+    limit: isWrite ? 10 : 30,
+    windowMs: isWrite ? 15 * 60_000 : 60_000,
   });
   const userAllowed = await rateLimit(`payout-request:user:${user.id}`, {
-    limit: 3,
-    windowMs: 60 * 60_000,
+    limit: isWrite ? 3 : 60,
+    windowMs: isWrite ? 60 * 60_000 : 60_000,
   });
   if (!ipAllowed || !userAllowed) {
     return { error: Response.json({ error: "Trop de demandes. Réessayez plus tard." }, { status: 429 }) };
@@ -25,7 +25,7 @@ async function getVendor(request) {
 }
 
 export async function GET(request) {
-  const auth = await getVendor(request);
+  const auth = await getVendor(request, false);
   if (auth.error) return auth.error;
 
   try {
@@ -95,7 +95,6 @@ export async function POST(request) {
           AND l.payout_status = 'released'
           AND l.delivery_status = 'delivered'
           AND l.payout_request_id IS NULL
-          AND o.status = 'delivered'
           AND o.payment_status = 'paid'
           AND EXISTS (
             SELECT 1
