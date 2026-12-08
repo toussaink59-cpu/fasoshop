@@ -24,6 +24,9 @@ jobs:
 
       - run: npm ci
 
+      - name: Versions des dépendances sensibles
+        run: npm ls --depth=0 next @sentry/nextjs sharp
+
       # Échoue uniquement sur HIGH/CRITICAL pour éviter de bloquer sur des
       # avertissements mineurs peu actionnables. Lecture seule : npm audit
       # (sans --fix) ne modifie jamais le projet.
