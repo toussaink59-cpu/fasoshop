@@ -51,3 +51,14 @@ mise à jour du statut d'une ancienne commande COD autorisée, défaut
 
 À revalider sur une branche Neon issue de Production avant toute application
 en production.
+
+
+## Migration 041 — tokens de confirmation LigdiCash
+
+`041_ligdicash_provider_tokens.sql` ajoute des colonnes dédiées pour conserver
+le token retourné par LigdiCash à la création d'un payin, pour les commandes
+et les demandes de sponsoring. Le callback public ne fait jamais foi :
+l'application revalide le statut et le montant auprès de l'API `confirm`
+avec ce token avant toute transition financière.
+
+À appliquer sur une branche Neon de test avant la Production.
