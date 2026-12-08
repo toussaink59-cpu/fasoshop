@@ -31,10 +31,14 @@ export async function middleware(request) {
   const isCartRoute = pathname.startsWith("/api/cart");
   const isPromosRoute = pathname.startsWith("/api/promos");
   const isAccountRoute = pathname.startsWith("/api/account");
+  const isNotificationsRoute = pathname === "/api/notifications";
+  const isPushSubscriptionRoute =
+    pathname === "/api/push/subscribe" || pathname === "/api/push/unsubscribe";
+  const isSandboxRoute = pathname.startsWith("/api/sandbox");
   const protectedPageRoots = [
     "/admin", "/vendor", "/orders", "/checkout", "/account",
-    "/profile", "/favorites", "/messages", "/notifications",
-    "/settings", "/addresses",
+    "/profile", "/favorites", "/favoris", "/messages", "/notifications",
+    "/settings", "/addresses", "/sandbox-pay",
   ];
   const isProtectedPage = protectedPageRoots.some(
     (root) => pathname === root || pathname.startsWith(root + "/")
@@ -42,7 +46,9 @@ export async function middleware(request) {
   const isProtectedApi =
     isVendorRoute || isAdminRoute || isOrdersRoute || isAddressesRoute ||
     isConversationsRoute || isFavoritesRoute || isCartRoute ||
-    isPromosRoute || isAccountRoute || (isProductsRoute && method !== "GET");
+    isPromosRoute || isAccountRoute || isNotificationsRoute ||
+    isPushSubscriptionRoute || isSandboxRoute ||
+    (isProductsRoute && method !== "GET");
 
   if (!isProtectedApi && !isProtectedPage && !(isProductsRoute && method === "GET")) {
     return NextResponse.next();
@@ -230,6 +236,10 @@ export const config = {
     "/api/cart/:path*",
     "/api/promos/:path*",
     "/api/account/:path*",
+    "/api/notifications/:path*",
+    "/api/push/subscribe",
+    "/api/push/unsubscribe",
+    "/api/sandbox/:path*",
     "/admin/:path*",
     "/vendor/:path*",
     "/orders/:path*",
@@ -241,5 +251,7 @@ export const config = {
     "/notifications/:path*",
     "/settings/:path*",
     "/addresses/:path*",
+    "/favoris/:path*",
+    "/sandbox-pay/:path*",
   ],
 };
