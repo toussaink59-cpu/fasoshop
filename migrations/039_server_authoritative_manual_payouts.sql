@@ -78,7 +78,7 @@ WITH ranked_requests AS (
 chosen_requests AS (
   SELECT id, shop_id
   FROM ranked_requests
-  WHERE rank = 1
+  WHERE request_rank = 1
 ),
 eligible AS (
   SELECT l.id AS ledger_id, r.id AS request_id
@@ -153,5 +153,5 @@ WHERE l.payout_request_id IN (
   SELECT id
   FROM payout_requests
   WHERE status = 'rejected'
-    AND admin_notes LIKE 'Demande à renouveler:%'
+    AND admin_notes LIKE 'Demande à renouveler%'
 );
