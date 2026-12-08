@@ -14,6 +14,7 @@ import {
   getLigdicashTransactionId,
   normalizeLigdicashStatus,
   getLigdicashConfirmedAmount,
+  getLigdicashConfirmedTransactionId,
 } from "../lib/payment/ligdicash-protocol.mjs";
 
 test("une tentative initiée empêche une seconde initiation", () => {
@@ -180,4 +181,17 @@ test("LigdiCash lit le montant confirmé par l'API, pas celui du callback", () =
   assert.equal(getLigdicashConfirmedAmount({ montant: 1250 }), 1250);
   assert.equal(getLigdicashConfirmedAmount({ amount: "invalid" }), null);
   assert.equal(getLigdicashConfirmedAmount({ amount: 0 }), null);
+});
+
+test("LigdiCash lie la confirmation à l'identifiant marchand retourné", () => {
+  assert.equal(getLigdicashConfirmedTransactionId({
+    external_id: "KMX-21-abc",
+    custom_data: [{ keyof_customdata: "transaction_id", valueof_customdata: "KMX-21-abc" }],
+  }), "KMX-21-abc");
+  assert.equal(getLigdicashConfirmedTransactionId({
+    external_id: "KMX-22-def",
+  }), "KMX-22-def");
+  assert.equal(getLigdicashConfirmedTransactionId({
+    custom_data: [{ keyof_customdata: "logfile", valueof_customdata: "ignore" }],
+  }), null);
 });
