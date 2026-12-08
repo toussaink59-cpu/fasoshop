@@ -107,11 +107,23 @@ export async function POST(request, { params }) {
         throw Object.assign(new Error("La demande de retrait n'est plus active."), { code: "request_inactive" });
       }
 
+      const [requestTotals] = await tx`
+        SELECT COALESCE(ROUND(SUM(payout_amount)), 0)::int AS total,
+               COUNT(*)::int AS ledger_count
+        FROM shop_commission_ledger
+        WHERE payout_request_id = ${withdrawal.id}
+      `;
+      if (Number(requestTotals?.total || 0) !== Number(withdrawal.amount) || Number(requestTotals?.ledger_count || 0) < 1) {
+        throw Object.assign(new Error("Le total réservé ne correspond plus au montant de la demande. Vérification administrative requise."), { code: "request_mismatch" });
+      }
+
       const [order] = await tx`
         SELECT o.id, o.payment_status
         FROM orders o
         WHERE o.id = ${ledger.order_id}
           AND o.payment_status = 'paid'
+          AND o.status <> 'cancelled'
+          AND COALESCE(o.dispute_open, FALSE) = FALSE
           AND EXISTS (
             SELECT 1 FROM payments p
             WHERE p.order_id = o.id AND p.status = 'success'
@@ -231,7 +243,7 @@ export async function POST(request, { params }) {
       duration_ms: Date.now() - startedAt,
     });
     const status = ["not_found"].includes(err?.code) ? 404
-      : ["not_released", "not_requested", "request_inactive", "payment_unverified", "amount_mismatch", "duplicate_reference", "already_paid"].includes(err?.code) ? 409
+      : ["not_released", "not_requested", "request_inactive", "payment_unverified", "amount_mismatch", "duplicate_reference", "already_paid", "request_mismatch"].includes(err?.code) ? 409
       : 400;
     return Response.json({ error: err?.message || "Impossible de traiter le paiement." }, { status });
   }
