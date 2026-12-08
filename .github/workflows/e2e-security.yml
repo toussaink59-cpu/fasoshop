@@ -24,9 +24,6 @@ jobs:
 
       - run: npm ci
 
-      # Échoue uniquement sur HIGH/CRITICAL pour éviter de bloquer sur des
-      # avertissements mineurs peu actionnables. Lecture seule : npm audit
-      # (sans --fix) ne modifie jamais le projet.
       - name: npm audit (high/critical uniquement)
         run: npm audit --audit-level=high
 
@@ -44,38 +41,30 @@ jobs:
 
       - run: npm ci
 
+      - name: Test rules for dashboard revenue
+        run: node --test tests/dashboard-revenue-rules.test.mjs
+
       - name: Install Playwright browsers
         run: npx playwright install chromium --with-deps
 
       - name: Run Playwright tests
         run: npx playwright test
         env:
-          # DB
           DATABASE_URL: ${{ secrets.E2E_DATABASE_URL }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           INTERNAL_STATUS_SECRET: ${{ secrets.INTERNAL_STATUS_SECRET }}
           CRON_SECRET: ci-test-cron-secret
-
-          # Payment sandbox
           PAYMENT_PROVIDER: sandbox
           ALLOW_SANDBOX_IN_PROD: "1"
           PAYMENT_SANDBOX_SECRET: ci-test-secret-webhook
-
-          # Webhooks
           CINETPAY_WEBHOOK_SECRET: ci-test-secret-webhook
           LIGDICASH_WEBHOOK_SECRET: ci-test-secret-webhook
           LIGDICASH_API_KEY: ci-test-key
           LIGDICASH_API_USER: ci-test-user
           LIGDICASH_MODE: test
-
-          # OAuth Google (dummy en CI)
           GOOGLE_CLIENT_ID: ci-test-google-client-id
           GOOGLE_CLIENT_SECRET: ci-test-google-client-secret
-
-          # URLs
           APP_BASE_URL: http://localhost:3001
           NEXT_PUBLIC_APP_URL: http://localhost:3001
           NEXT_PUBLIC_SITE_URL: http://localhost:3001
-
-          # Business
           COMMISSION_RATE_PERCENT: 8

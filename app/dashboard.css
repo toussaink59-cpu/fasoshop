@@ -215,7 +215,7 @@ a.kpi { text-decoration: none; color: inherit; display: block; }
    bénéficie automatiquement de ce traitement : Commandes, Modération,
    Avis, Produits partagent donc désormais un seul système, au lieu de
    3 systèmes différents (voire aucun) selon la page. */
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .pro-table-wrap { overflow-x: visible; border: none; box-shadow: none; background: transparent; }
   .pro-table { min-width: 0; border-collapse: separate; border-spacing: 0 10px; }
   .pro-table thead { display: none; }

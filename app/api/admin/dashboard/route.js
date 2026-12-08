@@ -1,6 +1,10 @@
 import sql from "@/lib/db";
 import { getAdminEarnings } from "@/lib/queries/earnings";
 import { adminGuard } from "@/lib/adminAuth";
+import {
+  RECOGNIZED_ORDER_REVENUE_SQL,
+  RECOGNIZED_LEDGER_REVENUE_SQL,
+} from "@/lib/dashboard/revenue-rules.mjs";
 
 /**
  * GET /api/admin/dashboard
@@ -25,24 +29,24 @@ export async function GET(request) {
 
   try {
     // === KPIs temporels avec deltas ===
+    const revenueFilter = sql.unsafe(RECOGNIZED_ORDER_REVENUE_SQL);
     const revenueStats = await sql`
-      WITH periods AS (
+      WITH recognized AS (
+        SELECT total, COALESCE(o.sequestre_at, o.created_at) AS revenue_at
+        FROM orders o
+        WHERE ${revenueFilter}
+      ),
+      periods AS (
         SELECT
-          COALESCE(SUM(CASE WHEN created_at >= CURRENT_DATE THEN total ELSE 0 END), 0) AS today,
-          COALESCE(SUM(CASE WHEN created_at >= CURRENT_DATE - INTERVAL '1 day' AND created_at < CURRENT_DATE THEN total ELSE 0 END), 0) AS yesterday,
-          COALESCE(SUM(CASE WHEN created_at >= CURRENT_DATE - INTERVAL '6 days' THEN total ELSE 0 END), 0) AS week,
-          COALESCE(SUM(CASE WHEN created_at >= CURRENT_DATE - INTERVAL '13 days' AND created_at < CURRENT_DATE - INTERVAL '6 days' THEN total ELSE 0 END), 0) AS prev_week,
-          -- Dashboards KIMOXA - correctif MET-2 : vraie fenetre glissante de 30
-          -- jours (aujourd'hui inclus) et les 30 jours qui la precedent. La
-          -- carte "CA 30 jours" affichait auparavant le cumul du mois civil
-          -- avec le badge de la variation hebdomadaire : trois periodes
-          -- differentes melangees dans une seule carte.
-          COALESCE(SUM(CASE WHEN created_at >= CURRENT_DATE - INTERVAL '29 days' THEN total ELSE 0 END), 0) AS last30,
-          COALESCE(SUM(CASE WHEN created_at >= CURRENT_DATE - INTERVAL '59 days' AND created_at < CURRENT_DATE - INTERVAL '29 days' THEN total ELSE 0 END), 0) AS prev30,
-          COALESCE(SUM(CASE WHEN created_at >= date_trunc('month', CURRENT_DATE) THEN total ELSE 0 END), 0) AS month,
-          COALESCE(SUM(CASE WHEN created_at >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND created_at < date_trunc('month', CURRENT_DATE) THEN total ELSE 0 END), 0) AS prev_month
-        FROM orders
-        WHERE status IN ('paid', 'shipped', 'delivered')
+          COALESCE(SUM(CASE WHEN revenue_at >= CURRENT_DATE THEN total ELSE 0 END), 0) AS today,
+          COALESCE(SUM(CASE WHEN revenue_at >= CURRENT_DATE - INTERVAL '1 day' AND revenue_at < CURRENT_DATE THEN total ELSE 0 END), 0) AS yesterday,
+          COALESCE(SUM(CASE WHEN revenue_at >= CURRENT_DATE - INTERVAL '6 days' THEN total ELSE 0 END), 0) AS week,
+          COALESCE(SUM(CASE WHEN revenue_at >= CURRENT_DATE - INTERVAL '13 days' AND revenue_at < CURRENT_DATE - INTERVAL '6 days' THEN total ELSE 0 END), 0) AS prev_week,
+          COALESCE(SUM(CASE WHEN revenue_at >= CURRENT_DATE - INTERVAL '29 days' THEN total ELSE 0 END), 0) AS last30,
+          COALESCE(SUM(CASE WHEN revenue_at >= CURRENT_DATE - INTERVAL '59 days' AND revenue_at < CURRENT_DATE - INTERVAL '29 days' THEN total ELSE 0 END), 0) AS prev30,
+          COALESCE(SUM(CASE WHEN revenue_at >= date_trunc('month', CURRENT_DATE) THEN total ELSE 0 END), 0) AS month,
+          COALESCE(SUM(CASE WHEN revenue_at >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND revenue_at < date_trunc('month', CURRENT_DATE) THEN total ELSE 0 END), 0) AS prev_month
+        FROM recognized
       )
       SELECT
         today::float,
@@ -59,20 +63,39 @@ export async function GET(request) {
       FROM periods
     `;
 
-    const newCustomers = await sql`
-      SELECT
-        COUNT(CASE WHEN created_at >= CURRENT_DATE THEN 1 END)::int AS today,
-        COUNT(CASE WHEN created_at >= CURRENT_DATE - INTERVAL '6 days' THEN 1 END)::int AS week,
-        COUNT(CASE WHEN created_at >= date_trunc('month', CURRENT_DATE) THEN 1 END)::int AS month
-      FROM users
-      WHERE role = 'buyer'
+    const [hasEmailVerificationColumn] = await sql`
+      SELECT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'users'
+          AND column_name = 'email_verified_at'
+      ) AS exists
     `;
+
+    const newCustomers = hasEmailVerificationColumn.exists
+      ? await sql`
+          SELECT
+            COUNT(CASE WHEN created_at >= CURRENT_DATE THEN 1 END)::int AS today,
+            COUNT(CASE WHEN created_at >= CURRENT_DATE - INTERVAL '6 days' THEN 1 END)::int AS week,
+            COUNT(CASE WHEN created_at >= date_trunc('month', CURRENT_DATE) THEN 1 END)::int AS month
+          FROM users
+          WHERE role = 'buyer' AND email_verified_at IS NOT NULL
+        `
+      : await sql`
+          SELECT
+            COUNT(CASE WHEN created_at >= CURRENT_DATE THEN 1 END)::int AS today,
+            COUNT(CASE WHEN created_at >= CURRENT_DATE - INTERVAL '6 days' THEN 1 END)::int AS week,
+            COUNT(CASE WHEN created_at >= date_trunc('month', CURRENT_DATE) THEN 1 END)::int AS month
+          FROM users
+          WHERE role = 'buyer'
+        `;
 
     const [avgBasket] = await sql`
       SELECT COALESCE(AVG(total), 0)::float AS avg
-      FROM orders
-      WHERE status IN ('paid', 'shipped', 'delivered')
-        AND created_at >= CURRENT_DATE - INTERVAL '29 days'
+      FROM orders o
+      WHERE ${sql.unsafe(RECOGNIZED_ORDER_REVENUE_SQL)}
+        AND COALESCE(o.sequestre_at, o.created_at) >= CURRENT_DATE - INTERVAL '29 days'
     `;
 
     // === Alertes ===
@@ -100,9 +123,11 @@ export async function GET(request) {
              COALESCE(SUM(l.gross_amount), 0)::float AS revenue,
              COUNT(DISTINCT l.order_id)::int AS order_count
       FROM shop_commission_ledger l
+      JOIN orders o ON o.id = l.order_id
       JOIN shops s ON s.id = l.shop_id
       JOIN users u ON u.id = s.vendor_id
-      WHERE l.created_at >= date_trunc('month', CURRENT_DATE)
+      WHERE ${sql.unsafe(RECOGNIZED_LEDGER_REVENUE_SQL)}
+        AND COALESCE(o.sequestre_at, o.created_at) >= date_trunc('month', CURRENT_DATE)
       GROUP BY s.name, u.full_name
       ORDER BY revenue DESC
       LIMIT 3
