@@ -1,6 +1,4 @@
-﻿import { TruckIcon } from "@/app/components/Icons";
-
-const card = {
+﻿const card = {
   display: "inline-flex", alignItems: "center", gap: 8,
   background: "#fff", border: "1px solid rgba(0,0,0,0.08)", borderRadius: 8,
   padding: "6px 12px", boxShadow: "0 1px 2px rgba(0,0,0,0.08)",
@@ -26,10 +24,6 @@ export default function PaymentMethods() {
       <span style={card}>
         <span style={mark("#1DC8FF")}>W</span>
         <span style={{ ...label, fontWeight: 800, color: "#0AA6C9" }}>wave</span>
-      </span>
-      <span style={card}>
-        <span style={{ color: "#2f7d3b", display: "inline-flex" }}><TruckIcon size={18} /></span>
-        <span style={label}>À la livraison</span>
       </span>
     </div>
   );
