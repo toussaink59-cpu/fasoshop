@@ -25,7 +25,7 @@ export default function CartClient({ initialUser, categories }) {
   const [shippingAddress, setShippingAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [deliveryMethod, setDeliveryMethod] = useState("delivery");
-  const [paymentMethod, setPaymentMethod] = useState("mobile_money");
+  const paymentMethod = "mobile_money";
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -526,25 +526,15 @@ export default function CartClient({ initialUser, categories }) {
 
                 <div className="form-group">
                   <label>Mode de paiement</label>
-                  <div className="payment-options">
-                    <label className={`payment-option ${paymentMethod === "mobile_money" ? "selected" : ""}`}>
-                      <input type="radio" name="paymentMethod" value="mobile_money" checked={paymentMethod === "mobile_money"} onChange={() => setPaymentMethod("mobile_money")} />
-                      <div>
-                        <div className="payment-option-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <SmartphoneIcon size={18} /> Mobile Money (recommandé)
-                        </div>
-                        <div className="payment-option-desc">Paiement immédiat · commission prélevée automatiquement</div>
+                  <div className="payment-option selected" aria-label="Paiement en ligne obligatoire">
+                    <div>
+                      <div className="payment-option-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <SmartphoneIcon size={18} /> Mobile Money — obligatoire
                       </div>
-                    </label>
-                    <label className={`payment-option ${paymentMethod === "cod" ? "selected" : ""}`}>
-                      <input type="radio" name="paymentMethod" value="cod" checked={paymentMethod === "cod"} onChange={() => setPaymentMethod("cod")} />
-                      <div>
-                        <div className="payment-option-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <CreditCardIcon size={18} /> Espèces
-                        </div>
-                        <div className="payment-option-desc">Au vendeur · la commission 8% reste due à Kimoxa</div>
+                      <div className="payment-option-desc">
+                        Réglez votre commande en ligne avant sa confirmation et sa transmission au vendeur.
                       </div>
-                    </label>
+                    </div>
                   </div>
                 </div>
 
