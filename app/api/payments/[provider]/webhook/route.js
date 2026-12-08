@@ -3,9 +3,79 @@ export const runtime = "nodejs";
 // app/api/payments/[provider]/webhook/route.js
 import sql from "@/lib/db";
 import { getProvider } from "@/lib/payment/provider";
-import { sendMail, emailTemplates } from "@/lib/email";
+import { sendMail, emailTemplates, sendNewOrderToVendor } from "@/lib/email";
+import { createNotification } from "@/lib/notifications";
 import { logger, generateRequestId } from "@/lib/logger";
 import { getSuccessfulPaymentOrderOutcome } from "@/lib/payment/financial-guards.mjs";
+
+async function notifyVendorsOfPaidOrder(orderId) {
+  const rows = await sql`
+    SELECT
+      oi.quantity,
+      oi.price_at_purchase,
+      p.name AS product_name,
+      p.shop_id,
+      s.name AS shop_name,
+      s.vendor_id,
+      u.email AS vendor_email,
+      u.full_name AS vendor_name,
+      o.delivery_method,
+      o.shipping_address
+    FROM order_items oi
+    JOIN products p ON p.id = oi.product_id
+    JOIN shops s ON s.id = p.shop_id
+    JOIN users u ON u.id = s.vendor_id
+    JOIN orders o ON o.id = oi.order_id
+    WHERE oi.order_id = ${orderId}
+  `;
+
+  const byShop = new Map();
+  for (const row of rows) {
+    if (!byShop.has(row.shop_id)) {
+      byShop.set(row.shop_id, {
+        vendorId: row.vendor_id,
+        vendorEmail: row.vendor_email,
+        vendorName: row.vendor_name,
+        shopName: row.shop_name,
+        deliveryMethod: row.delivery_method,
+        deliveryAddress: row.shipping_address || null,
+        items: [],
+        subtotal: 0,
+      });
+    }
+
+    const shop = byShop.get(row.shop_id);
+    const quantity = Number(row.quantity);
+    const price = Number(row.price_at_purchase);
+    const lineTotal = quantity * price;
+    shop.items.push({ name: row.product_name, quantity, price, lineTotal });
+    shop.subtotal += lineTotal;
+  }
+
+  for (const [shopId, shop] of byShop) {
+    await createNotification({
+      userId: shop.vendorId,
+      type: "order_new",
+      title: "Nouvelle commande payée #" + orderId,
+      body: Number(shop.subtotal).toLocaleString("fr-FR") + " FCFA à préparer (" + shop.shopName + ")",
+      link: "/vendor/orders",
+      data: { orderId: Number(orderId), shopId: Number(shopId), paymentConfirmed: true },
+    });
+
+    sendNewOrderToVendor({
+      vendorEmail: shop.vendorEmail,
+      vendorName: shop.vendorName,
+      shopName: shop.shopName,
+      orderId: Number(orderId),
+      items: shop.items,
+      subtotal: shop.subtotal,
+      deliveryMethod: shop.deliveryMethod,
+      deliveryAddress: shop.deliveryAddress,
+    }).catch((err) => {
+      console.error("[webhook] notification e-mail vendeur non envoyée:", err?.message || err);
+    });
+  }
+}
 
 export async function POST(request, { params }) {
   const requestId = generateRequestId();
@@ -891,6 +961,14 @@ export async function POST(request, { params }) {
     if (
       paymentResult.type === "success"
     ) {
+      // Les vendeurs ne sont notifiés qu'après le webhook signé et le commit
+      // qui confirme payment_status=paid et payments.status=success.
+      try {
+        await notifyVendorsOfPaidOrder(paymentResult.orderId);
+      } catch (vendorNotifyError) {
+        console.error("[webhook] notification vendeur non envoyée:", vendorNotifyError?.message || vendorNotifyError);
+      }
+
       try {
         const [orderInfo] =
           await sql`
