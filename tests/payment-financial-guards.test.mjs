@@ -4,6 +4,7 @@ import {
   canShipOrder,
   getExistingPaymentAttemptState,
   getSuccessfulPaymentOrderOutcome,
+  getVendorCancellationBlockReason,
   normalizeMobileMoneyProvider,
   normalizeProviderEventStatus,
   isProviderInitiationFailureRetryable,
@@ -49,6 +50,50 @@ test("une commande annulée ne peut jamais être expédiée", () => {
     canShipOrder({ status: "cancelled", payment_method: "cod", payment_status: "pending" }, false),
     false
   );
+});
+
+test("une annulation vendeur est bloquée si la commande est marquée payée", () => {
+  assert.equal(
+    getVendorCancellationBlockReason({ payment_status: "paid" }),
+    "payment_confirmed"
+  );
+});
+
+test("une annulation vendeur est bloquée si un paiement réussi existe même si le flag est incohérent", () => {
+  assert.equal(
+    getVendorCancellationBlockReason({
+      payment_status: "pending",
+      hasSuccessfulPayment: true,
+      hasInitiatedPayment: false,
+    }),
+    "payment_confirmed"
+  );
+});
+
+test("une annulation vendeur est bloquée pendant une tentative de paiement initiée", () => {
+  assert.equal(
+    getVendorCancellationBlockReason({
+      payment_status: "pending",
+      hasSuccessfulPayment: false,
+      hasInitiatedPayment: true,
+    }),
+    "payment_in_progress"
+  );
+});
+
+test("une tentative de paiement explicitement échouée ne bloque pas l'annulation", () => {
+  assert.equal(
+    getVendorCancellationBlockReason({
+      payment_status: "pending",
+      hasSuccessfulPayment: false,
+      hasInitiatedPayment: false,
+    }),
+    null
+  );
+});
+
+test("une commande sans données ne peut pas être considérée comme annulable", () => {
+  assert.equal(getVendorCancellationBlockReason(null), "order_missing");
 });
 
 test("une réussite sur commande en attente peut suivre le flux normal", () => {
