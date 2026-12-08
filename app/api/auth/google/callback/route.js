@@ -96,7 +96,7 @@ export async function GET(request) {
 
     // Google a confirmé cette adresse (contrôlé plus haut) : on la marque vérifiée.
     // Best-effort : n'empêche jamais la connexion (ex. migration 041 pas encore appliquée).
-    await sql`UPDATE users SET email_verified_at = COALESCE(email_verified_at, now()) WHERE id = ${user.id}`.catch(() => {});
+    await sql`UPDATE users SET email_verified_at = COALESCE(email_verified_at, now()) WHERE id = ${user.id}`;
 
     // Enrichir payload JWT (comme /api/auth/login)
     const tokenPayload = {

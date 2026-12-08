@@ -16,12 +16,15 @@ export async function POST(request) {
   const g = guard();
   if (g) return g;
   try {
-    const { email, password, role, full_name } = await request.json();
+    const { email, password, role, full_name, emailVerified = true } = await request.json();
     const password_hash = await hash(password, 10);
+    const verifiedAt = emailVerified ? new Date() : null;
     const [user] = await sql`
-      INSERT INTO users (email, password_hash, role, full_name, status)
-      VALUES (${email}, ${password_hash}, ${role}, ${full_name}, 'active')
-      ON CONFLICT (email) DO UPDATE SET status = 'active', role = EXCLUDED.role
+      INSERT INTO users (email, password_hash, role, full_name, status, email_verified_at)
+      VALUES (${email}, ${password_hash}, ${role}, ${full_name}, 'active', ${verifiedAt})
+      ON CONFLICT (email) DO UPDATE
+        SET status = 'active', role = EXCLUDED.role,
+            email_verified_at = EXCLUDED.email_verified_at
       RETURNING id
     `;
     return Response.json({ userId: user.id, email });
