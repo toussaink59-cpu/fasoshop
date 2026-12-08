@@ -33,9 +33,22 @@ async function main() {
         shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
         status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
         admin_notes TEXT,
+        duration_days INTEGER NOT NULL DEFAULT 30,
+        price_fcfa INTEGER NOT NULL DEFAULT 2000,
+        payment_id TEXT,
+        provider_token TEXT,
         requested_at TIMESTAMP NOT NULL DEFAULT NOW(),
         reviewed_at TIMESTAMP
       );
+
+      ALTER TABLE sponsorship_requests ADD COLUMN IF NOT EXISTS duration_days INTEGER NOT NULL DEFAULT 30;
+      ALTER TABLE sponsorship_requests ADD COLUMN IF NOT EXISTS price_fcfa INTEGER NOT NULL DEFAULT 2000;
+      ALTER TABLE sponsorship_requests ADD COLUMN IF NOT EXISTS payment_id TEXT;
+      ALTER TABLE sponsorship_requests ADD COLUMN IF NOT EXISTS provider_token TEXT;
+      CREATE INDEX IF NOT EXISTS idx_sponsorship_requests_payment_id
+        ON sponsorship_requests(payment_id) WHERE payment_id IS NOT NULL;
+
+      ALTER TABLE payments ADD COLUMN IF NOT EXISTS provider_token TEXT;
     `);
     console.log("OK - Colonnes et tables Phase 2 creees.");
   } catch (err) {
