@@ -54,11 +54,14 @@ export async function GET(request) {
              pr.status AS payout_request_status,
              pr.amount AS payout_request_amount
       FROM shop_commission_ledger l
+      JOIN orders o ON o.id = l.order_id
       JOIN shops s ON s.id = l.shop_id
       JOIN users v ON v.id = s.vendor_id
       LEFT JOIN payout_requests pr ON pr.id = l.payout_request_id
-      WHERE l.payout_status IN ('held', 'paid')
-         OR (l.payout_status = 'released' AND l.payout_request_id IS NOT NULL)
+      WHERE (l.payout_status IN ('held', 'paid')
+         OR (l.payout_status = 'released' AND l.payout_request_id IS NOT NULL))
+        AND o.status <> 'cancelled'
+        AND COALESCE(o.dispute_open, FALSE) = FALSE
       ORDER BY CASE l.payout_status WHEN 'released' THEN 0 WHEN 'held' THEN 1 ELSE 2 END,
                COALESCE(l.payout_released_at, l.payout_paid_at) DESC NULLS LAST
       LIMIT ${limit} OFFSET ${offset}
