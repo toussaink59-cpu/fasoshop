@@ -4,7 +4,7 @@ export const runtime = "nodejs";
 import sql from "@/lib/db";
 import { createNotification } from "@/lib/notifications";
 import { getProvider } from "@/lib/payment/provider";
-import { sendMail, emailTemplates, sendNewOrderToVendor } from "@/lib/email";
+import { sendMail, emailTemplates, sendNewOrderToVendor, sendLowStockAlert } from "@/lib/email";
 import { logger, generateRequestId } from "@/lib/logger";
 import { getSuccessfulPaymentOrderOutcome } from "@/lib/payment/financial-guards.mjs";
 
@@ -938,7 +938,10 @@ export async function POST(request, { params }) {
           SELECT
             oi.quantity,
             oi.price_at_purchase,
+            p.id AS product_id,
             p.name AS product_name,
+            p.stock_quantity,
+            p.low_stock_threshold,
             s.id AS shop_id,
             s.vendor_id,
             s.name AS shop_name,
@@ -956,6 +959,7 @@ export async function POST(request, { params }) {
         `;
 
         const shops = new Map();
+        const lowStockProducts = new Map();
         for (const row of paidOrderRows) {
           const shopId = Number(row.shop_id);
           if (!shops.has(shopId)) {
@@ -983,6 +987,24 @@ export async function POST(request, { params }) {
             lineTotal,
           });
           shop.subtotal += lineTotal;
+
+          const productId = Number(row.product_id);
+          if (!lowStockProducts.has(productId)) {
+            lowStockProducts.set(productId, {
+              product: {
+                name: row.product_name,
+                low_stock_threshold: row.low_stock_threshold,
+              },
+              vendor: {
+                email: row.vendor_email,
+                name: row.vendor_name,
+                shopName: row.shop_name,
+              },
+              currentStock: Number(row.stock_quantity),
+              orderedQuantity: 0,
+            });
+          }
+          lowStockProducts.get(productId).orderedQuantity += quantity;
         }
 
         for (const shop of shops.values()) {
@@ -1013,6 +1035,22 @@ export async function POST(request, { params }) {
           }).catch((vendorEmailError) => {
             console.error("[webhook] Email vendeur non envoyé:", vendorEmailError?.message || vendorEmailError);
           });
+        }
+
+        for (const stockEntry of lowStockProducts.values()) {
+          const newStock = stockEntry.currentStock;
+          const oldStock = newStock + stockEntry.orderedQuantity;
+          const threshold = Number(stockEntry.product.low_stock_threshold);
+          if (Number.isFinite(threshold) && newStock <= threshold && oldStock > threshold) {
+            await sendLowStockAlert({
+              product: stockEntry.product,
+              vendor: stockEntry.vendor,
+              oldStock,
+              newStock,
+            }).catch((stockAlertError) => {
+              console.error("[webhook] Alerte stock bas non envoyée:", stockAlertError?.message || stockAlertError);
+            });
+          }
         }
       } catch (vendorDispatchError) {
         // Le paiement est déjà confirmé : une erreur de notification ne doit
