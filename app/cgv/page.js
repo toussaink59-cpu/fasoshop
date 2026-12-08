@@ -27,7 +27,7 @@ export default function CgvPage() {
           <p>Les prix affichés sont en francs CFA (XOF) toutes taxes comprises. Les frais de livraison éventuels sont indiqués avant validation finale de la commande.</p>
 
           <h2>4. Modalités de paiement</h2>
-          <p>Les paiements s'effectuent par Mobile Money (Orange Money, Moov Money) via notre prestataire de paiement agréé, ou en espèces à la livraison lorsque cette option est proposée par le vendeur.</p>
+          <p>Toute nouvelle commande doit être réglée à l'avance par Mobile Money (Orange Money ou Moov Money) via le prestataire de paiement proposé sur la plateforme. Le paiement à la livraison et le règlement en espèces ne sont pas acceptés pour les nouvelles commandes. La commande n'est transmise au vendeur qu'après confirmation du paiement par le prestataire.</p>
 
           <h2>5. Séquestre et protection de l'acheteur</h2>
           <p>Les paiements en ligne sont conservés sous séquestre par Kimoxa jusqu'à confirmation de réception par l'acheteur. En l'absence de confirmation explicite, la libération intervient automatiquement 3 jours après expédition. En cas de litige (non-livraison, produit non conforme), l'acheteur peut ouvrir une réclamation via le support WhatsApp dans les 7 jours suivant la réception.</p>
