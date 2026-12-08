@@ -248,6 +248,7 @@ test("LigdiCash crée une facture avec les deux identifiants officiels et conser
   assert.equal(payload.commande.invoice.devise, "XOF");
   assert.equal(payload.commande.invoice.customer, "");
   assert.equal(payload.commande.invoice.external_id, "");
+  assert.equal(payload.commande.invoice.otp, "");
   assert.equal(payload.commande.custom_data.transaction_id, "KMX-500-test");
   assert.equal(payload.commande.actions.callback_url, "https://kimoxa.example/api/payments/ligdicash/webhook");
   assert.equal(result.paymentUrl, "https://app.ligdicash.com/pay/invoice/test");
@@ -318,7 +319,7 @@ test("LigdiCash confirme un paiement avec le token conservé côté serveur", as
   const url = new URL(captured.url);
   const headers = new Headers(captured.options.headers);
   assert.equal(url.origin, "https://app.ligdicash.com");
-  assert.equal(url.pathname, "/pay/v01/redirect/checkout-invoice/confirm");
+  assert.equal(url.pathname, "/pay/v01/redirect/checkout-invoice/confirm/");
   assert.equal(url.searchParams.get("invoiceToken"), "provider-confirm-token");
   assert.equal(captured.options.method, "GET");
   assert.equal(headers.get("Authorization"), "Bearer test-api-token");
