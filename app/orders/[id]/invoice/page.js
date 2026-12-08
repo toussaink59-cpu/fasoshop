@@ -193,7 +193,7 @@ export default async function InvoicePage({ params }) {
             conformément à la législation sur le commerce électronique.
           </p>
           <div className="invoice-legal-contact">
-            Support : <strong>support@kimoxa.bf</strong>
+            Support : <strong>support@kimoxa.com</strong>
           </div>
           <div className="invoice-legal-footer">
             Merci pour votre confiance.

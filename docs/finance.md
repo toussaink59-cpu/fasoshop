@@ -79,3 +79,4 @@
 | 2026-08-11 | Expiration 24 h des pendings | migrations/002 |
 | 2026-08-11 | 1 vendeur = 1 boutique | migrations/003 |
 | 2026-08-11 | Suspensions temps réel + IDOR clos + audit log | Commits sécurité |
+| 2026-12-08 | Taux de commission officiel : 8 % (code `app/api/orders/route.js`) ; la valeur 5,5 % de ce document était obsolète | PR cohérence lancement |

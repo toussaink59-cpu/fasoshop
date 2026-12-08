@@ -93,9 +93,12 @@ app/api/payments/[provider]/webhook/route.js
 
 ### État actuel
 
-Les intégrations **CinetPay** et **Ligdicash** sont prévues pour la phase finale de branchement et de validation des paiements réels.
+- **Ligdicash** : adaptateur réel (`lib/payment/adapters/ligdicash.js`) avec webhook signé. À valider avec les identifiants `live` avant ouverture.
+- **CinetPay** : non branché (`lib/cinetpay.js` est un stub qui lève une erreur). À ne pas activer en production.
+- **Sandbox** : simulation de paiement réservée au développement et aux Preview explicitement autorisées ; interdite en production.
+- Taux de commission : **8 %** sur le prix des produits (voir `docs/finance.md`).
 
-Elles ne doivent donc pas être considérées comme des fonctionnalités définitivement opérationnelles tant que leur configuration, leurs webhooks, leurs tests de bout en bout et leur validation en production n'ont pas été terminés.
+La procédure complète de mise en production est dans **`docs/MISE-EN-PRODUCTION.md`**.
 
 ---
 
@@ -285,9 +288,10 @@ La phase finale doit notamment couvrir :
 - [x] PWA / Service Worker
 - [x] Renforcement de la sécurité
 - [x] Audit du code et des endpoints
-- [ ] Finalisation des intégrations de paiement
-- [ ] Tests de bout en bout des paiements
-- [ ] Validation finale production
+- [x] Vérification d'adresse e-mail à l'inscription
+- [ ] Ligdicash en mode live + test de bout en bout avec un vrai paiement
+- [ ] Migrations appliquées sur la base de production (après sauvegarde)
+- [ ] Validation finale production (voir `docs/MISE-EN-PRODUCTION.md`)
 
 ### Après lancement
 
