@@ -22,8 +22,12 @@ export async function POST(request, { params }) {
     if (!phone || phone.length < 8) return Response.json({ error: "Numéro de téléphone invalide." }, { status: 400 });
 
     const [product] = await sql`
-      SELECT p.id, p.name, p.is_sponsored, p.sponsored_until, s.id AS shop_id, s.vendor_id
-      FROM products p JOIN shops s ON s.id = p.shop_id
+      SELECT p.id, p.name, p.is_sponsored, p.sponsored_until,
+             s.id AS shop_id, s.vendor_id,
+             u.full_name AS vendor_full_name, u.email AS vendor_email
+      FROM products p
+      JOIN shops s ON s.id = p.shop_id
+      JOIN users u ON u.id = s.vendor_id
       WHERE p.id = ${productId}
     `;
     if (!product) return Response.json({ error: "Produit introuvable." }, { status: 404 });
@@ -60,16 +64,25 @@ export async function POST(request, { params }) {
       amount: pack.priceFcfa,
       description: `Sponsoring Kimoxa ${pack.label} — ${product.name}`,
       customerPhoneNumber: phone,
+      customerFullName: product.vendor_full_name,
+      customerEmail: product.vendor_email,
       notifyUrl: `${baseUrl}/api/payments/${providerName}/webhook`,
       returnUrl: `${baseUrl}/vendor/dashboard?sponsor-paid=${inserted.id}`,
+      cancelUrl: `${baseUrl}/vendor/dashboard?sponsor-cancelled=${inserted.id}`,
       orderId: null,
     });
 
     if (!paymentUrl) throw new Error("Le fournisseur n'a pas retourné d'URL de paiement.");
 
+    const providerToken = providerData?.providerToken || null;
+    if (providerName === "ligdicash" && !providerToken) {
+      throw new Error("LigdiCash n'a pas retourné le token de confirmation requis.");
+    }
+
     await sql`
       UPDATE sponsorship_requests
-      SET payment_id = ${transactionId}
+      SET payment_id = ${transactionId},
+          provider_token = ${providerToken}
       WHERE id = ${inserted.id}
     `;
 
