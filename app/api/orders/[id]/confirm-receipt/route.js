@@ -5,14 +5,12 @@ import { createNotification } from "@/lib/notifications";
 import sql from "@/lib/db";
 import { requireBuyer } from "@/lib/authHelpers";
 import { sendOrderDeliveredEmail } from "@/lib/email/orders";
-import { payoutMode } from "@/lib/payouts";
-import { triggerAutoPayoutForLedger } from "@/lib/payout-release";
 
 // POST /api/orders/[id]/confirm-receipt
 // L'acheteur confirme la réception d'une sous-commande boutique :
 //   - livraison -> delivered (idempotent)
-//   - Mobile Money : les fonds passent a "released" puis le reversement
-//     est déclenché immédiatement si la plateforme est en mode auto
+//   - Mobile Money : les fonds passent à "released" après confirmation
+//     du paiement et de la livraison ; le retrait sera demandé manuellement
 //   - Espèces (COD) : la ligne passe en "cod_pending" pour traitement
 //     administratif (le vendeur a déjà encaissé)
 export async function POST(request, { params }) {
@@ -131,21 +129,7 @@ export async function POST(request, { params }) {
 
     // ----- Après commit : effets secondaires, jamais dans la transaction -----
 
-    let payoutResult = null;
-
-    // 1) Reversement automatique (Mobile Money, mode auto de la plateforme).
-    //    La confirmation de livraison ne doit pas échouer si le fournisseur
-    //    de paiement ralentit : tout écart est repris par le cron.
-    if (result.payoutReleased && payoutMode() === "auto" && result.ledger?.id) {
-      try {
-        payoutResult = await triggerAutoPayoutForLedger(result.ledger.id);
-      } catch (err) {
-        console.error("[confirm-receipt] reversement automatique :", err.message);
-        payoutResult = { status: "error" };
-      }
-    }
-
-    // 2) E-mail de livraison (non bloquant).
+    // 1) E-mail de livraison (non bloquant).
     try {
       const [buyer] = await sql`
         SELECT u.email, u.full_name FROM users u WHERE u.id = ${result.buyerId} LIMIT 1
@@ -170,15 +154,12 @@ export async function POST(request, { params }) {
         SELECT u.id FROM users u JOIN shops s ON s.vendor_id = u.id WHERE s.id = ${shopId} LIMIT 1
       `;
       if (vendorUser) {
-        const paidNow = payoutResult?.status === "paid";
         await createNotification({
           userId: vendorUser.id,
           type: "order_delivered",
           title: `Livraison confirmée #${orderId}`,
-          body: paidNow
-            ? "Le client a confirmé la réception — reversement envoyé sur votre Mobile Money"
-            : result.payoutReleased
-            ? "Le client a confirmé la réception — reversement en cours de traitement"
+          body: result.payoutReleased
+            ? "Le client a confirmé la réception. Vos fonds sont libérés ; vous pouvez demander un retrait depuis votre espace Revenus."
             : "Le client a confirmé la réception (paiement à la livraison)",
           link: "/vendor/orders",
           data: { orderId: Number(orderId), shopId: Number(shopId) },
