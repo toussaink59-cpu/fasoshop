@@ -637,7 +637,10 @@ export async function POST(request, { params }) {
         if (newStatus === "success") {
           await tx`
             UPDATE orders
-            SET status = 'paid'
+            SET
+              status = 'paid',
+              payment_status = 'paid',
+              sequestre_at = COALESCE(sequestre_at, NOW())
             WHERE id = ${payment.order_id}
               AND status = 'pending'
           `;
