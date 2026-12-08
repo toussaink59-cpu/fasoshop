@@ -2,6 +2,22 @@
 // 12 tests négatifs IDOR/RBAC (Guide Manus section 9) - v6 final
 
 import { test, expect } from "@playwright/test";
+import { createHmac } from "node:crypto";
+
+function signSandboxWebhook(payload) {
+  const secret = process.env.PAYMENT_SANDBOX_SECRET;
+  if (!secret) throw new Error("PAYMENT_SANDBOX_SECRET manquant dans les tests E2E.");
+  return createHmac("sha256", secret).update(JSON.stringify(payload)).digest("hex");
+}
+
+async function initiateSandboxPayment(request, orderId) {
+  const response = await request.post("/api/orders/" + orderId + "/pay");
+  expect(response.ok(), "payment init failed: " + await response.text()).toBeTruthy();
+  const data = await response.json();
+  const transactionId = new URL(data.paymentUrl).searchParams.get("transaction_id");
+  expect(transactionId, "transaction_id absent du lien sandbox").toBeTruthy();
+  return transactionId;
+}
 
 // ===== Fixtures =====
 async function createUser(request, { email, password, role, full_name }) {
@@ -70,9 +86,11 @@ test.describe("1. Acheteur A ≠ Commande B", () => {
 
     await login(request, { email: buyerA.email, password: "Test1234!" });
 
-    const r = await request.post(`/api/orders/${orderId}/confirm-receipt`);
-    // 400 = état commande invalide (déjà livrée/annulée), 403 = accès refusé (autre acheteur)
-    expect([400, 403]).toContain(r.status());
+    const r = await request.post("/api/orders/" + orderId + "/confirm-receipt", {
+      data: { shopId: product.shopId },
+    });
+    // Le shopId valide atteint le contrôle de propriété de la commande.
+    expect(r.status()).toBe(403);
   });
 });
 
@@ -146,71 +164,67 @@ test.describe("6. Webhook signature invalide", () => {
 test.describe("7. Webhook montant erroné", () => {
   test("Webhook avec montant incohérent → 400", async ({ request }) => {
     const ts = Date.now();
-    const buyer = await createUser(request, { email: `buyer-wh-${ts}@test.com`, password: "Test1234!", role: "buyer", full_name: "Buyer" });
+    const buyer = await createUser(request, { email: "buyer-wh-" + ts + "@test.com", password: "Test1234!", role: "buyer", full_name: "Buyer" });
     await login(request, { email: buyer.email, password: "Test1234!" });
 
-    // 🔧 Corrige "Produit 1 introuvable" : le globalSetup ne fait que
-    // VÉRIFIER si le produit 1 existe (et le restocker si oui) — il ne le
-    // crée jamais s'il est absent. Sur une base de test vide/fraîche, ce
-    // produit n'existe simplement pas. On crée notre propre produit
-    // (pattern déjà utilisé par createProductForTest() dans ce fichier)
-    // plutôt que de dépendre d'un ID supposé exister.
     const product = await createProductForTest(request, { stock: 10 });
-
-    let orderRes;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      orderRes = await request.post("/api/orders", {
-        data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "cod", deliveryMethod: "pickup" },
-      });
-      if (orderRes.ok()) break;
-      await new Promise((res) => setTimeout(res, 1000));
-    }
-    expect(orderRes.ok(), `orderRes failed: ${await orderRes.text()}`).toBeTruthy();
+    const orderRes = await request.post("/api/orders", {
+      data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "mobile_money", deliveryMethod: "pickup" },
+    });
+    expect(orderRes.ok(), "orderRes failed: " + await orderRes.text()).toBeTruthy();
     const orderData = await orderRes.json();
     const orderId = orderData.order?.id;
+    expect(orderId).toBeTruthy();
 
-    const r = await request.post("/api/payments/sandbox/webhook", {
-      headers: { "Content-Type": "application/json", "x-signature": "invalid" },
-      data: { transaction_id: `tx-${orderId}`, status: "success", amount: 999999 },
+    // L initiation sandbox crée la référence payments attendue par le webhook.
+    const transactionId = await initiateSandboxPayment(request, orderId);
+    const payload = { transaction_id: transactionId, status: "success", amount: 999999 };
+    const signature = signSandboxWebhook(payload);
+    const response = await request.post("/api/payments/sandbox/webhook", {
+      headers: { "Content-Type": "application/json", "x-signature": signature },
+      data: payload,
     });
-    expect([400, 401, 403]).toContain(r.status());
+
+    expect(response.status()).toBe(400);
+    expect((await response.json()).error).toBe("Montant incohérent.");
   });
 });
-
 // ===== TEST 8 : Webhook idempotent =====
 test.describe("8. Webhook idempotent", () => {
   test("2 webhooks identiques → seul le premier traite", async ({ request }) => {
     const ts = Date.now();
-    const buyer = await createUser(request, { email: `buyer-idem-${ts}@test.com`, password: "Test1234!", role: "buyer", full_name: "Buyer" });
+    const buyer = await createUser(request, { email: "buyer-idem-" + ts + "@test.com", password: "Test1234!", role: "buyer", full_name: "Buyer" });
     await login(request, { email: buyer.email, password: "Test1234!" });
 
-    // 🔧 Même correctif que le test 7 : produit créé dynamiquement plutôt
-    // que de dépendre d'un "produit 1" qui peut ne pas exister.
     const product = await createProductForTest(request, { stock: 10 });
-
-    let orderRes;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      orderRes = await request.post("/api/orders", {
-        data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "cod", deliveryMethod: "pickup" },
-      });
-      if (orderRes.ok()) break;
-      await new Promise((res) => setTimeout(res, 1000));
-    }
-    expect(orderRes.ok(), `orderRes failed: ${await orderRes.text()}`).toBeTruthy();
+    const orderRes = await request.post("/api/orders", {
+      data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "mobile_money", deliveryMethod: "pickup" },
+    });
+    expect(orderRes.ok(), "orderRes failed: " + await orderRes.text()).toBeTruthy();
     const orderData = await orderRes.json();
     const orderId = orderData.order?.id;
+    expect(orderId).toBeTruthy();
 
-    const payload = { transaction_id: `tx-${orderId}`, status: "success", amount: orderData.order?.total || 1000 };
-    const headers = { "Content-Type": "application/json" };
+    const transactionId = await initiateSandboxPayment(request, orderId);
+    const payload = {
+      transaction_id: transactionId,
+      status: "success",
+      amount: Number(orderData.order?.total),
+    };
+    const headers = {
+      "Content-Type": "application/json",
+      "x-signature": signSandboxWebhook(payload),
+    };
 
-    const r1 = await request.post("/api/payments/sandbox/webhook", { headers, data: payload });
-    const r2 = await request.post("/api/payments/sandbox/webhook", { headers, data: payload });
+    const first = await request.post("/api/payments/sandbox/webhook", { headers, data: payload });
+    expect(first.status()).toBe(200);
+    expect((await first.json()).status).toBe("success");
 
-    expect(r1.status()).toBeLessThan(500);
-    expect(r2.status()).toBeLessThan(500);
+    const second = await request.post("/api/payments/sandbox/webhook", { headers, data: payload });
+    expect(second.status()).toBe(200);
+    expect((await second.json()).alreadyProcessed).toBe(true);
   });
 });
-
 // ===== TEST 9 : /api/sandbox/simulate sans secret =====
 test.describe("9. Sandbox simulate sans secret", () => {
   test("POST /api/sandbox/simulate sans secret → 404", async ({ request }) => {
