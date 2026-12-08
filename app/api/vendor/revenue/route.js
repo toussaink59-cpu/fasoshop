@@ -33,7 +33,10 @@ export async function GET(request) {
       SELECT COALESCE(SUM(scl.payout_amount), 0)::int AS amount,
              COUNT(DISTINCT scl.order_id)::int AS orders
       FROM shop_commission_ledger scl
+      JOIN orders o ON o.id = scl.order_id
       WHERE scl.shop_id = ${shopId}
+        AND o.status <> 'cancelled'
+        AND scl.delivery_status <> 'cancelled'
         AND scl.payout_status = 'held'
     `;
 
@@ -49,6 +52,7 @@ export async function GET(request) {
         AND scl.payout_request_id IS NULL
         AND o.payment_status = 'paid'
         AND o.status <> 'cancelled'
+        AND scl.delivery_status <> 'cancelled'
         AND COALESCE(o.dispute_open, FALSE) = FALSE
         AND EXISTS (
           SELECT 1 FROM payments p
@@ -61,7 +65,10 @@ export async function GET(request) {
       SELECT COALESCE(SUM(scl.payout_amount), 0)::int AS amount,
              COUNT(DISTINCT scl.order_id)::int AS orders
       FROM shop_commission_ledger scl
+      JOIN orders o ON o.id = scl.order_id
       WHERE scl.shop_id = ${shopId}
+        AND o.status <> 'cancelled'
+        AND scl.delivery_status <> 'cancelled'
         AND scl.payout_status = 'paid'
     `;
 
@@ -70,7 +77,10 @@ export async function GET(request) {
       SELECT COALESCE(SUM(scl.payout_amount), 0)::int AS amount,
              COUNT(DISTINCT scl.order_id)::int AS orders
       FROM shop_commission_ledger scl
+      JOIN orders o ON o.id = scl.order_id
       WHERE scl.shop_id = ${shopId}
+        AND o.status <> 'cancelled'
+        AND scl.delivery_status <> 'cancelled'
         AND scl.payout_status = 'cod_pending'
     `;
 
@@ -80,6 +90,8 @@ export async function GET(request) {
       FROM shop_commission_ledger scl
       JOIN orders o ON o.id = scl.order_id
       WHERE scl.shop_id = ${shopId}
+        AND o.status <> 'cancelled'
+        AND scl.delivery_status <> 'cancelled'
         AND o.created_at >= ${today.toISOString()}
     `;
 
@@ -89,6 +101,8 @@ export async function GET(request) {
       FROM shop_commission_ledger scl
       JOIN orders o ON o.id = scl.order_id
       WHERE scl.shop_id = ${shopId}
+        AND o.status <> 'cancelled'
+        AND scl.delivery_status <> 'cancelled'
         AND o.created_at >= ${firstDayMonth.toISOString()}
     `;
 
@@ -98,7 +112,10 @@ export async function GET(request) {
              COALESCE(SUM(CASE WHEN scl.payout_status = 'paid' THEN scl.payout_amount ELSE 0 END), 0)::int AS settled,
              COALESCE(SUM(CASE WHEN scl.payout_status != 'paid' THEN scl.payout_amount ELSE 0 END), 0)::int AS due
       FROM shop_commission_ledger scl
+      JOIN orders o ON o.id = scl.order_id
       WHERE scl.shop_id = ${shopId}
+        AND o.status <> 'cancelled'
+        AND scl.delivery_status <> 'cancelled'
     `;
 
     const dailySeries = await sql`
@@ -108,6 +125,8 @@ export async function GET(request) {
       FROM shop_commission_ledger scl
       JOIN orders o ON o.id = scl.order_id
       WHERE scl.shop_id = ${shopId}
+        AND o.status <> 'cancelled'
+        AND scl.delivery_status <> 'cancelled'
         AND o.created_at >= ${thirtyDaysAgo.toISOString()}
       GROUP BY DATE(o.created_at)
       ORDER BY day ASC

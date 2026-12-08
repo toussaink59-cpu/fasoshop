@@ -36,7 +36,7 @@ export async function GET(request) {
              p.name AS product_name, u.full_name AS author
       FROM reviews r
       JOIN products p ON p.id = r.product_id
-      JOIN users u ON u.id = r.user_id
+      JOIN users u ON u.id = r.buyer_id
       WHERE p.shop_id = ${shop.id}
       ORDER BY r.created_at DESC
       LIMIT 5
