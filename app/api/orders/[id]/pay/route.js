@@ -90,7 +90,7 @@ export async function POST(request, { params }) {
         VALUES (${userId}, 'payment_initiated', 'payment', ${order.id}, ${clientKey(request)})
       `.catch(() => {});
 
-      return { payment };
+      return { payment, customerPhoneNumber: order.phone };
     });
 
     if (reservation.error) {
@@ -101,6 +101,7 @@ export async function POST(request, { params }) {
     }
 
     const payment = reservation.payment;
+    const customerPhoneNumber = reservation.customerPhoneNumber;
     let initiation;
 
     try {
@@ -108,7 +109,7 @@ export async function POST(request, { params }) {
         transactionId: payment.transaction_id,
         amount: payment.amount,
         description: `Commande Kimoxa #${payment.order_id}`,
-        customerPhoneNumber: null,
+        customerPhoneNumber,
         notifyUrl: `${baseUrl}/api/payments/${providerName}/webhook`,
         returnUrl: `${baseUrl}/orders?paid=${payment.order_id}`,
         orderId: payment.order_id,
