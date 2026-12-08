@@ -60,7 +60,7 @@ test.describe("1. Acheteur A ≠ Commande B", () => {
     await login(request, { email: buyerB.email, password: "Test1234!" });
     const product = await createProductForTest(request, { stock: 10 });
     const orderRes = await request.post("/api/orders", {
-      data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "cod", deliveryMethod: "pickup" },
+      data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "mobile_money", deliveryMethod: "pickup" },
     });
     expect(orderRes.ok(), `orderRes failed: ${await orderRes.text()}`).toBeTruthy();
     const orderData = await orderRes.json();
@@ -160,7 +160,7 @@ test.describe("7. Webhook montant erroné", () => {
     let orderRes;
     for (let attempt = 0; attempt < 3; attempt++) {
       orderRes = await request.post("/api/orders", {
-        data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "cod", deliveryMethod: "pickup" },
+        data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "mobile_money", deliveryMethod: "pickup" },
       });
       if (orderRes.ok()) break;
       await new Promise((res) => setTimeout(res, 1000));
@@ -191,7 +191,7 @@ test.describe("8. Webhook idempotent", () => {
     let orderRes;
     for (let attempt = 0; attempt < 3; attempt++) {
       orderRes = await request.post("/api/orders", {
-        data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "cod", deliveryMethod: "pickup" },
+        data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "mobile_money", deliveryMethod: "pickup" },
       });
       if (orderRes.ok()) break;
       await new Promise((res) => setTimeout(res, 1000));
