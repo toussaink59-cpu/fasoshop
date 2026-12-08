@@ -1,7 +1,7 @@
 # KIMOXA — Modèle financier (document de référence)
 
 > Statut : RÉFÉRENCE ABSOLUE. Tout code financier doit respecter ce document.
-> Dernière mise à jour : 2026-08-11 (audit clos)
+> Dernière mise à jour : 2026-12-08 (Lot 1 — règles financières et sécurité)
 
 ## 1. Acteurs et flux d'argent
 
@@ -24,9 +24,9 @@
 
 | # | Règle | Implémentation |
 |---|---|---|
-| R1 | Commission 8 % sur les PRODUITS uniquement (hors livraison) | Taux fixe côté serveur : `COMMISSION_RATE_PERCENT = 8` |
+| R1 | Commission 8 % sur les PRODUITS uniquement (hors livraison) | Constante serveur `COMMISSION_RATE_PERCENT = 8` dans `app/api/orders/route.js` |
 | R2 | Les frais de paiement en ligne (CinetPay) sont supportés par KIMOXA, jamais déduits du vendeur | À respecter à l'activation CinetPay |
-| R3 | Frais de livraison : 100 % à celui qui livre (`delivers_own_orders` + boutique unique → boutique ; sinon → livreur) | `fulfilled_by` dans orders |
+| R3 | Frais de livraison : 100 % attribués à la personne qui livre, calculés par boutique | `shops.delivers_own_orders`, `courier_payouts.shop_id` et `orders.fulfilled_by` (résumé) |
 | R4 | Séquestre : l'argent du vendeur est `held` jusqu'à livraison, puis `released`, puis `paid` par l'admin | `shop_commission_ledger.payout_status` |
 | R5 | Le prix payé est figé à la commande (anti-arnaque) | `order_items.price_at_purchase` |
 | R6 | Un produit vendu ne peut JAMAIS être supprimé | DELETE stock/[id] → 409 + audit `delete_product_denied` |
