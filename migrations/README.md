@@ -55,10 +55,16 @@ en production.
 
 ## Migration 041 — tokens de confirmation LigdiCash
 
-`041_ligdicash_provider_tokens.sql` ajoute des colonnes dédiées pour conserver
-le token retourné par LigdiCash à la création d'un payin, pour les commandes
-et les demandes de sponsoring. Le callback public ne fait jamais foi :
-l'application revalide le statut et le montant auprès de l'API `confirm`
-avec ce token avant toute transition financière.
+`041_ligdicash_provider_tokens.sql` ajoute les colonnes de stockage du token
+retourné par LigdiCash pour les paiements de commandes et les sponsorings.
+Elle réconcilie également les champs de paiement de sponsoring
+`duration_days`, `price_fcfa` et `payment_id`, ainsi que leur index de recherche.
 
-À appliquer sur une branche Neon de test avant la Production.
+Le callback public n'est jamais considéré comme une preuve de paiement :
+KIMOXA extrait l'identifiant marchand, relit le token stocké et vérifie le
+statut, le montant et l'identifiant de transaction via l'API serveur
+`checkout-invoice/confirm` avant toute transition financière.
+
+La migration a été appliquée et contrôlée sur des branches Neon isolées,
+jamais sur Production. À revalider sur une branche issue de Production avant
+toute application en production.
