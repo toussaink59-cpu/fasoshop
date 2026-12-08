@@ -11,7 +11,7 @@ ALTER TABLE shop_commission_ledger
 CREATE UNIQUE INDEX IF NOT EXISTS idx_payout_requests_id_shop
   ON payout_requests(id, shop_id);
 
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
@@ -23,7 +23,7 @@ BEGIN
       REFERENCES payout_requests(id, shop_id);
   END IF;
 END
-$;
+$$;
 
 CREATE INDEX IF NOT EXISTS idx_ledger_payout_request
   ON shop_commission_ledger(payout_request_id)
