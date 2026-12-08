@@ -46,7 +46,17 @@ export async function PATCH(request, { params }) {
         SELECT id, status, payment_method, payment_status FROM orders WHERE id = ${orderId} FOR UPDATE
       `;
       if (!order) return { error: "Commande introuvable.", status: 404 };
-      if (order.status === "cancelled") return { error: "Commande annulée.", status: 400 };
+      // 3) État actuel sous-commande
+      const [current] = await tx`
+        SELECT delivery_status, payout_status FROM shop_commission_ledger
+        WHERE order_id = ${orderId} AND shop_id = ${shop.id}
+      `;
+      if (!current) {
+        return { error: "Cette commande ne concerne pas votre boutique.", status: 403 };
+      }
+      if (order.status === "cancelled") {
+        return { error: "Commande annulée.", status: 400 };
+      }
 
       // Une commande payée ou une tentative fournisseur encore active ne peut
       // pas être annulée par le vendeur sans processus de remboursement sécurisé.
@@ -92,14 +102,6 @@ export async function PATCH(request, { params }) {
         }
       }
 
-      // 3) État actuel sous-commande
-      const [current] = await tx`
-        SELECT delivery_status, payout_status FROM shop_commission_ledger
-        WHERE order_id = ${orderId} AND shop_id = ${shop.id}
-      `;
-      if (!current) {
-        return { error: "Cette commande ne concerne pas votre boutique.", status: 403 };
-      }
 
  // 4) Machine à états STRICTE (P0)
       //    preparation → shipped OK

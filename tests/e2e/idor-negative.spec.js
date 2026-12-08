@@ -86,7 +86,7 @@ test.describe("1. Acheteur A ≠ Commande B", () => {
 
 // ===== TEST 2 : Vendeur A ne peut pas modifier boutique B =====
 test.describe("2. Vendeur A ≠ Boutique B", () => {
-  test("PUT /api/vendor/orders/[id] d'un autre vendeur → 403/404/405", async ({ request }) => {
+  test("PUT /api/vendor/orders/[id] d'un autre vendeur → 403", async ({ request }) => {
     const ts = Date.now();
     const vendorA = await createVendorWithShop(request, { email: `vendor-a-${ts}@test.com`, password: "Test1234!", full_name: "Vendor A" });
     const vendorB = await createVendorWithShop(request, { email: `vendor-b-${ts}@test.com`, password: "Test1234!", full_name: "Vendor B" });
@@ -96,7 +96,7 @@ test.describe("2. Vendeur A ≠ Boutique B", () => {
     const r = await request.put("/api/vendor/orders/999", {
       data: { status: "shipped" },
     });
-    expect([403, 404, 405]).toContain(r.status());
+    expect(r.status()).toBe(403);
   });
 });
 
