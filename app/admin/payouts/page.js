@@ -161,7 +161,7 @@ export default function AdminPayoutsPage() {
     router.push("/login");
   }
 
-  const toPay = payouts.filter((p) => p.payout_status === "released");
+  const toPay = payouts.filter((p) => p.payout_status === "released" && p.payout_request_id && ["pending", "approved"].includes(p.payout_request_status));
   const held = payouts.filter((p) => p.payout_status === "held");
   const paid = payouts.filter((p) => p.payout_status === "paid");
   const couriersDue = couriers.filter((c) => c.status === "due");
@@ -187,6 +187,7 @@ export default function AdminPayoutsPage() {
               <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><UserIcon size={12} /> {p.vendor_name}</span>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><SmartphoneIcon size={12} /> {p.vendor_phone || "—"}</span>
               <span>Commande #{p.order_id}</span>
+              {p.payout_request_id && <span>Demande #{p.payout_request_id}</span>}
             </span>
           </div>
           <span className={`status-pill ${ui.cls}`} style={{ border: "1px solid var(--border)", display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -198,7 +199,7 @@ export default function AdminPayoutsPage() {
           <div className="order-item-row"><span className="order-item-name">Commission Kimoxa</span><span className="order-item-qty">− {Number(p.commission_amount).toLocaleString("fr-FR")} FCFA</span></div>
           {deliveryFee > 0 && (
             <div className="order-item-row">
-              <span className="order-item-name" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><TruckIcon size={14} /> Livraison incluse (boutique livre)</span>
+              <span className="order-item-name" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><TruckIcon size={14} /> Livraison attribuée au vendeur</span>
               <span className="order-item-qty">+ {deliveryFee.toLocaleString("fr-FR")} FCFA</span>
             </div>
           )}
@@ -330,7 +331,7 @@ export default function AdminPayoutsPage() {
             <div style={{ background: "#faf7f2", border: "1px dashed var(--border)", borderRadius: 8, padding: 12, marginBottom: 16 }}>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4, fontSize: "0.85rem" }}><span>Brut vendu</span><span>{Number(payingPayout.gross_amount).toLocaleString("fr-FR")} FCFA</span></div>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4, fontSize: "0.85rem" }}>
-                <span>Commission Kimoxa ({Number(payingPayout.gross_amount) > 0 ? ((Number(payingPayout.commission_amount) / Number(payingPayout.gross_amount)) * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : "9"}%)</span>
+                <span>Commission Kimoxa ({Number(payingPayout.gross_amount) > 0 ? ((Number(payingPayout.commission_amount) / Number(payingPayout.gross_amount)) * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : "8"}%)</span>
                 <span>− {Number(payingPayout.commission_amount).toLocaleString("fr-FR")} FCFA</span>
               </div>
               {Number(payingPayout.delivery_fee_amount || 0) > 0 && (
