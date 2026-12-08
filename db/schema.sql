@@ -176,7 +176,6 @@ BEGIN
   RETURN NEW;
 END;
 $;
-
 CREATE TRIGGER trg_orders_online_payment_method
   BEFORE INSERT OR UPDATE OF payment_method
   ON orders
