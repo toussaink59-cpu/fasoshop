@@ -77,7 +77,7 @@ export async function PATCH(request, { params }) {
         }
       }
 
-      if (status === "shipped" && order.payment_method === "mobile_money") {
+      if (status === "shipped") {
         const [successfulPayment] = await tx`
           SELECT id
           FROM payments
@@ -86,7 +86,7 @@ export async function PATCH(request, { params }) {
         `;
         if (!canShipOrder(order, Boolean(successfulPayment))) {
           return {
-            error: "Cette commande Mobile Money ne peut être expédiée qu'après confirmation du paiement.",
+            error: "Toute commande doit être intégralement payée en ligne avant son expédition.",
             status: 409,
           };
         }
