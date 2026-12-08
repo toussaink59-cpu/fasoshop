@@ -15,7 +15,7 @@ export default function LegalPage() {
       <div className="woven-strip" />
       <div className="content" style={{ maxWidth: 760, margin: "0 auto", paddingBottom: 90 }}>
         <h1 style={{ fontSize: "1.5rem", marginTop: 24 }}>Conditions Générales d'Utilisation</h1>
-        <p style={{ color: "var(--ink-400)", fontSize: "0.82rem" }}>Dernière mise à jour : 28 août 2026</p>
+        <p style={{ color: "var(--ink-400)", fontSize: "0.82rem" }}>Dernière mise à jour : 8 décembre 2026</p>
         <div style={{ fontSize: "0.92rem", lineHeight: 1.75, color: "var(--ink-600, #444)" }}>
           
 <h2>1. Objet</h2>
