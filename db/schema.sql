@@ -1,6 +1,6 @@
 -- =====================================================
 -- KIMOXA — schema.sql : SOURCE DE VÉRITÉ
--- Consolidé le 2026-12-08 à partir de Neon + migrations 001 à 041
+-- Consolidé le 2026-12-08 à partir de Neon + migrations 001 à 042
 -- + migration 001 intégrée (marquée [M001])
 -- + migrations 002 à 041 intégrées selon l'état canonique du projet
 -- Règle : tout changement futur = fichier dans migrations/
@@ -198,7 +198,7 @@ CREATE TABLE order_items (
 CREATE INDEX idx_order_items_order_id ON order_items(order_id);
 CREATE INDEX idx_order_items_product_id ON order_items(product_id); -- [M001]
 
--- ---------- PAYMENTS (collecte CinetPay — Phase 3) ----------
+-- ---------- PAYMENTS (collecte Mobile Money) ----------
 CREATE TABLE payments (
   id SERIAL PRIMARY KEY,
   order_id INTEGER NOT NULL REFERENCES orders(id),
