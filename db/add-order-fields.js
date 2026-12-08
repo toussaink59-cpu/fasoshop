@@ -12,6 +12,7 @@ async function main() {
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_address TEXT;
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS phone VARCHAR(50);
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method VARCHAR(20) NOT NULL DEFAULT 'mobile_money';
+      ALTER TABLE orders ALTER COLUMN payment_method SET DEFAULT 'mobile_money';
     `);
     console.log("✅ Colonnes de commande ajoutées avec succès.");
   } catch (err) {
