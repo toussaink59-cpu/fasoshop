@@ -480,7 +480,7 @@ export async function POST(request, { params }) {
         }
 
         const [order] = await tx`
-          SELECT id, status, payment_status
+          SELECT id, buyer_id, status, payment_status
           FROM orders
           WHERE id = ${paymentReference.order_id}
           FOR UPDATE
@@ -716,6 +716,7 @@ export async function POST(request, { params }) {
           await tx`
             INSERT INTO security_audit_log
               (
+                user_id,
                 action,
                 resource_type,
                 resource_id,
@@ -723,12 +724,13 @@ export async function POST(request, { params }) {
               )
             VALUES
               (
+                ${order.buyer_id},
                 ${auditAction},
                 'payment',
                 ${payment.id},
                 ${providerName}
               )
-          `.catch(() => {});
+          `;
 
           if (manualReview) {
             return {
@@ -753,6 +755,7 @@ export async function POST(request, { params }) {
         await tx`
           INSERT INTO security_audit_log
             (
+              user_id,
               action,
               resource_type,
               resource_id,
@@ -760,12 +763,13 @@ export async function POST(request, { params }) {
             )
           VALUES
             (
+              ${order.buyer_id},
               'payment_failed',
               'payment',
               ${payment.id},
               ${providerName}
             )
-        `.catch(() => {});
+        `;
 
         return {
           type: "failed",
