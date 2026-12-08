@@ -10,6 +10,10 @@ import {
   isProviderInitiationFailureRetryable,
 } from "../lib/payment/financial-guards.mjs";
 import {
+  initiateLigdicash,
+  confirmLigdicashPayment,
+} from "../lib/payment/adapters/ligdicash.js";
+import {
   parseLigdicashCallbackBody,
   getLigdicashTransactionId,
   normalizeLigdicashStatus,
@@ -195,3 +199,157 @@ test("LigdiCash lie la confirmation à l'identifiant marchand retourné", () => 
     custom_data: [{ keyof_customdata: "logfile", valueof_customdata: "ignore" }],
   }), null);
 });
+
+test("LigdiCash crée une facture avec les deux identifiants officiels et conserve le token", async (t) => {
+  const oldKey = process.env.LIGDICASH_API_KEY;
+  const oldToken = process.env.LIGDICASH_API_TOKEN;
+  const oldFetch = globalThis.fetch;
+  let captured;
+
+  process.env.LIGDICASH_API_KEY = "test-api-key";
+  process.env.LIGDICASH_API_TOKEN = "test-api-token";
+  globalThis.fetch = async (url, options) => {
+    captured = { url: String(url), options };
+    return new Response(JSON.stringify({
+      response_code: "00",
+      token: "provider-confirm-token",
+      response_text: "https://app.ligdicash.com/pay/invoice/test",
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+
+  t.after(() => {
+    if (oldKey === undefined) delete process.env.LIGDICASH_API_KEY;
+    else process.env.LIGDICASH_API_KEY = oldKey;
+    if (oldToken === undefined) delete process.env.LIGDICASH_API_TOKEN;
+    else process.env.LIGDICASH_API_TOKEN = oldToken;
+    globalThis.fetch = oldFetch;
+  });
+
+  const result = await initiateLigdicash({
+    transactionId: "KMX-500-test",
+    amount: 2500,
+    description: "Commande KIMOXA #500",
+    customerPhoneNumber: "+22670000000",
+    customerFullName: "Client Test",
+    customerEmail: "client@example.test",
+    notifyUrl: "https://kimoxa.example/api/payments/ligdicash/webhook",
+    returnUrl: "https://kimoxa.example/orders?paid=500",
+    cancelUrl: "https://kimoxa.example/orders?payment=cancelled",
+    orderId: 500,
+  });
+
+  assert.equal(captured.url, "https://app.ligdicash.com/pay/v01/redirect/checkout-invoice/create");
+  const headers = new Headers(captured.options.headers);
+  assert.equal(headers.get("Apikey"), "test-api-key");
+  assert.equal(headers.get("Authorization"), "Bearer test-api-token");
+
+  const payload = JSON.parse(captured.options.body);
+  assert.equal(payload.commande.invoice.total_amount, 2500);
+  assert.equal(payload.commande.invoice.devise, "XOF");
+  assert.equal(payload.commande.invoice.external_id, "KMX-500-test");
+  assert.equal(payload.commande.custom_data.transaction_id, "KMX-500-test");
+  assert.equal(payload.commande.actions.callback_url, "https://kimoxa.example/api/payments/ligdicash/webhook");
+  assert.equal(result.paymentUrl, "https://app.ligdicash.com/pay/invoice/test");
+  assert.equal(result.providerData.providerToken, "provider-confirm-token");
+});
+
+test("LigdiCash refuse les URLs de callback non HTTPS avant tout appel réseau", async (t) => {
+  const oldKey = process.env.LIGDICASH_API_KEY;
+  const oldToken = process.env.LIGDICASH_API_TOKEN;
+  const oldFetch = globalThis.fetch;
+  let fetchCalled = false;
+
+  process.env.LIGDICASH_API_KEY = "test-api-key";
+  process.env.LIGDICASH_API_TOKEN = "test-api-token";
+  globalThis.fetch = async () => {
+    fetchCalled = true;
+    throw new Error("fetch should not be called");
+  };
+
+  t.after(() => {
+    if (oldKey === undefined) delete process.env.LIGDICASH_API_KEY;
+    else process.env.LIGDICASH_API_KEY = oldKey;
+    if (oldToken === undefined) delete process.env.LIGDICASH_API_TOKEN;
+    else process.env.LIGDICASH_API_TOKEN = oldToken;
+    globalThis.fetch = oldFetch;
+  });
+
+  await assert.rejects(
+    initiateLigdicash({
+      transactionId: "KMX-501-test",
+      amount: 1000,
+      customerPhoneNumber: "+22670000000",
+      notifyUrl: "http://localhost:3000/api/payments/ligdicash/webhook",
+      returnUrl: "https://kimoxa.example/orders",
+    }),
+    /HTTPS publique/
+  );
+  assert.equal(fetchCalled, false);
+});
+
+test("LigdiCash confirme un paiement avec le token conservé côté serveur", async (t) => {
+  const oldKey = process.env.LIGDICASH_API_KEY;
+  const oldToken = process.env.LIGDICASH_API_TOKEN;
+  const oldFetch = globalThis.fetch;
+  let captured;
+
+  process.env.LIGDICASH_API_KEY = "test-api-key";
+  process.env.LIGDICASH_API_TOKEN = "test-api-token";
+  globalThis.fetch = async (url, options) => {
+    captured = { url: String(url), options };
+    return new Response(JSON.stringify({
+      response_code: "00",
+      status: "completed",
+      amount: 2500,
+      external_id: "KMX-500-test",
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+
+  t.after(() => {
+    if (oldKey === undefined) delete process.env.LIGDICASH_API_KEY;
+    else process.env.LIGDICASH_API_KEY = oldKey;
+    if (oldToken === undefined) delete process.env.LIGDICASH_API_TOKEN;
+    else process.env.LIGDICASH_API_TOKEN = oldToken;
+    globalThis.fetch = oldFetch;
+  });
+
+  const result = await confirmLigdicashPayment({ providerToken: "provider-confirm-token" });
+  const url = new URL(captured.url);
+  const headers = new Headers(captured.options.headers);
+  assert.equal(url.origin, "https://app.ligdicash.com");
+  assert.equal(url.pathname, "/pay/v01/redirect/checkout-invoice/confirm");
+  assert.equal(url.searchParams.get("invoiceToken"), "provider-confirm-token");
+  assert.equal(captured.options.method, "GET");
+  assert.equal(headers.get("Authorization"), "Bearer test-api-token");
+  assert.equal(result.status, "completed");
+  assert.equal(result.amount, 2500);
+  assert.equal(result.transactionId, "KMX-500-test");
+});
+
+test("LigdiCash garde une transaction en attente tant que la confirmation API renvoie pending", async (t) => {
+  const oldKey = process.env.LIGDICASH_API_KEY;
+  const oldToken = process.env.LIGDICASH_API_TOKEN;
+  const oldFetch = globalThis.fetch;
+
+  process.env.LIGDICASH_API_KEY = "test-api-key";
+  process.env.LIGDICASH_API_TOKEN = "test-api-token";
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    response_code: "00",
+    status: "pending",
+    amount: 2500,
+    external_id: "KMX-500-test",
+  }), { status: 200, headers: { "Content-Type": "application/json" } });
+
+  t.after(() => {
+    if (oldKey === undefined) delete process.env.LIGDICASH_API_KEY;
+    else process.env.LIGDICASH_API_KEY = oldKey;
+    if (oldToken === undefined) delete process.env.LIGDICASH_API_TOKEN;
+    else process.env.LIGDICASH_API_TOKEN = oldToken;
+    globalThis.fetch = oldFetch;
+  });
+
+  const result = await confirmLigdicashPayment({ providerToken: "provider-confirm-token" });
+  assert.equal(result.status, "pending");
+  assert.equal(result.amount, 2500);
+});
+
