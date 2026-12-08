@@ -74,7 +74,15 @@ Le planificateur Vercel Schedules est configuré toutes les 15 minutes avec 15 m
 
 La route et la migration 042 sont maintenant présentes dans la branche. Leur validation d'exécution dépend encore de la migration sur une branche Neon de test et des essais avec les identifiants temporaires d'intégration.
 
-## 6. Conditions du passage en Production
+## 6. Hébergement Vercel avant lancement commercial
+
+Le projet KIMOXA est actuellement rattaché à l'équipe Vercel `NexSkill Group`, dont le plan connecté est Hobby. Les conditions officielles Vercel réservent Hobby à un usage personnel et non commercial. Comme KIMOXA est une marketplace e-commerce destinée à traiter des commandes commerciales, le passage à un plan Pro ou Enterprise doit être prévu avant le lancement commercial en Production.
+
+La réconciliation programmée utilise Vercel Schedules sur Hobby à titre de filet de rattrapage ; ce choix ne vaut pas validation du plan Hobby pour l'exploitation commerciale du site.
+
+Référence : [Vercel Terms of Service — Hobby Plan](https://vercel.com/legal/terms).
+
+## 7. Conditions du passage en Production
 
 Ne pas activer les paiements réels tant que tous les points suivants ne sont pas vrais :
 
@@ -85,6 +93,6 @@ Ne pas activer les paiements réels tant que tous les points suivants ne sont pa
 - Les clés de Production sont disponibles et configurées exclusivement dans l'environnement Vercel Production.
 - `PAYMENT_PROVIDER=ligdicash` est activé en Production au même moment que les clés de Production.
 
-Après validation, appliquer les migrations 040 et 041 à Neon Production, puis vérifier le schéma, les triggers et les données historiques. Les quatre anciennes commandes COD doivent rester présentes et conservées comme historique; le défaut de paiement doit être `mobile_money`; les colonnes `provider_token` doivent être présentes. Faire ensuite un contrôle de cohérence entre le schéma Production, la branche de validation et le schéma versionné `db/schema.sql`.
+Après validation, appliquer les migrations 040, 041 et 042 à Neon Production, puis vérifier le schéma, les triggers et les données historiques. Les quatre anciennes commandes COD doivent rester présentes et conservées comme historique; le défaut de paiement doit être `mobile_money`; les colonnes `provider_token` doivent être présentes. Faire ensuite un contrôle de cohérence entre le schéma Production, la branche de validation et le schéma versionné `db/schema.sql`.
 
 Aucune migration Production ne doit être exécutée avant l'autorisation explicite de lancement et la réussite de tous les tests ci-dessus.
