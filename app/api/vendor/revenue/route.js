@@ -48,6 +48,8 @@ export async function GET(request) {
         AND scl.delivery_status = 'delivered'
         AND scl.payout_request_id IS NULL
         AND o.payment_status = 'paid'
+        AND o.status <> 'cancelled'
+        AND COALESCE(o.dispute_open, FALSE) = FALSE
         AND EXISTS (
           SELECT 1 FROM payments p
           WHERE p.order_id = o.id AND p.status = 'success'
