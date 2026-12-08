@@ -148,29 +148,14 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId, co
 
         {confirmedId && (
           <div className="order-confirm-banner">
-            <div className="order-confirm-icon" style={{ color: "var(--gold-600)", display: "inline-flex" }}><CheckCircleIcon size={32} /></div>
-            <h2>Commande #{confirmedId} confirmée !</h2>
+            <div className="order-confirm-icon" style={{ color: "var(--gold-600)", display: "inline-flex" }}><CreditCardIcon size={32} /></div>
+            <h2>Commande #{confirmedId} enregistrée — paiement requis</h2>
             <p>
-              {confirmedMethod === "mobile_money"
-                ? "Cliquez sur « Payer maintenant » ci-dessous pour finaliser votre paiement Mobile Money."
-                : "Paiement à la livraison — nous vous contacterons au numéro fourni."}
+              Votre commande n'est pas encore confirmée ni transmise au vendeur.
+              Finalisez le paiement Mobile Money depuis la commande ci-dessous.
+              Votre stock est réservé temporairement pendant 24 heures ; sans paiement confirmé,
+              la commande expirera et les articles seront remis en stock.
             </p>
-            <div className="order-steps">
-              <div className="order-step is-active">
-                <span className="order-step-dot"><PackageIcon size={18} /></span>
-                En préparation
-              </div>
-              <div className="order-step-line" />
-              <div className="order-step">
-                <span className="order-step-dot"><TruckIcon size={18} /></span>
-                Expédiée
-              </div>
-              <div className="order-step-line" />
-              <div className="order-step">
-                <span className="order-step-dot"><CheckCircleIcon size={18} /></span>
-                Livrée
-              </div>
-            </div>
           </div>
         )}
 
@@ -234,7 +219,7 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId, co
                       <MapPinIcon size={14} /> {order.shipping_address}
                     </span>
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      {order.payment_method === "mobile_money" ? <><SmartphoneIcon size={14} /> Mobile Money</> : <><CreditCardIcon size={14} /> À la livraison</>}
+                      {order.payment_method === "mobile_money" ? <><SmartphoneIcon size={14} /> Mobile Money</> : <><CreditCardIcon size={14} /> Ancien mode de paiement — régularisation requise</>}
                     </span>
                   </div>
 
