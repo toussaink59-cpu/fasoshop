@@ -219,7 +219,7 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) 
                       <MapPinIcon size={14} /> {order.shipping_address}
                     </span>
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      {order.payment_method === "mobile_money" ? <><SmartphoneIcon size={14} /> Mobile Money</> : <><CreditCardIcon size={14} /> Ancien mode de paiement — régularisation requise</>}
+                      {order.payment_method === "mobile_money" ? <><SmartphoneIcon size={14} /> Mobile Money</> : <><CreditCardIcon size={14} /> Ancien paiement à la livraison (historique)</>}
                     </span>
                   </div>
 
