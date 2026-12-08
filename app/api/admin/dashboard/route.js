@@ -88,9 +88,12 @@ export async function GET(request) {
              COALESCE(SUM(l.gross_amount), 0)::float AS revenue,
              COUNT(DISTINCT l.order_id)::int AS order_count
       FROM shop_commission_ledger l
+      JOIN orders o ON o.id = l.order_id
       JOIN shops s ON s.id = l.shop_id
       JOIN users u ON u.id = s.vendor_id
-      WHERE l.created_at >= date_trunc('month', CURRENT_DATE)
+      WHERE o.status <> 'cancelled'
+        AND l.delivery_status <> 'cancelled'
+        AND l.created_at >= date_trunc('month', CURRENT_DATE)
       GROUP BY s.name, u.full_name
       ORDER BY revenue DESC
       LIMIT 3

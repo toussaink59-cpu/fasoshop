@@ -51,9 +51,16 @@ export async function GET(request) {
   const [stats] = await sql`
     SELECT
       COUNT(DISTINCT o.id) FILTER (WHERE o.created_at::date = CURRENT_DATE) AS orders_today,
-      COALESCE(SUM(l.gross_amount) FILTER (WHERE o.created_at::date = CURRENT_DATE), 0) AS revenue_today,
+      COALESCE(SUM(l.gross_amount) FILTER (
+        WHERE o.created_at::date = CURRENT_DATE
+          AND o.status <> 'cancelled'
+          AND COALESCE(l.delivery_status, '') <> 'cancelled'
+      ), 0) AS revenue_today,
       COUNT(DISTINCT o.id) AS orders_total,
-      COALESCE(SUM(l.gross_amount), 0) AS revenue_total,
+      COALESCE(SUM(l.gross_amount) FILTER (
+        WHERE o.status <> 'cancelled'
+          AND COALESCE(l.delivery_status, '') <> 'cancelled'
+      ), 0) AS revenue_total,
       COUNT(DISTINCT l.order_id) FILTER (WHERE l.delivery_status = 'preparation') AS orders_awaiting
     FROM orders o
     LEFT JOIN shop_commission_ledger l ON l.order_id = o.id

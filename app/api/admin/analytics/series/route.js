@@ -17,9 +17,12 @@ export async function GET(request) {
   if (mode === "range" && days === 1) {
     // Vue horaire pour aujourd'hui
     const rows = await sql`
-      SELECT EXTRACT(HOUR FROM created_at)::int AS hour, COALESCE(SUM(gross_amount), 0)::float AS gross
-      FROM shop_commission_ledger
-      WHERE created_at::date = CURRENT_DATE
+      SELECT EXTRACT(HOUR FROM l.created_at)::int AS hour, COALESCE(SUM(l.gross_amount), 0)::float AS gross
+      FROM shop_commission_ledger l
+      JOIN orders o ON o.id = l.order_id
+      WHERE l.created_at::date = CURRENT_DATE
+        AND o.status <> 'cancelled'
+        AND l.delivery_status <> 'cancelled'
       GROUP BY hour
     `;
     const map = new Map(rows.map((r) => [r.hour, r.gross]));
@@ -32,9 +35,12 @@ export async function GET(request) {
 
   if (mode === "year") {
     const rows = await sql`
-      SELECT EXTRACT(MONTH FROM created_at)::int AS month, COALESCE(SUM(gross_amount), 0)::float AS gross
-      FROM shop_commission_ledger
-      WHERE EXTRACT(YEAR FROM created_at) = ${year}
+      SELECT EXTRACT(MONTH FROM l.created_at)::int AS month, COALESCE(SUM(l.gross_amount), 0)::float AS gross
+      FROM shop_commission_ledger l
+      JOIN orders o ON o.id = l.order_id
+      WHERE EXTRACT(YEAR FROM l.created_at) = ${year}
+        AND o.status <> 'cancelled'
+        AND l.delivery_status <> 'cancelled'
       GROUP BY month
     `;
     const map = new Map(rows.map((r) => [r.month, r.gross]));
@@ -48,9 +54,12 @@ export async function GET(request) {
 
   // Vue quotidienne pour 7 ou 30 jours
   const rows = await sql`
-    SELECT created_at::date AS day, COALESCE(SUM(gross_amount), 0)::float AS gross
-    FROM shop_commission_ledger
-    WHERE created_at >= CURRENT_DATE - (${days - 1} || ' days')::interval
+    SELECT l.created_at::date AS day, COALESCE(SUM(l.gross_amount), 0)::float AS gross
+    FROM shop_commission_ledger l
+    JOIN orders o ON o.id = l.order_id
+    WHERE l.created_at >= CURRENT_DATE - (${days - 1} || ' days')::interval
+      AND o.status <> 'cancelled'
+      AND l.delivery_status <> 'cancelled'
     GROUP BY day
     ORDER BY day
   `;

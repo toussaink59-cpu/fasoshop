@@ -45,8 +45,18 @@ export async function GET(request) {
     headers = ["ID", "Boutique", "Vendeur", "Email", "Statut", "CA brut (FCFA)", "Commissions (FCFA)"];
     const data = await sql`
       SELECT s.id, s.name, u.full_name AS vendor, u.email, s.status,
-        COALESCE((SELECT SUM(l.gross_amount) FROM shop_commission_ledger l WHERE l.shop_id = s.id), 0) AS ca,
-        COALESCE((SELECT SUM(l.commission_amount) FROM shop_commission_ledger l WHERE l.shop_id = s.id), 0) AS comm
+        COALESCE((SELECT SUM(l.gross_amount)
+          FROM shop_commission_ledger l
+          JOIN orders o ON o.id = l.order_id
+          WHERE l.shop_id = s.id
+            AND o.status <> 'cancelled'
+            AND l.delivery_status <> 'cancelled'), 0) AS ca,
+        COALESCE((SELECT SUM(l.commission_amount)
+          FROM shop_commission_ledger l
+          JOIN orders o ON o.id = l.order_id
+          WHERE l.shop_id = s.id
+            AND o.status <> 'cancelled'
+            AND l.delivery_status <> 'cancelled'), 0) AS comm
       FROM shops s
       JOIN users u ON u.id = s.vendor_id
       ORDER BY s.id

@@ -3,8 +3,8 @@ import sql from "@/lib/db";
 import { isValidCronAuth } from "@/lib/cronAuth";
 import { sendOrderDeliveredEmail } from "@/lib/email/orders";
 
-// CRON quotidien 3h : auto-confirme les commandes expédiées depuis 7 jours
-// → libère le payout (MM) ou passe en cod_pending (espèces)
+// Cron quotidien (03:00 UTC) : auto-confirme les commandes expédiées depuis 3 jours.
+// Un reversement Mobile Money exige un paiement confirmé et une transaction réussie.
 export async function POST(request) {
   // Fail-closed + comparaison timing-safe (voir lib/cronAuth.js)
   if (!isValidCronAuth(request)) {
@@ -23,6 +23,16 @@ export async function POST(request) {
         WHERE h.to_status = 'shipped'
           AND h.created_at <= NOW() - INTERVAL '3 days'
           AND scl.delivery_status = 'shipped'
+          AND (
+            o.payment_method <> 'mobile_money'
+            OR (
+              o.payment_status = 'paid'
+              AND EXISTS (
+                SELECT 1 FROM payments p
+                WHERE p.order_id = o.id AND p.status = 'success'
+              )
+            )
+          )
       `;
 
       for (const r of rows) {
@@ -101,4 +111,8 @@ return Response.json({ ok: true, autoConfirmed: processed.length });
     console.error("[cron/auto-confirm]", err);
     return Response.json({ error: "Erreur serveur." }, { status: 500 });
   }
+}
+
+export async function GET(request) {
+  return POST(request);
 }
