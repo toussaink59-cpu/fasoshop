@@ -23,6 +23,7 @@ export default async function globalSetup() {
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_fee INTEGER DEFAULT 0`;
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS promo_code TEXT`;
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS promo_discount INTEGER DEFAULT 0`;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'pending'`;
       console.log("[global-setup] ✓ Colonnes orders OK");
     } catch (e) {
       console.warn("[global-setup] ⚠ Migration orders:", e.message);
