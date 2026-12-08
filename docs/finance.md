@@ -34,7 +34,7 @@
 | R8 | 1 vendeur = 1 boutique | Migration 003 (index unique) |
 | R9 | Une nouvelle commande est créée uniquement en Mobile Money ; aucun paiement à la livraison | API `/api/orders`, migration 040 et interface panier |
 | R10 | Une commande n’est transmise au vendeur qu’après `payments.status = success` et `orders.payment_status = paid` | Webhook fournisseur + notification vendeur post-confirmation |
-| R11 | Commande pending non confirmée sous 24 h = annulée + stock restauré | Migration 002 + `expire-orders` |
+| R11 | Nouvelle commande : fenêtre technique de paiement de 15 min ; sans tentative active et sans paiement confirmé, la commande expire et le stock est restitué. Une tentative `initiated` reste bloquée pour vérification. | `expires_at`, `cancelExpiredOrders.js`, `expire-orders` |
 
 ## 4. Encaissement obligatoire avant préparation
 
@@ -58,8 +58,10 @@
 
 ## 7. Annulations & expirations
 
-- Commande `pending` > 24 h → `cancelled` automatique.
-- Effets : stock restauré (+ mouvement tracé), ledger et courier_payouts supprimés, email vendeur, audit `order_expired`.
+- Nouvelles commandes : expiration après 15 minutes si aucune tentative Mobile Money n'est active et aucun paiement n'est confirmé.
+- Anciennes commandes sans `expires_at` : délai de secours historique de 24 heures.
+- Une tentative `initiated` n'est pas libérée automatiquement : elle doit recevoir un statut final du prestataire ou être examinée manuellement.
+- Effets d'une expiration sûre : stock restauré (+ mouvement tracé), ledger annulé, versement livreur dû supprimé et événement d'audit enregistré. Aucun vendeur n'est notifié pour une commande jamais payée.
 - Annulation manuelle avant paiement : mêmes effets (à implémenter si route dédiée).
 
 ## 8. Tables financières de référence
