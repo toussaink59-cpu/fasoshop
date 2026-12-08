@@ -1,6 +1,5 @@
 export const runtime = "nodejs";
 import { sameOrigin } from "@/lib/csrf";
-import { sendLowStockAlert } from "@/lib/email";
 import { NextResponse } from "next/server";
 import sql from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
@@ -216,7 +215,6 @@ export async function POST(request) {
 
   // === Transaction atomique : commande + stock + ledger ===
   try {
-    const stockChanges = [];
     const result = await sql.begin(async (tx) => {
       // Validation promo DANS la transaction (anti-race)
       if (promo_code && String(promo_code).trim()) {
@@ -283,9 +281,7 @@ export async function POST(request) {
         if (!upd) {
           throw new Error(`Stock insuffisant pour "${p.name}" (concurrence)`);
         }
-        const newStock = oldStock - item.quantity;
-        p.stock_quantity = newStock;
-        stockChanges.push({ product: p, oldStock, newStock });
+        p.stock_quantity = oldStock - item.quantity;
 
         if (!subtotalsByShop[p.shop_id]) subtotalsByShop[p.shop_id] = 0;
         subtotalsByShop[p.shop_id] += lineTotal;
@@ -329,16 +325,6 @@ export async function POST(request) {
     // Aucune confirmation opérationnelle ni notification vendeur n'est envoyée
     // ici : la commande est encore en attente du paiement. Le webhook fournisseur
     // notifiera les boutiques uniquement après une confirmation signée et validée.
-
-    // Envoi asynchrone des alertes stock bas (post-commit, ne bloque pas la réponse)
-    Promise.all(stockChanges.map(sc =>
-      sendLowStockAlert({
-        product: { name: sc.product.name, low_stock_threshold: sc.product.low_stock_threshold },
-        vendor: { email: sc.product.vendor_email, name: sc.product.vendor_name, shopName: sc.product.shop_name },
-        oldStock: sc.oldStock,
-        newStock: sc.newStock,
-      })
-    )).catch(e => console.error("[lowStock] Envoi post-commande echoue:", e));
 
     logger.info("Order created", {
       route: "/api/orders",
