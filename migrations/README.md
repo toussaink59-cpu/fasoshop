@@ -68,3 +68,24 @@ statut, le montant et l'identifiant de transaction via l'API serveur
 La migration a été appliquée et contrôlée sur des branches Neon isolées,
 jamais sur Production. À revalider sur une branche issue de Production avant
 toute application en production.
+
+
+## Migration 042 — réconciliation périodique LigdiCash
+
+`042_ligdicash_reconciliation.sql` ajoute `provider_last_checked_at` aux tables
+`payments` et `sponsorship_requests`. Cette date sert à cadencer les appels
+périodiques de confirmation sans modifier le statut financier des transactions.
+
+La route `/api/cron/reconcile-ligdicash` réutilise le webhook existant afin que
+le traitement métier, le contrôle du token, du montant, de la référence et les
+verrous transactionnels restent centralisés. Les transactions `pending`
+continuent d'être vérifiées à cadence progressive ; elles ne sont jamais
+transformées automatiquement en échec par le Cron.
+
+Sur l'équipe Vercel Hobby, le déploiement utilise Vercel Schedules toutes les
+15 minutes avec une fenêtre de jitter de 15 minutes. Les exécutions restent
+protégées par `CRON_SECRET`. La tâche est sans effet tant que
+`PAYMENT_PROVIDER` n'est pas `ligdicash`.
+
+Migration à appliquer et tester sur une branche Neon isolée avant la
+Production.
