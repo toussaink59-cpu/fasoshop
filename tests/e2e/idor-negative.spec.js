@@ -51,7 +51,7 @@ async function createVendorWithShop(request, { email, password, full_name }) {
 
 // ===== TEST 1 : Acheteur A ne peut pas confirmer la commande d'acheteur B =====
 test.describe("1. Acheteur A ≠ Commande B", () => {
-  test("confirm-receipt sur commande d'un autre acheteur → 400/403", async ({ request }) => {
+  test("confirm-receipt sur commande d'un autre acheteur → 403", async ({ request }) => {
     test.setTimeout(60000);
     const ts = Date.now();
     const buyerA = await createUser(request, { email: `buyer-a-${ts}@test.com`, password: "Test1234!", role: "buyer", full_name: "Buyer A" });
@@ -59,8 +59,14 @@ test.describe("1. Acheteur A ≠ Commande B", () => {
 
     await login(request, { email: buyerB.email, password: "Test1234!" });
     const product = await createProductForTest(request, { stock: 10 });
-    const orderRes = await request.post("/api/orders", {
+
+    const cashOnDelivery = await request.post("/api/orders", {
       data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "cod", deliveryMethod: "pickup" },
+    });
+    expect(cashOnDelivery.status()).toBe(400);
+
+    const orderRes = await request.post("/api/orders", {
+      data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "mobile_money", deliveryMethod: "pickup" },
     });
     expect(orderRes.ok(), `orderRes failed: ${await orderRes.text()}`).toBeTruthy();
     const orderData = await orderRes.json();
@@ -70,9 +76,11 @@ test.describe("1. Acheteur A ≠ Commande B", () => {
 
     await login(request, { email: buyerA.email, password: "Test1234!" });
 
-    const r = await request.post(`/api/orders/${orderId}/confirm-receipt`);
-    // 400 = état commande invalide (déjà livrée/annulée), 403 = accès refusé (autre acheteur)
-    expect([400, 403]).toContain(r.status());
+    const r = await request.post(`/api/orders/${orderId}/confirm-receipt`, {
+      data: { shopId: product.shopId },
+    });
+    // Le shopId valide force le contrôle propriétaire : l'autre acheteur doit être refusé.
+    expect(r.status()).toBe(403);
   });
 });
 
@@ -160,7 +168,7 @@ test.describe("7. Webhook montant erroné", () => {
     let orderRes;
     for (let attempt = 0; attempt < 3; attempt++) {
       orderRes = await request.post("/api/orders", {
-        data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "cod", deliveryMethod: "pickup" },
+        data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "mobile_money", deliveryMethod: "pickup" },
       });
       if (orderRes.ok()) break;
       await new Promise((res) => setTimeout(res, 1000));
@@ -191,7 +199,7 @@ test.describe("8. Webhook idempotent", () => {
     let orderRes;
     for (let attempt = 0; attempt < 3; attempt++) {
       orderRes = await request.post("/api/orders", {
-        data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "cod", deliveryMethod: "pickup" },
+        data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "mobile_money", deliveryMethod: "pickup" },
       });
       if (orderRes.ok()) break;
       await new Promise((res) => setTimeout(res, 1000));
