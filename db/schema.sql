@@ -163,7 +163,7 @@ CREATE TABLE orders (
 CREATE OR REPLACE FUNCTION enforce_orders_online_payment_method()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-AS $
+AS $$
 BEGIN
   IF NEW.payment_method IS DISTINCT FROM 'mobile_money' THEN
     RAISE EXCEPTION
@@ -175,7 +175,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$;
+$$;
 CREATE TRIGGER trg_orders_online_payment_method
   BEFORE INSERT OR UPDATE OF payment_method
   ON orders
