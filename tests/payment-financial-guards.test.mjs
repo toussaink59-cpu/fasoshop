@@ -246,7 +246,8 @@ test("LigdiCash crée une facture avec les deux identifiants officiels et conser
   const payload = JSON.parse(captured.options.body);
   assert.equal(payload.commande.invoice.total_amount, 2500);
   assert.equal(payload.commande.invoice.devise, "XOF");
-  assert.equal(payload.commande.invoice.external_id, "KMX-500-test");
+  assert.equal(payload.commande.invoice.customer, "");
+  assert.equal(payload.commande.invoice.external_id, "");
   assert.equal(payload.commande.custom_data.transaction_id, "KMX-500-test");
   assert.equal(payload.commande.actions.callback_url, "https://kimoxa.example/api/payments/ligdicash/webhook");
   assert.equal(result.paymentUrl, "https://app.ligdicash.com/pay/invoice/test");
