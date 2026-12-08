@@ -4,7 +4,8 @@ import postgres from "postgres";
 // Préparation CI strictement limitée à la branche Neon dédiée aux tests.
 // Ne jamais remplacer cet identifiant par celui de Production.
 const EXPECTED_BRANCH_ID = "br-plain-dawn-ab04q0h1";
-const MIGRATION_FILE = "041_email_verification.sql";
+const LEGACY_MIGRATION_FILE = "041_email_verification.sql";
+const MIGRATION_FILE = "043_email_verification.sql";
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL absent : préparation E2E annulée.");
 
@@ -21,27 +22,25 @@ try {
     "CREATE TABLE IF NOT EXISTS schema_migrations (filename TEXT PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT NOW())"
   );
 
-  const applied = await db.unsafe(
-    "SELECT filename FROM schema_migrations WHERE filename = $1",
-    [MIGRATION_FILE]
-  );
-
-  if (applied.length === 0) {
-    const migrationSql = fs.readFileSync(
-      new URL("../migrations/" + MIGRATION_FILE, import.meta.url),
-      "utf8"
+  await db.begin(async (tx) => {
+    // Retire l’ancien nom 041 (collision avec la migration LigdiCash).
+    await tx.unsafe("DELETE FROM schema_migrations WHERE filename = $1", [LEGACY_MIGRATION_FILE]);
+    const applied = await tx.unsafe(
+      "SELECT filename FROM schema_migrations WHERE filename = $1",
+      [MIGRATION_FILE]
     );
-    await db.begin(async (tx) => {
-      await tx.unsafe(migrationSql);
-      await tx.unsafe(
-        "INSERT INTO schema_migrations (filename) VALUES ($1)",
-        [MIGRATION_FILE]
+    if (applied.length === 0) {
+      const migrationSql = fs.readFileSync(
+        new URL("../migrations/" + MIGRATION_FILE, import.meta.url),
+        "utf8"
       );
-    });
-    console.log("[e2e-db] Migration e-mail appliquée :", MIGRATION_FILE);
-  } else {
-    console.log("[e2e-db] Migration e-mail déjà enregistrée :", MIGRATION_FILE);
-  }
+      await tx.unsafe(migrationSql);
+      await tx.unsafe("INSERT INTO schema_migrations (filename) VALUES ($1)", [MIGRATION_FILE]);
+      console.log("[e2e-db] Migration e-mail appliquée :", MIGRATION_FILE);
+    } else {
+      console.log("[e2e-db] Migration e-mail déjà enregistrée :", MIGRATION_FILE);
+    }
+  });
 
   const table = await db.unsafe(
     "SELECT to_regclass('public.email_verification_tokens') AS token_table"

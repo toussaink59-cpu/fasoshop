@@ -34,3 +34,71 @@ de la boutique pour les frais de livraison gérés par KIMOXA. Elle réconcilie
 également le statut de paiement des commandes à partir des paiements réussis.
 
 À appliquer sur une branche Neon de test avant la production.
+
+
+## Migration 040 — paiement en ligne obligatoire
+
+`040_require_online_payment.sql` définit Mobile Money comme moyen de paiement
+par défaut et interdit toute nouvelle commande COD côté base au moyen d'un
+trigger ciblé sur les insertions et les modifications explicites de
+`payment_method`. Les commandes COD historiques restent modifiables pour
+leur traitement (statut, livraison, etc.) tant que leur moyen de paiement
+n'est pas réécrit.
+
+La migration a été testée sur une branche Neon isolée : insertion COD rejetée,
+mise à jour du statut d'une ancienne commande COD autorisée, défaut
+`mobile_money` confirmé et anciennes lignes COD conservées.
+
+À revalider sur une branche Neon issue de Production avant toute application
+en production.
+
+
+## Migration 041 — tokens de confirmation LigdiCash
+
+`041_ligdicash_provider_tokens.sql` ajoute les colonnes de stockage du token
+retourné par LigdiCash pour les paiements de commandes et les sponsorings.
+Elle réconcilie également les champs de paiement de sponsoring
+`duration_days`, `price_fcfa` et `payment_id`, ainsi que leur index de recherche.
+
+Le callback public n'est jamais considéré comme une preuve de paiement :
+KIMOXA extrait l'identifiant marchand, relit le token stocké et vérifie le
+statut, le montant et l'identifiant de transaction via l'API serveur
+`checkout-invoice/confirm` avant toute transition financière.
+
+La migration a été appliquée et contrôlée sur des branches Neon isolées,
+jamais sur Production. À revalider sur une branche issue de Production avant
+toute application en production.
+
+
+## Migration 042 — réconciliation périodique LigdiCash
+
+`042_ligdicash_reconciliation.sql` ajoute `provider_last_checked_at` et
+`provider_reconciliation_paused_at` aux tables `payments` et
+`sponsorship_requests`, avec des index partiels. Le premier champ cadence les
+appels de confirmation ; le second suspend les relances automatiques après une
+incohérence nécessitant une revue manuelle. Le statut financier reste inchangé.
+
+La route `/api/cron/reconcile-ligdicash` réutilise le webhook existant afin que
+le traitement métier, le contrôle du token, du montant, de la référence et les
+verrous transactionnels restent centralisés. Les transactions `pending`
+continuent d'être vérifiées à cadence progressive ; elles ne sont jamais
+transformées automatiquement en échec par le Cron. Lorsqu'une incohérence est
+signalée pour revue manuelle, les vérifications Cron sont suspendues pour cette
+transaction, mais un callback public ultérieur peut toujours la traiter.
+
+Sur l'équipe Vercel Hobby, le déploiement utilise Vercel Schedules toutes les
+15 minutes avec une fenêtre de jitter de 15 minutes. Les exécutions restent
+protégées par `CRON_SECRET`. La tâche est sans effet tant que
+`PAYMENT_PROVIDER` n'est pas `ligdicash`.
+
+Migration à appliquer et tester sur une branche Neon isolée avant la
+Production.
+
+
+## Migration 043 — vérification obligatoire de l'adresse e-mail
+
+`043_email_verification.sql` ajoute `users.email_verified_at` et la table `email_verification_tokens`. Les jetons sont stockés hachés, expirent après 24 heures et ne peuvent être consommés qu'une seule fois. Les inscriptions par mot de passe restent bloquées sur les pages et API privées jusqu'à la confirmation explicite. Les comptes existants sans date de vérification restent non vérifiés et doivent suivre le même parcours. Les comptes Google ne sont considérés vérifiés que si le fournisseur confirme `email_verified=true`.
+
+Le lien GET ne consomme pas le jeton : la confirmation effective se fait par POST explicite afin d'éviter qu'un scanner automatique d'e-mails ne valide le compte à la place de l'utilisateur.
+
+À appliquer après les migrations 040–042, sur une branche Neon isolée avant toute application en Production.

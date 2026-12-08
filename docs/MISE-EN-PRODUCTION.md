@@ -21,7 +21,7 @@ Vérifier chacune dans *Vercel → Settings → Environment Variables* :
 |---|---|
 | `DATABASE_URL` | Pointe vers la **production** Neon (pas une branche de test) |
 | `JWT_SECRET`, `CRON_SECRET`, `INTERNAL_STATUS_SECRET` | Longues valeurs aléatoires, différentes de celles de test |
-| `NEXT_PUBLIC_SITE_URL` | `https://kimoxa.com` (domaine final, sans `/` final) |
+| `NEXT_PUBLIC_SITE_URL` | URL canonique réellement vérifiée ; actuellement `https://fasoshop-xi.vercel.app`. Passer à `https://kimoxa.com` seulement après vérification DNS |
 | `PAYMENT_PROVIDER` | `ligdicash` (jamais `sandbox`) |
 | `LIGDICASH_API_KEY`, `LIGDICASH_API_USER`, `LIGDICASH_WEBHOOK_SECRET` | Clés **live** ; `LIGDICASH_MODE=live` |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Domaine d'envoi **vérifié** chez Resend (SPF/DKIM) |
@@ -61,3 +61,17 @@ Avec une vraie boutique de test et un petit montant (ex. 100 FCFA) :
 - Les retraits vendeurs sont déclenchés **manuellement** par l'admin (procédure à suivre à chaque paiement).
 - CinetPay n'est pas branché ; Ligdicash est le seul prestataire.
 - La réconciliation financière quotidienne (Σ ledger vs commandes vs retraits) n'est pas automatisée : prévoir un contrôle manuel hebdomadaire au début.
+
+
+## 7. Sécurité des environnements avant ouverture
+
+- [ ] **Preview isolée** : `DATABASE_URL` de Preview doit pointer vers une branche Neon de test distincte de Production. Ne jamais partager la connexion Production avec Preview.
+- [x] **Protection Preview** : l'authentification Vercel est activée sur les déploiements Preview ; la Production reste publique.
+- [ ] **E-mails Preview** : ne pas réutiliser la clé Resend de Production pour des tests ; utiliser un environnement de test ou désactiver l'envoi réel.
+- [ ] **Paiements Preview** : utiliser le mode test et des identifiants de test ; aucune transaction réelle depuis Preview.
+- [ ] **URL canonique** : définir `NEXT_PUBLIC_SITE_URL` dans Vercel. Utiliser uniquement un domaine vérifié ; le domaine personnalisé `kimoxa.com` ne doit être choisi qu'après vérification DNS.
+- [ ] **Plan Vercel** : passer à un plan autorisant l'usage commercial avant l'exploitation de la boutique. Le plan Hobby est réservé aux usages personnels/non commerciaux.
+- [ ] **Migration e-mail** : appliquer `043_email_verification.sql` après 040–042 sur une branche de test, puis Production lors de la fenêtre de mise en service.
+- [ ] **Documents légaux** : renseigner RCCM et IFU uniquement à partir des pièces officielles correspondant à l'entité juridique qui exploite réellement KIMOXA.
+
+La branche CI actuelle est volontairement préparée avec la seule migration e-mail nécessaire aux tests. Son historique contient des migrations anciennes non enregistrées et un ancien modèle de coupons avec données ; ne pas rejouer automatiquement toute la chaîne sur cette branche sans réconciliation dédiée.
