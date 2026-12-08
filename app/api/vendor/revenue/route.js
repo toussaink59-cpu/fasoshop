@@ -1,15 +1,22 @@
 ﻿import { NextResponse } from "next/server";
 import sql from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { rateLimit, clientKey } from "@/lib/rate-limit";
 
-export async function GET() {
+export async function GET(request) {
   try {
     const user = await getCurrentUser();
     if (!user || (user.role !== "vendor" && user.role !== "admin")) {
       return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
     }
 
-    const rows = await sql`SELECT id, status FROM shops WHERE vendor_id = ${user.id}`;
+    const ipAllowed = await rateLimit(`vendor-revenue:ip:${clientKey(request)}`, { limit: 30, windowMs: 60_000 });
+    const userAllowed = await rateLimit(`vendor-revenue:user:${user.id}`, { limit: 60, windowMs: 60_000 });
+    if (!ipAllowed || !userAllowed) {
+      return NextResponse.json({ error: "Trop de requêtes. Réessayez dans une minute." }, { status: 429 });
+    }
+
+    const rows = await sql`SELECT id, status, mobile_money_number, mobile_money_provider FROM shops WHERE vendor_id = ${user.id}`;
     if (!rows[0]) return NextResponse.json({ revenue: null });
     const shopId = rows[0].id;
     const shopStatus = rows[0].status;
@@ -35,8 +42,16 @@ export async function GET() {
       SELECT COALESCE(SUM(scl.payout_amount), 0)::int AS amount,
              COUNT(DISTINCT scl.order_id)::int AS orders
       FROM shop_commission_ledger scl
+      JOIN orders o ON o.id = scl.order_id
       WHERE scl.shop_id = ${shopId}
         AND scl.payout_status = 'released'
+        AND scl.delivery_status = 'delivered'
+        AND scl.payout_request_id IS NULL
+        AND o.payment_status = 'paid'
+        AND EXISTS (
+          SELECT 1 FROM payments p
+          WHERE p.order_id = o.id AND p.status = 'success'
+        )
     `;
 
     // 💸 Déjà reversés
@@ -101,7 +116,7 @@ export async function GET() {
     // Demandes de reversement
     const [pendingReq] = await sql`
       SELECT COALESCE(SUM(amount), 0)::int AS amount, COUNT(*)::int AS count
-      FROM payout_requests WHERE shop_id = ${shopId} AND status = 'pending'
+      FROM payout_requests WHERE shop_id = ${shopId} AND status IN ('pending', 'approved')
     `;
     const recentRequests = await sql`
       SELECT id, amount, status, created_at, admin_notes
@@ -112,6 +127,7 @@ export async function GET() {
     return NextResponse.json({
       revenue: {
         shopStatus,
+        payoutMethodConfigured: Boolean(rows[0].mobile_money_number && rows[0].mobile_money_provider),
         sequestre: {
           amount: Number(sequestre?.amount || 0),
           orders: Number(sequestre?.orders || 0),
