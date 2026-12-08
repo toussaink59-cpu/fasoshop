@@ -48,7 +48,7 @@ export async function POST(request, { params }) {
     const payout = await sql.begin(async (tx) => {
       const [row] = await tx`
         SELECT c.id, c.order_id, c.shop_id, c.amount, c.status,
-               o.status AS order_status, o.payment_status,
+               o.status AS order_status, o.payment_status, o.dispute_open,
                l.delivery_status
         FROM courier_payouts c
         JOIN orders o ON o.id = c.order_id
@@ -64,8 +64,8 @@ export async function POST(request, { params }) {
       const delivered = row.shop_id !== null
         ? row.delivery_status === "delivered"
         : row.order_status === "delivered";
-      if (!delivered || row.payment_status !== "paid") {
-        throw Object.assign(new Error("La livraison et le paiement doivent être confirmés avant le versement."), { code: "not_eligible" });
+      if (!delivered || row.payment_status !== "paid" || row.order_status === "cancelled" || row.dispute_open) {
+        throw Object.assign(new Error("La livraison et le paiement doivent être confirmés, sans annulation ni litige, avant le versement."), { code: "not_eligible" });
       }
 
       const [successPayment] = await tx`
