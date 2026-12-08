@@ -21,7 +21,7 @@ Vérifier chacune dans *Vercel → Settings → Environment Variables* :
 |---|---|
 | `DATABASE_URL` | Pointe vers la **production** Neon (pas une branche de test) |
 | `JWT_SECRET`, `CRON_SECRET`, `INTERNAL_STATUS_SECRET` | Longues valeurs aléatoires, différentes de celles de test |
-| `NEXT_PUBLIC_SITE_URL` | URL canonique réellement vérifiée ; actuellement `https://fasoshop-xi.vercel.app`. Passer à `https://kimoxa.com` seulement après vérification DNS |
+| `NEXT_PUBLIC_SITE_URL` | À configurer avec l'URL HTTPS canonique réellement validée. Utiliser `https://kimoxa.com` seulement après vérification DNS et du domaine ; ne pas déduire la valeur de la seule présence d'un domaine dans Vercel |
 | `PAYMENT_PROVIDER` | `ligdicash` uniquement après validation des identifiants live et du test de bout en bout ; jamais `sandbox` en Production |
 | `LIGDICASH_API_KEY`, `LIGDICASH_API_TOKEN` | Identifiants API **live** fournis par LigdiCash ; tous deux requis par l'adaptateur |
 | `LIGDICASH_STORE_WEBSITE_URL` | URL HTTPS publique et vérifiée de la boutique, si elle doit être déclarée séparément de l'URL de retour |
