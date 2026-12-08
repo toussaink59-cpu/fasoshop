@@ -167,7 +167,7 @@ export default function VendorOrdersPage() {
         <div className="panel" style={{ marginBottom: 16, background: "var(--info-soft)", borderColor: "transparent" }}>
           <div className="panel-body" style={{ display: "flex", alignItems: "center", gap: 10, fontSize: "0.85rem", color: "var(--info)" }}>
             <LockIcon size={16} />
-            <span>Règle Kimoxa : vous marquez « Expédiée », <strong>le client confirme la réception</strong>. Le paiement vous est libéré après confirmation client (Mobile Money) ou selon votre reversement (espèces).</span>
+            <span>Règle Kimoxa : seules les commandes payées en ligne et confirmées par le prestataire vous sont transmises. Vous marquez « Expédiée », puis <strong>le client confirme la réception</strong> pour libérer les fonds. Les anciens paiements à la livraison restent uniquement dans l'historique.</span>
           </div>
         </div>
 
@@ -243,8 +243,8 @@ export default function VendorOrdersPage() {
                   )}
                   <span>
                     {o.payment_method === "mobile_money"
-                      ? <><SmartphoneIcon size={14} /> Mobile Money</>
-                      : <><BanknoteIcon size={14} /> Paiement à la livraison</>}
+                      ? <><SmartphoneIcon size={14} /> Mobile Money confirmé</>
+                      : <><BanknoteIcon size={14} /> Ancien paiement à la livraison (historique)</>}
                   </span>
                 </div>
 
