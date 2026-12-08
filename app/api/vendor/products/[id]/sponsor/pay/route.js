@@ -59,6 +59,15 @@ export async function POST(request, { params }) {
 
     const transactionId = `KMX-SPONSOR-${inserted.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
+    // Enregistrer l'identifiant avant l'appel réseau : un callback peut arriver
+    // très rapidement après la création de facture.
+    await sql`
+      UPDATE sponsorship_requests
+      SET payment_id = ${transactionId}
+      WHERE id = ${inserted.id}
+        AND status = 'pending'
+    `;
+
     const { paymentUrl, providerData } = await adapter.initiate({
       transactionId,
       amount: pack.priceFcfa,
@@ -81,9 +90,9 @@ export async function POST(request, { params }) {
 
     await sql`
       UPDATE sponsorship_requests
-      SET payment_id = ${transactionId},
-          provider_token = ${providerToken}
+      SET provider_token = ${providerToken}
       WHERE id = ${inserted.id}
+        AND payment_id = ${transactionId}
     `;
 
     return Response.json({ paymentUrl, provider: providerName, requestId: inserted.id });
