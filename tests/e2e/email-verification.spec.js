@@ -46,6 +46,26 @@ test.describe("Vérification obligatoire de l'adresse e-mail", () => {
     expect(privatePage.status()).toBe(307);
     expect(privatePage.headers().location).toContain("/verifier-email?statut=attente");
 
+    // Toutes les pages privées doivent conduire au même parcours de vérification.
+    for (const path of ["/favoris", "/sandbox-pay"]) {
+      const page = await request.get(path, { maxRedirects: 0 });
+      expect(page.status(), path).toBe(307);
+      expect(page.headers().location, path).toContain("/verifier-email?statut=attente");
+    }
+
+    // Les API privées hors des anciens préfixes doivent aussi refuser
+    // explicitement une session dont l'adresse e-mail n'est pas vérifiée.
+    const privateApis = [
+      await request.get("/api/notifications"),
+      await request.post("/api/push/subscribe", { data: {} }),
+      await request.post("/api/push/unsubscribe", { data: {} }),
+      await request.post("/api/sandbox/simulate", { data: {} }),
+    ];
+    for (const response of privateApis) {
+      expect(response.status()).toBe(403);
+      expect((await response.json()).code).toBe("EMAIL_NOT_VERIFIED");
+    }
+
     const token = new URL(registration.verificationUrl).searchParams.get("token");
     expect(token).toMatch(/^[a-f0-9]{64}$/);
     const preview = await request.get("/api/auth/verify-email?token=" + token, { maxRedirects: 0 });
