@@ -85,16 +85,8 @@ export default defineConfig({
         process.env.LIGDICASH_API_KEY ||
         "ci-e2e-default",
 
-      LIGDICASH_API_USER:
-        process.env.LIGDICASH_API_USER ||
-        "ci-e2e-default",
-
-      LIGDICASH_MODE:
-        process.env.LIGDICASH_MODE ||
-        "ci-e2e-default",
-
-      LIGDICASH_WEBHOOK_SECRET:
-        process.env.LIGDICASH_WEBHOOK_SECRET ||
+      LIGDICASH_API_TOKEN:
+        process.env.LIGDICASH_API_TOKEN ||
         "ci-e2e-default",
 
       PAYMENT_SANDBOX_SECRET:
