@@ -7,6 +7,11 @@ import { getProvider } from "@/lib/payment/provider";
 import { sendMail, emailTemplates, sendNewOrderToVendor, sendLowStockAlert } from "@/lib/email";
 import { logger, generateRequestId } from "@/lib/logger";
 import { getSuccessfulPaymentOrderOutcome } from "@/lib/payment/financial-guards.mjs";
+import {
+  parseLigdicashCallbackBody,
+  normalizeLigdicashStatus,
+  getLigdicashConfirmedAmount,
+} from "@/lib/payment/ligdicash-protocol.mjs";
 
 export async function POST(request, { params }) {
   const requestId = generateRequestId();
@@ -31,59 +36,225 @@ export async function POST(request, { params }) {
     // =========================================================
 
     const rawBody = await request.text();
+    let body;
+    let event;
 
-    // =========================================================
-    // 2. Vérification signature AVANT JSON.parse
-    // =========================================================
+    if (providerName === "ligdicash") {
+      // LigdiCash publie deux callbacks par événement : JSON et
+      // application/x-www-form-urlencoded. Le payload reçu n'est jamais
+      // une preuve de paiement ; seule la confirmation serveur est fiable.
+      try {
+        body = parseLigdicashCallbackBody(
+          rawBody,
+          request.headers.get("content-type") || ""
+        );
+        event = await adapter.parseWebhookEvent(body);
+      } catch (parseError) {
+        logger.warn("LigdiCash callback payload ignored", {
+          route: "/api/payments/ligdicash/webhook",
+          method: "POST",
+          request_id: requestId,
+          error: parseError?.message || "invalid_payload",
+        });
+        return Response.json({ received: true, ignored: true });
+      }
 
-    const signatureHeader =
-      request.headers.get("x-signature") ||
-      request.headers.get("x-hub-signature-256") ||
-      request.headers.get("x-ligdicash-signature") ||
-      request.headers.get("x-cinetpay-signature") ||
-      "";
+      const callbackTransactionId = String(event?.transactionId || "").trim();
+      if (!callbackTransactionId || callbackTransactionId.length > 200) {
+        return Response.json({ received: true, ignored: true, reason: "transaction_id_missing" });
+      }
 
-    const signatureValid =
-      await adapter.verifyWebhookSignature(
+      const isSponsorship = callbackTransactionId.startsWith("KMX-SPONSOR-");
+      let storedPayment;
+
+      if (isSponsorship) {
+        [storedPayment] = await sql`
+          SELECT
+            id,
+            price_fcfa AS amount,
+            status,
+            provider_token
+          FROM sponsorship_requests
+          WHERE payment_id = ${callbackTransactionId}
+          LIMIT 1
+        `;
+      } else {
+        [storedPayment] = await sql`
+          SELECT
+            p.id,
+            p.order_id,
+            p.amount,
+            p.status,
+            p.provider_token,
+            o.buyer_id
+          FROM payments p
+          JOIN orders o ON o.id = p.order_id
+          WHERE p.transaction_id = ${callbackTransactionId}
+            AND p.provider = 'ligdicash'
+          LIMIT 1
+        `;
+      }
+
+      // Les callbacks inconnus ne doivent jamais créer de transaction.
+      if (!storedPayment) {
+        logger.warn("LigdiCash callback references unknown transaction", {
+          route: "/api/payments/ligdicash/webhook",
+          method: "POST",
+          request_id: requestId,
+          transaction_id: callbackTransactionId,
+        });
+        return Response.json({ received: true, ignored: true });
+      }
+
+      const isAlreadyFinal = isSponsorship
+        ? ["approved", "rejected"].includes(String(storedPayment.status))
+        : ["success", "failed"].includes(String(storedPayment.status));
+
+      if (isAlreadyFinal) {
+        return Response.json({ received: true, alreadyProcessed: true });
+      }
+
+      const providerToken = String(storedPayment.provider_token || "").trim();
+      if (!providerToken) {
+        // Peut arriver si le callback arrive immédiatement après la création,
+        // avant la sauvegarde du token. Réponse temporaire pour permettre
+        // une nouvelle livraison du callback, jamais de paiement sur payload seul.
+        logger.error("LigdiCash callback arrived before confirmation token was stored", {
+          route: "/api/payments/ligdicash/webhook",
+          method: "POST",
+          request_id: requestId,
+          transaction_id: callbackTransactionId,
+        });
+        return Response.json({ error: "Confirmation token not ready." }, { status: 503 });
+      }
+
+      let confirmation;
+      try {
+        confirmation = await adapter.confirmPayment({ providerToken });
+      } catch (confirmationError) {
+        logger.error("LigdiCash server-side confirmation failed", {
+          route: "/api/payments/ligdicash/webhook",
+          method: "POST",
+          request_id: requestId,
+          transaction_id: callbackTransactionId,
+          error: confirmationError?.message || "confirmation_failed",
+        });
+        return Response.json({ error: "Payment confirmation temporarily unavailable." }, { status: 503 });
+      }
+
+      const confirmedStatus = normalizeLigdicashStatus(confirmation.status);
+      if (confirmedStatus === "pending") {
+        // pending peut durer plusieurs jours. On ne clôture pas, ne libère pas
+        // le stock et ne crée jamais automatiquement une deuxième facture.
+        return Response.json({ received: true, status: "pending" });
+      }
+
+      if (confirmedStatus === "unknown") {
+        logger.error("LigdiCash returned unsupported confirmation status", {
+          route: "/api/payments/ligdicash/webhook",
+          method: "POST",
+          request_id: requestId,
+          transaction_id: callbackTransactionId,
+        });
+        return Response.json({ error: "Unknown payment confirmation status." }, { status: 503 });
+      }
+
+      const confirmedAmount = getLigdicashConfirmedAmount(confirmation);
+      const expectedAmount = Number(storedPayment.amount);
+      if (
+        confirmedAmount === null ||
+        !Number.isFinite(expectedAmount) ||
+        expectedAmount <= 0 ||
+        Math.abs(confirmedAmount - expectedAmount) > 1
+      ) {
+        // Le paiement peut avoir été encaissé, mais un montant incohérent
+        // ne doit jamais activer la commande ni la transformer en échec.
+        // Il reste en revue manuelle avec le statut financier inchangé.
+        if (!isSponsorship) {
+          await sql`
+            INSERT INTO security_audit_log
+              (user_id, action, resource_type, resource_id, ip_address)
+            VALUES
+              (
+                ${storedPayment.buyer_id},
+                'ligdicash_amount_mismatch',
+                'payment',
+                ${storedPayment.id},
+                'ligdicash'
+              )
+          `.catch(() => {});
+        }
+
+        logger.error("LigdiCash confirmed amount mismatch — manual review required", {
+          route: "/api/payments/ligdicash/webhook",
+          method: "POST",
+          request_id: requestId,
+          transaction_id: callbackTransactionId,
+          expected_amount: expectedAmount,
+          confirmed_amount: confirmedAmount,
+        });
+        return Response.json({ received: true, manualReviewRequired: true });
+      }
+
+      if (isSponsorship && confirmedStatus === "failed") {
+        await sql`
+          UPDATE sponsorship_requests
+          SET
+            status = 'rejected',
+            admin_notes = COALESCE(admin_notes || ' | ', '') || 'Paiement LigdiCash non abouti.',
+            reviewed_at = NOW()
+          WHERE id = ${storedPayment.id}
+            AND status = 'pending'
+        `;
+        return Response.json({ received: true, status: "failed" });
+      }
+
+      event = {
+        transactionId: callbackTransactionId,
+        status: confirmedStatus,
+        amount: confirmedAmount,
+        raw: body,
+        confirmation,
+      };
+    } else {
+      // Les autres fournisseurs conservent leur contrat de signature HMAC.
+      const signatureHeader =
+        request.headers.get("x-signature") ||
+        request.headers.get("x-hub-signature-256") ||
+        request.headers.get("x-cinetpay-signature") ||
+        "";
+
+      const signatureValid = await adapter.verifyWebhookSignature(
         rawBody,
         signatureHeader
       );
 
-    if (!signatureValid) {
-      logger.warn("Webhook signature invalid", {
-        route: "/api/payments/" + providerName + "/webhook",
-        method: "POST",
-        request_id: requestId,
-        provider: providerName,
-        duration_ms: Date.now() - startTime,
-      });
+      if (!signatureValid) {
+        logger.warn("Webhook signature invalid", {
+          route: "/api/payments/" + providerName + "/webhook",
+          method: "POST",
+          request_id: requestId,
+          provider: providerName,
+          duration_ms: Date.now() - startTime,
+        });
 
-      return Response.json(
-        { error: "Signature invalide." },
-        { status: 403 }
-      );
+        return Response.json(
+          { error: "Signature invalide." },
+          { status: 403 }
+        );
+      }
+
+      try {
+        body = JSON.parse(rawBody);
+      } catch {
+        return Response.json(
+          { error: "Payload JSON invalide." },
+          { status: 400 }
+        );
+      }
+
+      event = await adapter.parseWebhookEvent(body);
     }
-
-    // =========================================================
-    // 3. Parser le JSON
-    // =========================================================
-
-    let body;
-
-    try {
-      body = JSON.parse(rawBody);
-    } catch {
-      return Response.json(
-        { error: "Payload JSON invalide." },
-        { status: 400 }
-      );
-    }
-
-    // =========================================================
-    // 4. Parser l'événement provider
-    // =========================================================
-
-    const event = await adapter.parseWebhookEvent(body);
 
     if (!event?.transactionId) {
       logger.warn("Webhook missing transaction_id", {
@@ -101,10 +272,7 @@ export async function POST(request, { params }) {
       );
     }
 
-    const transactionId = String(
-      event.transactionId
-    ).trim();
-
+    const transactionId = String(event.transactionId).trim();
     if (!transactionId || transactionId.length > 200) {
       return Response.json(
         { error: "transaction_id invalide." },
@@ -131,7 +299,7 @@ export async function POST(request, { params }) {
     }
 
     // Un échec fournisseur ne doit jamais activer un sponsoring.
-    // La demande reste en attente d'une éventuelle nouvelle tentative.
+    // LigdiCash a déjà été confirmé par l'API serveur avant d'arriver ici.
     if (transactionId.startsWith("KMX-SPONSOR-") && normalizedEventStatus !== "success") {
       return Response.json({
         received: true,
