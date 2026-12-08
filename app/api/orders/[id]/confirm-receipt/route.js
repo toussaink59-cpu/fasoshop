@@ -36,7 +36,7 @@ export async function POST(request, { params }) {
 
     const result = await sql.begin(async (tx) => {
       const [order] = await tx`
-        SELECT id, buyer_id, status, payment_method, payment_status
+        SELECT id, buyer_id, status, payment_method, payment_status, dispute_open
         FROM orders WHERE id = ${orderId}
         FOR UPDATE
       `;
@@ -46,6 +46,7 @@ export async function POST(request, { params }) {
         return { error: "Accès refusé.", status: 403 };
       }
       if (order.status === "cancelled") return { error: "Commande annulée.", status: 400 };
+      if (order.dispute_open) return { error: "Cette commande est en litige. La confirmation et la libération des fonds sont suspendues.", status: 409 };
 
       const [shopInOrder] = await tx`
         SELECT 1 FROM order_items oi
