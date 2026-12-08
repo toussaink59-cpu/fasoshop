@@ -70,10 +70,9 @@ jobs:
 
           # Webhooks
           CINETPAY_WEBHOOK_SECRET: ci-test-secret-webhook
-          LIGDICASH_WEBHOOK_SECRET: ci-test-secret-webhook
+          # Clés factices ; la suite E2E utilise exclusivement le provider sandbox.
           LIGDICASH_API_KEY: ci-test-key
-          LIGDICASH_API_USER: ci-test-user
-          LIGDICASH_MODE: test
+          LIGDICASH_API_TOKEN: ci-test-token
 
           # OAuth Google (dummy en CI)
           GOOGLE_CLIENT_ID: ci-test-google-client-id
