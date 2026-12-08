@@ -63,6 +63,9 @@ export default defineConfig({
       ALLOW_SANDBOX_SIMULATION:
         process.env.ALLOW_SANDBOX_SIMULATION || "1",
 
+      CRON_SECRET:
+        process.env.CRON_SECRET || "ci-test-cron-secret",
+
       JWT_SECRET:
         process.env.JWT_SECRET || "ci-jwt-secret-e2e",
 
