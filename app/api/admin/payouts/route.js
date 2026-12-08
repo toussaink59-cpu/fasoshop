@@ -75,6 +75,8 @@ export async function GET(request) {
         ON l.order_id = c.order_id AND (c.shop_id IS NULL OR l.shop_id = c.shop_id)
       WHERE (l.delivery_status = 'delivered' OR (c.shop_id IS NULL AND o.status = 'delivered'))
         AND o.payment_status = 'paid'
+        AND o.status <> 'cancelled'
+        AND COALESCE(o.dispute_open, FALSE) = FALSE
         AND EXISTS (
           SELECT 1 FROM payments p
           WHERE p.order_id = o.id AND p.status = 'success'
