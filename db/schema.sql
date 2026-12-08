@@ -140,7 +140,7 @@ CREATE TABLE orders (
   created_at TIMESTAMP NOT NULL DEFAULT now(),
   shipping_address TEXT,
   phone VARCHAR,
-  payment_method VARCHAR NOT NULL DEFAULT 'cod',
+  payment_method VARCHAR NOT NULL DEFAULT 'mobile_money',
   delivery_fee NUMERIC NOT NULL DEFAULT 0,
   delivery_method TEXT NOT NULL DEFAULT 'delivery',
   fulfilled_by TEXT NOT NULL DEFAULT 'kimoxa',
@@ -154,7 +154,8 @@ CREATE TABLE orders (
   released_at TIMESTAMPTZ,
   auto_release_at TIMESTAMPTZ,
   dispute_open BOOLEAN DEFAULT false,
-  CONSTRAINT orders_status_check CHECK (status IN ('pending','paid','shipped','delivered','cancelled'))
+  CONSTRAINT orders_status_check CHECK (status IN ('pending','paid','shipped','delivered','cancelled')),
+  CONSTRAINT orders_payment_method_online_only CHECK (payment_method = 'mobile_money')
 );
 CREATE INDEX idx_orders_buyer_id ON orders(buyer_id);
 CREATE INDEX idx_orders_status ON orders(status);
