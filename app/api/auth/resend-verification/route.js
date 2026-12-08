@@ -20,6 +20,13 @@ export async function POST() {
   const [row] = await sql`SELECT email_verified_at FROM users WHERE id = ${user.id}`;
   if (row?.email_verified_at) return NextResponse.json({ ok: true, alreadyVerified: true });
 
-  await sendVerificationEmail(user);
+  const result = await sendVerificationEmail(user);
+  const sent = result.sent === true || (process.env.E2E_TEST_MODE === "1" && Boolean(result.url));
+  if (!sent) {
+    return NextResponse.json(
+      { error: "Impossible d'envoyer le lien de vérification pour le moment. Réessayez plus tard." },
+      { status: 503 }
+    );
+  }
   return NextResponse.json({ ok: true });
 }

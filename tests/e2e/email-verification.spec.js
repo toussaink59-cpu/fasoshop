@@ -33,6 +33,7 @@ test.describe("Vérification obligatoire de l'adresse e-mail", () => {
     const registration = await register.json();
     expect(registration.emailVerificationRequired).toBe(true);
     expect(registration.emailVerified).toBe(false);
+    expect(registration.emailSent).toBe(true);
     expect(registration.verificationUrl).toBeTruthy();
 
     const me = await request.get("/api/auth/me");
@@ -85,6 +86,21 @@ test.describe("Vérification obligatoire de l'adresse e-mail", () => {
       },
     });
     expect(response.status()).toBe(400);
+  });
+
+
+  test("un compte non vérifié peut demander le renvoi du lien après connexion", async ({ request }) => {
+    const email = "resend-" + Date.now() + "@test.invalid";
+    await createTestUser(request, { email, emailVerified: false });
+    const login = await request.post("/api/auth/login", {
+      data: { email, password: "Test1234!" },
+    });
+    expect(login.status()).toBe(200);
+    expect((await login.json()).emailVerified).toBe(false);
+
+    const resend = await request.post("/api/auth/resend-verification");
+    expect(resend.status()).toBe(200);
+    expect((await resend.json()).ok).toBe(true);
   });
 
   test("renvoi du lien sans session -> 401", async ({ request }) => {

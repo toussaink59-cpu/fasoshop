@@ -124,6 +124,7 @@ export async function POST(request) {
       user,
       emailVerificationRequired: true,
       emailVerified: false,
+      emailSent: verification.sent === true || (process.env.E2E_TEST_MODE === "1" && Boolean(verification.url)),
       ...(process.env.E2E_TEST_MODE === "1" && verification.url
         ? { verificationUrl: verification.url }
         : {}),
