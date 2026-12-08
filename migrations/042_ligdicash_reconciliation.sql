@@ -29,4 +29,5 @@ CREATE INDEX IF NOT EXISTS idx_sponsorship_ligdicash_pending_reconcile
   ON sponsorship_requests (provider_last_checked_at, requested_at, id)
   WHERE status = 'pending'
     AND payment_id IS NOT NULL
-    AND provider_token IS NOT NULL;
+    AND provider_token IS NOT NULL
+    AND provider_reconciliation_paused_at IS NULL;
