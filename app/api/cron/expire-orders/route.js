@@ -28,6 +28,10 @@ export async function POST(request) {
             WHERE p.order_id = o.id
               AND p.status IN ('initiated', 'success')
           )
+          AND NOT EXISTS (
+            SELECT 1 FROM shop_commission_ledger l
+            WHERE l.order_id = o.id AND l.payout_status = 'paid'
+          )
         ORDER BY o.id
         LIMIT 50
         FOR UPDATE OF o SKIP LOCKED
