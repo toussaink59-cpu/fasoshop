@@ -3,7 +3,7 @@ export const runtime = "nodejs";
 // app/api/payments/[provider]/webhook/route.js
 import sql from "@/lib/db";
 import { getProvider } from "@/lib/payment/provider";
-import { sendMail, emailTemplates, sendNewOrderToVendor } from "@/lib/email";
+import { sendMail, emailTemplates, sendNewOrderToVendor, sendLowStockAlert } from "@/lib/email";
 import { createNotification } from "@/lib/notifications";
 import { logger, generateRequestId } from "@/lib/logger";
 import { getSuccessfulPaymentOrderOutcome } from "@/lib/payment/financial-guards.mjs";
@@ -13,7 +13,10 @@ async function notifyVendorsOfPaidOrder(orderId) {
     SELECT
       oi.quantity,
       oi.price_at_purchase,
+      p.id AS product_id,
       p.name AS product_name,
+      p.stock_quantity,
+      p.low_stock_threshold,
       p.shop_id,
       s.name AS shop_name,
       s.vendor_id,
@@ -41,6 +44,7 @@ async function notifyVendorsOfPaidOrder(orderId) {
         deliveryAddress: row.shipping_address || null,
         items: [],
         subtotal: 0,
+        stockAlerts: new Map(),
       });
     }
 
@@ -50,17 +54,37 @@ async function notifyVendorsOfPaidOrder(orderId) {
     const lineTotal = quantity * price;
     shop.items.push({ name: row.product_name, quantity, price, lineTotal });
     shop.subtotal += lineTotal;
+
+    if (Number(row.stock_quantity) <= Number(row.low_stock_threshold)) {
+      shop.stockAlerts.set(Number(row.product_id), {
+        product: {
+          name: row.product_name,
+          low_stock_threshold: Number(row.low_stock_threshold),
+        },
+        vendor: {
+          email: shop.vendorEmail,
+          name: shop.vendorName,
+          shopName: shop.shopName,
+        },
+        oldStock: Number(row.stock_quantity) + quantity,
+        newStock: Number(row.stock_quantity),
+      });
+    }
   }
 
   for (const [shopId, shop] of byShop) {
-    await createNotification({
-      userId: shop.vendorId,
-      type: "order_new",
-      title: "Nouvelle commande payée #" + orderId,
-      body: Number(shop.subtotal).toLocaleString("fr-FR") + " FCFA à préparer (" + shop.shopName + ")",
-      link: "/vendor/orders",
-      data: { orderId: Number(orderId), shopId: Number(shopId), paymentConfirmed: true },
-    });
+    try {
+      await createNotification({
+        userId: shop.vendorId,
+        type: "order_new",
+        title: "Nouvelle commande payée #" + orderId,
+        body: Number(shop.subtotal).toLocaleString("fr-FR") + " FCFA à préparer (" + shop.shopName + ")",
+        link: "/vendor/orders",
+        data: { orderId: Number(orderId), shopId: Number(shopId), paymentConfirmed: true },
+      });
+    } catch (err) {
+      console.error("[webhook] notification vendeur non envoyée:", err?.message || err);
+    }
 
     sendNewOrderToVendor({
       vendorEmail: shop.vendorEmail,
@@ -74,6 +98,12 @@ async function notifyVendorsOfPaidOrder(orderId) {
     }).catch((err) => {
       console.error("[webhook] notification e-mail vendeur non envoyée:", err?.message || err);
     });
+
+    for (const alert of shop.stockAlerts.values()) {
+      sendLowStockAlert(alert).catch((err) => {
+        console.error("[webhook] alerte de stock faible non envoyée:", err?.message || err);
+      });
+    }
   }
 }
 
