@@ -7,7 +7,7 @@ import { sendVerificationEmail } from "@/lib/emailVerification";
 import { rateLimit } from "@/lib/rate-limit";
 
 export async function POST() {
-  const user = await getCurrentUser();
+  const user = await getCurrentUser({ allowUnverified: true });
   if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
 
   if (!(await rateLimit(`resend-verif:${user.id}`, { limit: 3, windowMs: 3_600_000 }))) {

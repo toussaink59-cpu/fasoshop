@@ -64,7 +64,12 @@ export async function POST(request) {
       return NextResponse.json({ error: "Date de naissance requise." }, { status: 400 });
     }
 
- // CORRECTION : normaliser l'email (trim + lowercase)
+ // Une adresse syntaxiquement valide reste non fiable jusqu'à confirmation.
+    if (typeof email !== "string" || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      return NextResponse.json({ error: "Adresse e-mail invalide." }, { status: 400 });
+    }
+
+    // CORRECTION : normaliser l'email (trim + lowercase)
     // Évite les comptes dupliqués : "Jean@Example.com" === "jean@example.com"
     const cleanEmail = email.trim().toLowerCase();
 
@@ -112,10 +117,17 @@ export async function POST(request) {
     }
 
     // Lien de confirmation d'e-mail (n'échoue jamais : un bandeau permet de le renvoyer).
-    await sendVerificationEmail(user);
+    const verification = await sendVerificationEmail(user);
 
     const token = await signToken({ userId: user.id, role: user.role });
-    const response = NextResponse.json({ user }, { status: 201 });
+    const response = NextResponse.json({
+      user,
+      emailVerificationRequired: true,
+      emailVerified: false,
+      ...(process.env.E2E_TEST_MODE === "1" && verification.url
+        ? { verificationUrl: verification.url }
+        : {}),
+    }, { status: 201 });
 
     // Définir le cookie HTTP-only (NextResponse pour cohérence avec login)
     response.cookies.set(AUTH_COOKIE_NAME, token, {
