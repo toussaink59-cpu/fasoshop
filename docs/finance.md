@@ -32,7 +32,7 @@
 | R6 | Un produit vendu ne peut JAMAIS être supprimé | DELETE stock/[id] → 409 + audit `delete_product_denied` |
 | R7 | Toute action financière ou sensible est tracée | `security_audit_log` + `payout_attempts` (idempotence) |
 | R8 | 1 vendeur = 1 boutique | Migration 003 (index unique) |
-| R9 | Commande pending non confirmée sous 24 h = annulée + stock restauré + vendeur notifié | Migration 002 + `cancelExpiredOrders.js` |
+| R9 | Commande pending non confirmée sous 15 min = annulée + stock restauré + vendeur notifié | Migration 002 + `cancelExpiredOrders.js` |
 
 | R10 | Toutes les nouvelles commandes et réservations doivent être payées en ligne avant confirmation/transmission vendeur | `payment_method = 'mobile_money'`, `payments.status = 'success'`, migration 040 |
 | R11 | Aucun vendeur ne voit ni ne prépare une commande avant confirmation du prestataire | `app/api/vendor/orders/route.js` + dispatch vendeur post-webhook |
@@ -42,9 +42,9 @@
 
 - Les nouvelles commandes et réservations sont réglées intégralement par Mobile Money (Orange Money ou Moov Money).
 - Le paiement à la livraison et les règlements en espèces au vendeur ne sont plus proposés pour les nouvelles commandes.
-- La commande créée au checkout est un enregistrement temporaire en attente de paiement : le stock est réservé pendant 24 h pour éviter la survente, mais la commande n'est ni confirmée ni transmise au vendeur avant le webhook de succès du prestataire.
+- La commande créée au checkout est un enregistrement temporaire en attente de paiement : le stock est réservé pendant 15 min pour éviter la survente, mais la commande n'est ni confirmée ni transmise au vendeur avant le webhook de succès du prestataire.
 - Une tentative `initiated`, une redirection vers le prestataire ou une réponse de navigateur ne prouvent pas l'encaissement. Seul un webhook signé, avec transaction et montant vérifiés, peut faire passer le paiement à `success` et la commande à `payment_status = 'paid'`.
-- En cas d'absence de paiement confirmé sous 24 h, la commande expire et le stock est restauré.
+- En cas d'absence de paiement confirmé sous 15 min, la commande expire et le stock est restauré.
 - Les anciennes commandes COD sont conservées en lecture historique. Elles ne doivent pas être transformées rétroactivement en commandes payées ni être réintégrées au flux des nouvelles commandes.
 - L'environnement Production ne doit pas utiliser l'endpoint de simulation Sandbox. Les simulations ne sont autorisées qu'en local ou sur une Preview Vercel de test explicitement activée.
 - L'activation Production reste conditionnée à l'intégration réelle et à la vérification du prestataire de paiement et de ses clés/webhooks.
@@ -63,7 +63,7 @@
 
 ## 6. Annulations & expirations
 
-- Commande `pending` > 24 h → `cancelled` automatique.
+- Commande `pending` > 15 min → `cancelled` automatique.
 - Effets : stock restauré (+ mouvement tracé), ledger et courier_payouts supprimés, email vendeur, audit `order_expired`.
 - Annulation manuelle avant paiement : mêmes effets (à implémenter si route dédiée).
 
@@ -91,6 +91,6 @@
 | Date | Décision | Trace |
 |---|---|---|
 | 2026-08-11 | Stabilisation base + index + unification MoMo | migrations/001 |
-| 2026-08-11 | Expiration 24 h des pendings | migrations/002 |
+| 2026-08-11 | Expiration 15 min des pendings | migrations/002 |
 | 2026-08-11 | 1 vendeur = 1 boutique | migrations/003 |
 | 2026-08-11 | Suspensions temps réel + IDOR clos + audit log | Commits sécurité |
