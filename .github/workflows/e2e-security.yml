@@ -47,6 +47,9 @@ jobs:
 
       - run: npm ci
 
+      - name: Test rules for dashboard revenue
+        run: node --test tests/dashboard-revenue-rules.test.mjs
+
       - name: Run financial guard and rate-limit policy unit tests
         run: node --test tests/payment-financial-guards.test.mjs tests/rate-limit-policy.test.mjs
 

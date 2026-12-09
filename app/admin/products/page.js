@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import AdminBottomNav from "@/app/components/AdminBottomNav";
 import KimoxaLogo from "@/app/components/KimoxaLogo";
+import "../../dashboard.css";
 
 export default function AdminProductsPage() {
   const router = useRouter();
@@ -133,7 +134,8 @@ export default function AdminProductsPage() {
               <p>Aucun produit ne correspond à ce filtre.</p>
             </div>
           ) : (
-            <table className="admin-products-table" style={{ marginTop: 16 }}>
+            <div className="pro-table-wrap" style={{ marginTop: 16 }}>
+            <table className="pro-table">
               <thead>
                 <tr>
                   <th>Produit</th>
@@ -148,11 +150,11 @@ export default function AdminProductsPage() {
                   const isLow = p.stock_quantity <= p.low_stock_threshold;
                   return (
                     <tr key={p.id}>
-                      <td>{p.name}</td>
-                      <td>{p.shop_name}</td>
-                      <td>{p.vendor_name}</td>
-                      <td>{Number(p.price).toLocaleString("fr-FR")} FCFA</td>
-                      <td>
+                      <td className="cell-main cell-title">{p.name}</td>
+                      <td data-label="Boutique">{p.shop_name}</td>
+                      <td data-label="Vendeur">{p.vendor_name}</td>
+                      <td className="amount" data-label="Prix">{Number(p.price).toLocaleString("fr-FR")} FCFA</td>
+                      <td data-label="Stock">
                         <span className={`badge ${isLow ? "badge-low" : "badge-ok"}`}>
                           {p.stock_quantity} {isLow ? "· faible" : ""}
                         </span>
@@ -162,6 +164,7 @@ export default function AdminProductsPage() {
                 })}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       </div>

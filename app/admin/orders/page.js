@@ -138,14 +138,18 @@ function AdminOrdersContent() {
                 const st = ORDER_STATUS[o.status] || { label: o.status, cls: "status-pending" };
                 return (
                   <tr key={o.id}>
-                    <td className="cell-main">#{o.id}</td>
-                    <td>
-                      <span className="cell-main">{o.buyer_name || "—"}</span>
-                      {o.buyer_email && <span className="cell-muted" style={{ display: "block" }}>{o.buyer_email}</span>}
+                    {/* Dashboards KIMOXA - TABLE-1 : data-label copie le texte exact du <th>
+                        correspondant ; c'est lui qui sert d'etiquette sur mobile. */}
+                    <td className="cell-main cell-title">#{o.id}</td>
+                    <td data-label="Client">
+                      <span>
+                        <span className="cell-main">{o.buyer_name || "—"}</span>
+                        {o.buyer_email && <span className="cell-muted" style={{ display: "block" }}>{o.buyer_email}</span>}
+                      </span>
                     </td>
-                    <td><span className={`status-pill ${st.cls}`}>{st.label}</span></td>
-                    <td className="amount">{fmtAmount(o.total_amount)}</td>
-                    <td className="cell-muted">{fmtDate(o.created_at)}</td>
+                    <td data-label="Statut"><span className={`status-pill ${st.cls}`}>{st.label}</span></td>
+                    <td className="amount" data-label="Montant">{fmtAmount(o.total_amount)}</td>
+                    <td className="cell-muted" data-label="Date">{fmtDate(o.created_at)}</td>
                   </tr>
                 );
               })}

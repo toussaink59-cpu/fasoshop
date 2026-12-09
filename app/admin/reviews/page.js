@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useToast } from "@/lib/toast";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import "../../dashboard.css";
 
 // P2-13 : moderation des avis avec pagination
 export default function AdminReviewsPage() {
@@ -39,8 +40,6 @@ export default function AdminReviewsPage() {
     if (res.ok) load(page);
   }
 
-  const cell = { padding: "12px 16px", fontSize: "14px", verticalAlign: "top" };
-  const th = { padding: "12px 16px", textAlign: "left", fontSize: "13px", fontWeight: 600 };
 
   return (
     <div style={{ padding: "24px", maxWidth: "1200px", margin: "0 auto" }}>
@@ -60,39 +59,46 @@ export default function AdminReviewsPage() {
           <p style={{ color: "#666" }}>Aucun avis pour l'instant</p>
         </div>
       ) : (
-        <div style={{ background: "#fff", borderRadius: "8px", overflow: "hidden", border: "1px solid #e5e5e5" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <div className="pro-table-wrap">
+          <table className="pro-table">
             <thead>
-              <tr style={{ background: "#f5f5f5", borderBottom: "1px solid #e5e5e5" }}>
-                <th style={th}>Note</th>
-                <th style={th}>Commentaire</th>
-                <th style={th}>Client</th>
-                <th style={th}>Produit</th>
-                <th style={th}>Date</th>
-                <th style={th}></th>
+              <tr>
+                <th>Produit</th>
+                <th>Client</th>
+                <th>Note</th>
+                <th>Commentaire</th>
+                <th>Date</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {reviews.map((r) => (
-                <tr key={r.id} style={{ borderBottom: "1px solid #f0f0f0" }}>
-                  <td style={cell}>
-                    <span style={{ color: "#f59e0b", fontWeight: 700 }}>
+                <tr key={r.id}>
+                  {/* Dashboards KIMOXA - TABLE-1 : systeme pro-table + data-label,
+                      identique aux autres tableaux admin. Colonne Produit placee
+                      en premier : elle sert de titre de carte sur mobile. */}
+                  <td className="cell-title">
+                    <span>
+                      <span className="cell-main">{r.product_name}</span>
+                      <span className="cell-muted" style={{ display: "block" }}>{r.shop_name}</span>
+                    </span>
+                  </td>
+                  <td data-label="Client">
+                    <span>
+                      <span className="cell-main">{r.buyer_name}</span>
+                      <span className="cell-muted" style={{ display: "block" }}>{r.buyer_email}</span>
+                    </span>
+                  </td>
+                  <td data-label="Note">
+                    <span style={{ color: "var(--gold-500, #f59e0b)", fontWeight: 700, whiteSpace: "nowrap" }} aria-label={`${Number(r.rating)} sur 5`}>
                       {"★".repeat(Number(r.rating))}{"☆".repeat(5 - Number(r.rating))}
                     </span>
                   </td>
-                  <td style={{ ...cell, maxWidth: 320 }}>{r.comment || "—"}</td>
-                  <td style={cell}>
-                    <div>{r.buyer_name}</div>
-                    <div style={{ fontSize: "12px", color: "#666" }}>{r.buyer_email}</div>
-                  </td>
-                  <td style={cell}>
-                    <div>{r.product_name}</div>
-                    <div style={{ fontSize: "12px", color: "#666" }}>{r.shop_name}</div>
-                  </td>
-                  <td style={{ ...cell, color: "#666", fontSize: "13px" }}>
+                  <td data-label="Commentaire" style={{ maxWidth: 320 }}>{r.comment || "—"}</td>
+                  <td className="cell-muted" data-label="Date">
                     {new Date(r.created_at).toLocaleDateString("fr-FR")}
                   </td>
-                  <td style={cell}>
+                  <td className="cell-actions" data-label="Action">
                     <button className="btn btn-danger" disabled={busyId === r.id} onClick={() => handleDelete(r.id)}>
                       {busyId === r.id ? "..." : "Supprimer"}
                     </button>
