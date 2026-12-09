@@ -21,6 +21,7 @@ CREATE TABLE users (
   nationality VARCHAR,
   country_of_residence VARCHAR,
   status TEXT NOT NULL DEFAULT 'active',
+  email_verified_at TIMESTAMP,
   token_version INTEGER NOT NULL DEFAULT 0,
   CONSTRAINT users_email_key UNIQUE (email),
   CONSTRAINT users_role_check CHECK (role IN ('buyer','vendor','admin'))
@@ -460,6 +461,18 @@ CREATE INDEX idx_password_reset_tokens_expires
   ON password_reset_tokens(expires_at);
 CREATE INDEX idx_password_reset_tokens_hash
   ON password_reset_tokens(token_hash);
+
+CREATE TABLE email_verification_tokens (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash VARCHAR(128) NOT NULL,
+  expires_at TIMESTAMP NOT NULL,
+  used_at TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_email_verification_tokens_user ON email_verification_tokens(user_id);
+CREATE INDEX idx_email_verification_tokens_hash ON email_verification_tokens(token_hash);
+CREATE INDEX idx_email_verification_tokens_expires ON email_verification_tokens(expires_at);
 
 -- ---------- NOTIFICATIONS ----------
 CREATE TABLE notifications (

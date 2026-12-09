@@ -51,6 +51,12 @@ jobs:
         run: npm install --global npm@10.9.2
       - run: npm ci
 
+      # Migration e-mail uniquement sur la branche Neon CI vérifiée par son ID.
+      - name: Prepare isolated Neon E2E database
+        run: node scripts/prepare-e2e-database.mjs
+        env:
+          DATABASE_URL: ${{ secrets.E2E_DATABASE_URL }}
+
       - name: Run ESLint
         run: npm run lint
 
@@ -86,6 +92,9 @@ jobs:
           # Clés factices ; la suite E2E utilise exclusivement le provider sandbox.
           LIGDICASH_API_KEY: ci-test-key
           LIGDICASH_API_TOKEN: ci-test-token
+          LIGDICASH_API_USER: ci-test-user
+          LIGDICASH_MODE: test
+          LIGDICASH_WEBHOOK_SECRET: ci-test-secret-webhook
 
           # OAuth Google (dummy en CI)
           GOOGLE_CLIENT_ID: ci-test-google-client-id

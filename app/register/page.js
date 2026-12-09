@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, useEffect } from "react";
+import { Suspense, useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import KimoxaLogo from "@/app/components/KimoxaLogo";
@@ -56,6 +56,7 @@ function RegisterForm() {
   const [categories, setCategories] = useState([]);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
 
   const pwdStrength = getPasswordStrength(password);
   const pwdMatch = password && confirmPassword && password === confirmPassword;
@@ -72,28 +73,44 @@ function RegisterForm() {
 
   async function handleSubmit(e) {
     e.preventDefault();
+
+    // Verrou synchrone : empêche deux POST si le formulaire est soumis
+    // deux fois avant que React ait pu réafficher le bouton désactivé.
+    if (submittingRef.current) return;
+
     setError("");
     if (!agreeTerms) { setError("Vous devez accepter les conditions d'utilisation."); return; }
     if (password.length < 8) { setError("Le mot de passe doit contenir au moins 8 caractères."); return; }
     if (password !== confirmPassword) { setError("Les deux mots de passe ne correspondent pas."); return; }
     if (role === "vendor" && !shopName.trim()) { setError("Le nom de la boutique est requis."); return; }
 
+    submittingRef.current = true;
     setSubmitting(true);
-    const res = await fetch("/api/auth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        firstName, lastName, email, password, confirmPassword, phone, role,
-        dateOfBirth, nationalityCode, countryOfResidenceCode, agreeTerms,
-        shopName: role === "vendor" ? shopName : undefined,
-        mainCategoryId: role === "vendor" && mainCategoryId ? Number(mainCategoryId) : undefined,
-        city: role === "vendor" ? city : undefined,
-      }),
-    });
-    const data = await res.json();
-    setSubmitting(false);
-    if (!res.ok) { setError(data.error || "Erreur lors de l'inscription."); return; }
-    router.push(role === "vendor" ? "/vendor/dashboard" : "/");
+
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          firstName, lastName, email, password, confirmPassword, phone, role,
+          dateOfBirth, nationalityCode, countryOfResidenceCode, agreeTerms,
+          shopName: role === "vendor" ? shopName : undefined,
+          mainCategoryId: role === "vendor" && mainCategoryId ? Number(mainCategoryId) : undefined,
+          city: role === "vendor" ? city : undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Erreur lors de l'inscription.");
+        return;
+      }
+      router.push("/verifier-email?statut=attente");
+    } catch {
+      setError("Impossible de contacter le serveur. Vérifiez votre connexion puis réessayez.");
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
   }
 
   const inputStyle = {

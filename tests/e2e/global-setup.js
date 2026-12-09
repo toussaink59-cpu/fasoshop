@@ -53,14 +53,21 @@ export default async function globalSetup() {
           user_id INTEGER NOT NULL,
           type TEXT NOT NULL,
           title TEXT NOT NULL,
+          body TEXT,
           message TEXT,
+          link TEXT,
+          data JSONB,
           read BOOLEAN DEFAULT FALSE,
+          read_at TIMESTAMPTZ,
           created_at TIMESTAMPTZ DEFAULT NOW()
         )
       `;
       
       await sql`ALTER TABLE notifications ADD COLUMN IF NOT EXISTS body TEXT`;
       await sql`ALTER TABLE notifications ADD COLUMN IF NOT EXISTS message TEXT`;
+      await sql`ALTER TABLE notifications ADD COLUMN IF NOT EXISTS link TEXT`;
+      await sql`ALTER TABLE notifications ADD COLUMN IF NOT EXISTS data JSONB`;
+      await sql`ALTER TABLE notifications ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ`;
       await sql`ALTER TABLE notifications ADD COLUMN IF NOT EXISTS read BOOLEAN DEFAULT FALSE`;
       console.log("[global-setup] ✓ Colonnes notifications OK");
       console.log("[global-setup] ✓ Table notifications OK");

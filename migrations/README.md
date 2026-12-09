@@ -95,6 +95,14 @@ Migration à appliquer et tester sur une branche Neon isolée avant la
 Production.
 
 
+## Migration 043 — vérification obligatoire de l'adresse e-mail
+
+`043_email_verification.sql` ajoute `users.email_verified_at` et la table `email_verification_tokens`. Les jetons sont stockés hachés, expirent après 24 heures et ne peuvent être consommés qu'une seule fois. Les inscriptions par mot de passe restent bloquées sur les pages et API privées jusqu'à la confirmation explicite. Les comptes existants sans date de vérification restent non vérifiés et doivent suivre le même parcours. Les comptes Google ne sont considérés vérifiés que si le fournisseur confirme `email_verified=true`.
+
+Le lien GET ne consomme pas le jeton : la confirmation effective se fait par POST explicite afin d'éviter qu'un scanner automatique d'e-mails ne valide le compte à la place de l'utilisateur.
+
+À appliquer après les migrations 040–042, sur une branche Neon isolée avant toute application en Production.
+
 ## Migration 044 — fenêtres PostgreSQL pour le rate-limit
 
 `044_postgres_rate_limit_windows.sql` crée les compteurs atomiques de fenêtres

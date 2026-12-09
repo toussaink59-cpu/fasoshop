@@ -101,6 +101,7 @@
 | 2026-08-11 | Expiration 15 min des pendings | migrations/002 |
 | 2026-08-11 | 1 vendeur = 1 boutique | migrations/003 |
 | 2026-08-11 | Suspensions temps réel + IDOR clos + audit log | Commits sécurité |
+| 2026-12-08 | Taux de commission officiel : 8 % sur les produits uniquement | Code serveur et PR de cohérence |
 
 ## 10. Définition du chiffre d'affaires dans les tableaux de bord
 

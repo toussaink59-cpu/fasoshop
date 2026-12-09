@@ -3,6 +3,7 @@ import { hash } from "bcryptjs";
 import sql from "@/lib/db";
 import { Resend } from "resend";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
+import { getSiteUrl } from "@/lib/siteUrl";
 
 const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
@@ -12,9 +13,7 @@ const FROM =
   process.env.EMAIL_FROM ||
   "Kimoxa <no-reply@kimoxa.com>";
 
-const BASE_URL =
-  process.env.NEXT_PUBLIC_APP_URL ||
-  "https://kimoxa.com";
+const BASE_URL = getSiteUrl();
 
 /**
  * POST /api/auth/forgot-password
