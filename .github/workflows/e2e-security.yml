@@ -57,6 +57,9 @@ jobs:
       - name: Test rules for dashboard revenue
         run: node --test tests/dashboard-revenue-rules.test.mjs
 
+      - name: Test sandbox secret is runtime-only
+        run: node --test tests/sandbox-auth.test.mjs
+
       - name: Run financial guard and rate-limit policy unit tests
         run: node --test tests/payment-financial-guards.test.mjs tests/rate-limit-policy.test.mjs
 
