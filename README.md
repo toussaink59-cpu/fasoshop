@@ -93,7 +93,7 @@ app/api/payments/[provider]/webhook/route.js
 
 ### État actuel
 
-- **Ligdicash** : adaptateur réel (`lib/payment/adapters/ligdicash.js`) avec webhook signé. À valider avec les identifiants `live` avant ouverture.
+- **Ligdicash** : adaptateur réel (`lib/payment/adapters/ligdicash.js`). Le callback n'est pas une preuve de paiement : le serveur confirme la transaction auprès de l'API officielle avant toute transition financière. À valider avec les identifiants `live` avant ouverture.
 - **CinetPay** : non branché (`lib/cinetpay.js` est un stub qui lève une erreur). À ne pas activer en production.
 - **Sandbox** : simulation de paiement réservée au développement et aux Preview explicitement autorisées ; interdite en production.
 - Taux de commission : **8 %** sur le prix des produits (voir `docs/finance.md`).
