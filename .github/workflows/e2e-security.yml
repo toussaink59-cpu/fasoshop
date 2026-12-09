@@ -19,9 +19,11 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: "npm"
 
+      - name: Pin npm version used by Vercel
+        run: npm install --global npm@10.9.2
       - run: npm ci
 
       - name: Versions des dépendances sensibles
@@ -42,10 +44,21 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: "npm"
 
+      - name: Pin npm version used by Vercel
+        run: npm install --global npm@10.9.2
       - run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Test rules for dashboard revenue
+        run: node --test tests/dashboard-revenue-rules.test.mjs
+
+      - name: Test sandbox secret is runtime-only
+        run: node --test tests/sandbox-auth.test.mjs
 
       - name: Run financial guard and rate-limit policy unit tests
         run: node --test tests/payment-financial-guards.test.mjs tests/rate-limit-policy.test.mjs

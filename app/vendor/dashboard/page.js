@@ -15,6 +15,7 @@
 // - ~350 objets de style inline déplacés dans app/dashboard.css
 // - tous les flux fonctionnels sont inchangés
 
+import DeltaBadge from "@/app/components/DeltaBadge";
 import { useState, useEffect, useCallback } from "react";
 import { useToast } from "@/lib/toast";
 import { useRouter } from "next/navigation";
@@ -587,9 +588,7 @@ export default function VendorDashboard() {
               <div className="kpi">
                 <div className="kpi-top">
                   <span className="kpi-icon"><WalletIcon size={22} /></span>
-                  <span className={`kpi-delta ${cockpitData.revenue.today_delta >= 0 ? "kpi-delta--up" : "kpi-delta--down"}`}>
-                    {cockpitData.revenue.today_delta >= 0 ? "▲" : "▼"} {Math.abs(cockpitData.revenue.today_delta)}%
-                  </span>
+                  <DeltaBadge delta={cockpitData.revenue.today_delta} baseline={cockpitData.revenue.yesterday} title="Comparé à hier" />
                 </div>
                 <div className="kpi-value">{fmt(cockpitData.revenue.today)} F</div>
                 <div className="kpi-label">Aujourd'hui</div>
@@ -597,9 +596,7 @@ export default function VendorDashboard() {
               <div className="kpi">
                 <div className="kpi-top">
                   <span className="kpi-icon"><BarChartIcon size={22} /></span>
-                  <span className={`kpi-delta ${cockpitData.revenue.week_delta >= 0 ? "kpi-delta--up" : "kpi-delta--down"}`}>
-                    {cockpitData.revenue.week_delta >= 0 ? "+" : ""}{cockpitData.revenue.week_delta}%
-                  </span>
+                  <DeltaBadge delta={cockpitData.revenue.week_delta} baseline={cockpitData.revenue.prev_week} title="7 derniers jours comparés aux 7 jours précédents" />
                 </div>
                 <div className="kpi-value">{fmt(cockpitData.revenue.week)} F</div>
                 <div className="kpi-label">Cette semaine</div>
@@ -607,9 +604,7 @@ export default function VendorDashboard() {
               <div className="kpi">
                 <div className="kpi-top">
                   <span className="kpi-icon"><ClockIcon size={22} /></span>
-                  <span className={`kpi-delta ${cockpitData.revenue.month_delta >= 0 ? "kpi-delta--up" : "kpi-delta--down"}`}>
-                    {cockpitData.revenue.month_delta >= 0 ? "+" : ""}{cockpitData.revenue.month_delta}%
-                  </span>
+                  <DeltaBadge delta={cockpitData.revenue.month_delta} baseline={cockpitData.revenue.prev_month} title="Mois en cours comparé au mois précédent complet" />
                 </div>
                 <div className="kpi-value">{fmt(cockpitData.revenue.month)} F</div>
                 <div className="kpi-label">Ce mois</div>
@@ -678,7 +673,12 @@ export default function VendorDashboard() {
         {/* ================= TOP PRODUITS ================= */}
         {cockpitData && cockpitData.topProducts.length > 0 && (
           <div className="dash-section">
-            <div className="dash-section-label">Top 3 produits du mois</div>
+            {/* MET-3 : le titre disait "Top 3" meme avec 1 seul produit vendu. */}
+            <div className="dash-section-label">
+              {cockpitData.topProducts.length === 1
+                ? "Produit le plus vendu du mois"
+                : `Top ${cockpitData.topProducts.length} produits du mois`}
+            </div>
             <div className="panel">
               <div className="panel-body">
                 {cockpitData.topProducts.map((p, i) => (

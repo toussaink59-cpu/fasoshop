@@ -101,3 +101,30 @@
 | 2026-08-11 | Expiration 15 min des pendings | migrations/002 |
 | 2026-08-11 | 1 vendeur = 1 boutique | migrations/003 |
 | 2026-08-11 | Suspensions temps réel + IDOR clos + audit log | Commits sécurité |
+
+## 10. Définition du chiffre d'affaires dans les tableaux de bord
+
+Les indicateurs de chiffre d'affaires ne mesurent pas les commandes créées ni les tentatives
+de paiement. Ils mesurent les ventes reconnues financièrement :
+
+- Une commande Mobile Money est comptabilisée uniquement lorsque
+  `payment_status = 'paid'` et que son statut opérationnel est
+  `paid`, `shipped` ou `delivered`.
+- Une ancienne commande à la livraison (`cod`) n'est comptabilisée qu'après
+  livraison (`delivered`). Cette exception concerne uniquement l'historique :
+  les nouvelles commandes COD sont interdites.
+- Une commande annulée, non payée ou une ligne de commission annulée
+  (`shop_commission_ledger.status = 'voided'`) est exclue.
+- Pour dater le chiffre d'affaires, les tableaux de bord utilisent
+  `orders.sequestre_at`, date de confirmation du paiement, avec repli sur
+  `orders.created_at` pour les commandes historiques dépourvues de cette date.
+- Le CA vendeur est calculé à partir des lignes du ledger de sa boutique,
+  selon les mêmes règles de paiement et d'exclusion des lignes annulées.
+- Le panier moyen admin utilise le même périmètre de commandes reconnues que
+  le chiffre d'affaires admin.
+- Après l'application de la migration `043_email_verification.sql`, les
+  nouveaux clients affichés dans les indicateurs admin sont limités aux
+  acheteurs dont `users.email_verified_at` est renseigné.
+
+Ces règles sont centralisées dans `lib/dashboard/revenue-rules.mjs` et
+couvertes par `tests/dashboard-revenue-rules.test.mjs`.

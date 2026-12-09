@@ -5,6 +5,7 @@
 // API inchangées : /api/auth/me · /api/admin/orders · /api/admin/shops
 //                  /api/admin/sponsorships · /api/admin/dashboard
 
+import DeltaBadge from "@/app/components/DeltaBadge";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -143,11 +144,11 @@ export default function AdminDashboard() {
               <div className="kpi">
                 <div className="kpi-top">
                   <span className="kpi-icon"><WalletIcon size={22} /></span>
-                  <span className={`kpi-delta ${cockpitData.revenue.week_delta >= 0 ? "kpi-delta--up" : "kpi-delta--down"}`}>
-                    {cockpitData.revenue.week_delta >= 0 ? "▲" : "▼"} {Math.abs(cockpitData.revenue.week_delta)}%
-                  </span>
+                  {/* MET-2 : valeur, libelle et badge portent maintenant sur la MEME
+                      periode (30 jours glissants vs les 30 jours precedents). */}
+                  <DeltaBadge delta={cockpitData.revenue.last30_delta} baseline={cockpitData.revenue.prev30} title="30 derniers jours comparés aux 30 jours précédents" />
                 </div>
-                <div className="kpi-value">{fmt(cockpitData.revenue.month)}</div>
+                <div className="kpi-value">{fmt(cockpitData.revenue.last30)}</div>
                 <div className="kpi-label">CA 30 jours (FCFA)</div>
                 <div className="kpi-sub">
                   <span>Auj. <strong>{fmt(cockpitData.revenue.today)}</strong></span>
@@ -176,7 +177,7 @@ export default function AdminDashboard() {
                 <div className="kpi-value">{orderStats ? fmt(orderStats.orders_today) : "—"}</div>
                 <div className="kpi-label">Commandes aujourd'hui</div>
                 <div className="kpi-sub">
-                  <span>Total période <strong>{orderStats ? fmt(orderStats.orders_total) : "—"}</strong></span>
+                  <span>Total depuis le début <strong>{orderStats ? fmt(orderStats.orders_total) : "—"}</strong></span>
                 </div>
               </div>
 
