@@ -1,0 +1,29 @@
+node_modules/
+.next/
+.env.local
+.env
+*.log
+.DS_Store
+*.patch
+
+# Sentry Config File
+.env.sentry-build-plugin
+.env.test
+body.json
+scripts/test-data.json
+
+# Playwright
+playwright-report/
+test-results/
+blob-report/
+
+# Fichiers env locaux (JAMAIS commités — secrets)
+.env.local
+.env.test.local
+.env.development.local
+.env.production.local
+
+# Artifacts locaux
+kimoxa-lot*-securite*.zip
+.vercel
+.env*
