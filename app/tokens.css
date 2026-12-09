@@ -118,6 +118,8 @@
   --ink-900: var(--surface-dark);
   --ink-800: #141b30;
   --ink-700: #2a3348;
+  --ink-600: var(--text-muted);
+  --navy-900: var(--surface-dark);
   --ink-500: #4a5468;
   --ink-400: var(--text-muted);
   --ink-300: var(--text-faint);
@@ -134,6 +136,8 @@
      Ancienne palette "gold"
      ------------------------------------------------------------------------ */
   --gold-600: #b28e25;
+  --gold-100: #fff4e6;
+  --gold-700: #8a6d1f;
   --gold-500: var(--gold);
   --gold-400: #e2c65c;
   --gold-300: #ecd478;
@@ -149,6 +153,7 @@
      Ancienne palette bissap
      ------------------------------------------------------------------------ */
   --bissap-600: var(--danger);
+  --bissap-700: #7a2030;
   --bissap-500: var(--danger);
   --bissap-100: var(--danger-soft);
   --bissap: var(--danger);
@@ -157,6 +162,7 @@
      Ancienne palette millet
      ------------------------------------------------------------------------ */
   --millet-600: var(--success);
+  --millet-700: #285431;
   --millet-500: var(--success);
   --millet-100: var(--success-soft);
   --millet: var(--success);

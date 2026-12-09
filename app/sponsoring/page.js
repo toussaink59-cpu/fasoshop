@@ -1,6 +1,7 @@
 ﻿import Link from "next/link";
 import SiteHeader from "@/app/components/SiteHeader";
 import Footer from "@/app/components/Footer";
+import PageReturnLink from "@/app/components/PageReturnLink";
 import { getCategoriesTree } from "@/lib/queries/categories";
 import { getCurrentUser } from "@/lib/session";
 import { SPONSOR_PACKS, formatFcfa } from "@/lib/sponsorship";
@@ -41,6 +42,7 @@ export default async function SponsoringPage() {
       <div className="woven-strip" />
 
       <div style={{ maxWidth: 900, margin: "0 auto", padding: "24px 16px 48px" }}>
+        <PageReturnLink />
         <div style={{ textAlign: "center", marginBottom: 32 }}>
           <p style={{ color: "var(--gold-600)", fontWeight: 700, letterSpacing: 2, textTransform: "uppercase", fontSize: "0.8rem", margin: 0 }}>Visibilité maximale</p>
           <h1 style={{ fontSize: "1.8rem", margin: "8px 0" }}>Mettez vos produits en première ligne</h1>

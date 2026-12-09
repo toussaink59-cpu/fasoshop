@@ -1,6 +1,7 @@
 import Footer from "@/app/components/Footer";
 import SiteHeader from "@/app/components/SiteHeader";
 import BottomNav from "@/app/components/BottomNav";
+import PageReturnLink from "@/app/components/PageReturnLink";
 import { getCurrentUser } from "@/lib/session";
 import { getCategoriesTree } from "@/lib/queries/categories";
 
@@ -39,6 +40,7 @@ export default async function FAQPage() {
       <SiteHeader initialUser={user} categories={categories} />
 
       <div className="content" style={{ maxWidth: 720, margin: "0 auto" }}>
+        <PageReturnLink />
         <div className="page-header">
           <h1>Questions fréquentes</h1>
         </div>

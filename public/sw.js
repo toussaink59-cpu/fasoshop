@@ -34,7 +34,6 @@ const PUBLIC_PAGES = [
   "/cgv",
   "/faq",
   "/retours",
-  "/nos-vendeurs",
   "/devenir-vendeur",
 ];
 

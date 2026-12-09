@@ -3,6 +3,7 @@ import Footer from "@/app/components/Footer";
 import { StoreIcon, WalletIcon, BarChartIcon, PercentIcon, EyeIcon, LockIcon, ShieldCheckIcon } from "@/app/components/Icons";
 import SiteHeader from "@/app/components/SiteHeader";
 import BottomNav from "@/app/components/BottomNav";
+import PageReturnLink from "@/app/components/PageReturnLink";
 import { getCurrentUser } from "@/lib/session";
 import { getCategoriesTree } from "@/lib/queries/categories";
 
@@ -21,6 +22,7 @@ export default async function DevenirVendeurPage() {
       <SiteHeader initialUser={user} categories={categories} />
 
       <div className="content">
+        <PageReturnLink />
         <div className="page-header">
           <h1>Vendez sur Kimoxa</h1>
           <p>Rejoignez les boutiques qui vendent déjà partout au Burkina Faso, sans frais d'inscription.</p>
