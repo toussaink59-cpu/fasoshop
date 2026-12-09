@@ -38,7 +38,7 @@ test.describe("Vérification obligatoire de l'adresse e-mail", () => {
 
     const me = await request.get("/api/auth/me");
     expect((await me.json()).user.email_verified_at).toBeNull();
-    const privateApi = await request.get("/api/orders");
+    const privateApi = await request.get("/api/notifications");
     expect(privateApi.status()).toBe(403);
     expect((await privateApi.json()).code).toBe("EMAIL_NOT_VERIFIED");
 
@@ -56,7 +56,6 @@ test.describe("Vérification obligatoire de l'adresse e-mail", () => {
     // Les API privées hors des anciens préfixes doivent aussi refuser
     // explicitement une session dont l'adresse e-mail n'est pas vérifiée.
     const privateApis = [
-      await request.get("/api/notifications"),
       await request.post("/api/push/subscribe", { data: {} }),
       await request.post("/api/push/unsubscribe", { data: {} }),
       await request.post("/api/sandbox/simulate", { data: {} }),

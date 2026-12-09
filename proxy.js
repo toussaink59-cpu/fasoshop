@@ -1,11 +1,12 @@
 // Proxy Node.js — protège les routes sensibles.
+// Next.js 16 exécute Proxy sur le runtime Node.js.
 //
 // Vérifie le JWT httpOnly ET le statut EN TEMPS RÉEL via la base de données.
 //
 // Une suspension est donc effective IMMÉDIATEMENT, même avec un ancien cookie.
 //
 // Important : ce Proxy utilise lib/auth -> lib/db -> postgres.js.
-// Next.js 16 exécute Proxy sur le runtime Node.js.
+// Il doit donc fonctionner sur le runtime Node.js et non Edge.
 
 import { NextResponse } from "next/server";
 
@@ -31,20 +32,26 @@ export async function proxy(request) {
   const isCartRoute = pathname.startsWith("/api/cart");
   const isPromosRoute = pathname.startsWith("/api/promos");
   const isAccountRoute = pathname.startsWith("/api/account");
+  const isNotificationsRoute = pathname === "/api/notifications";
+  const isPushSubscriptionRoute =
+    pathname === "/api/push/subscribe" || pathname === "/api/push/unsubscribe";
+  const isSandboxRoute = pathname.startsWith("/api/sandbox");
+  const protectedPageRoots = [
+    "/admin", "/vendor", "/orders", "/checkout", "/account",
+    "/profile", "/favorites", "/favoris", "/messages", "/notifications",
+    "/settings", "/addresses", "/sandbox-pay",
+  ];
+  const isProtectedPage = protectedPageRoots.some(
+    (root) => pathname === root || pathname.startsWith(root + "/")
+  );
+  const isProtectedApi =
+    isVendorRoute || isAdminRoute || isOrdersRoute || isAddressesRoute ||
+    isConversationsRoute || isFavoritesRoute || isCartRoute ||
+    isPromosRoute || isAccountRoute || isNotificationsRoute ||
+    isPushSubscriptionRoute || isSandboxRoute ||
+    (isProductsRoute && method !== "GET");
 
-  // Routes non concernées par le Proxy d'authentification.
-  if (
-    !isVendorRoute &&
-    !isAdminRoute &&
-    !isOrdersRoute &&
-    !isProductsRoute &&
-    !isAddressesRoute &&
-    !isConversationsRoute &&
-    !isFavoritesRoute &&
-    !isCartRoute &&
-    !isPromosRoute &&
-    !isAccountRoute
-  ) {
+  if (!isProtectedApi && !isProtectedPage && !(isProductsRoute && method === "GET")) {
     return NextResponse.next();
   }
 
@@ -58,9 +65,16 @@ export async function proxy(request) {
   cleanHeaders.delete("x-user-id");
   cleanHeaders.delete("x-user-role");
 
+  // La sandbox applique d'abord son contrôle de capability : sans cookie,
+  // elle doit conserver son 404 anti-énumération natif. Dès qu'un JWT valide
+  // existe, le contrôle central ci-dessous impose aussi l'e-mail vérifié.
+  if (isSandboxRoute && !token) {
+    return NextResponse.next({ request: { headers: cleanHeaders } });
+  }
+
   // Catalogue produits :
   // route publique, mais attache l'utilisateur si un JWT valide existe.
-  if (isProductsRoute) {
+  if (isProductsRoute && method === "GET") {
     if (!token) {
       return NextResponse.next({
         request: { headers: cleanHeaders },
@@ -85,12 +99,18 @@ export async function proxy(request) {
 
   // Authentification obligatoire.
   if (!token) {
+    if (isProtectedPage) {
+      return NextResponse.redirect(new URL("/login?next=" + encodeURIComponent(pathname), request.url));
+    }
     return NextResponse.json(AUTH_ERROR, { status: 401 });
   }
 
   const payload = await verifyToken(token);
 
   if (!payload) {
+    if (isProtectedPage) {
+      return NextResponse.redirect(new URL("/login?next=" + encodeURIComponent(pathname), request.url));
+    }
     return NextResponse.json(AUTH_ERROR, { status: 401 });
   }
 
@@ -138,6 +158,16 @@ export async function proxy(request) {
 
   if (!st) {
     return NextResponse.json(AUTH_ERROR, { status: 403 });
+  }
+
+  if (!st.email_verified_at) {
+    if (isProtectedPage) {
+      return NextResponse.redirect(new URL("/verifier-email?statut=attente", request.url));
+    }
+    return NextResponse.json(
+      { error: "Adresse e-mail non vérifiée.", code: "EMAIL_NOT_VERIFIED" },
+      { status: 403 }
+    );
   }
 
   // Session invalidée par un reset de mot de passe ou rotation
@@ -209,5 +239,22 @@ export const config = {
     "/api/cart/:path*",
     "/api/promos/:path*",
     "/api/account/:path*",
+    "/api/notifications/:path*",
+    "/api/push/subscribe",
+    "/api/push/unsubscribe",
+    "/api/sandbox/:path*",
+    "/admin/:path*",
+    "/vendor/:path*",
+    "/orders/:path*",
+    "/checkout/:path*",
+    "/account/:path*",
+    "/profile/:path*",
+    "/favorites/:path*",
+    "/messages/:path*",
+    "/notifications/:path*",
+    "/settings/:path*",
+    "/addresses/:path*",
+    "/favoris/:path*",
+    "/sandbox-pay/:path*",
   ],
 };
