@@ -1,8 +1,8 @@
 -- =====================================================
 -- KIMOXA — schema.sql : SOURCE DE VÉRITÉ
--- Consolidé le 2026-09-22 à partir de Neon + migrations 001 à 038
+-- Consolidé le 2026-12-08 à partir de Neon + migrations 001 à 042
 -- + migration 001 intégrée (marquée [M001])
--- + migrations 002 à 038 intégrées selon l'état canonique du projet
+-- + migrations 002 à 042 intégrées selon l'état canonique du projet
 -- Règle : tout changement futur = fichier dans migrations/
 -- =====================================================
 
@@ -140,7 +140,7 @@ CREATE TABLE orders (
   created_at TIMESTAMP NOT NULL DEFAULT now(),
   shipping_address TEXT,
   phone VARCHAR,
-  payment_method VARCHAR NOT NULL DEFAULT 'cod',
+  payment_method VARCHAR NOT NULL DEFAULT 'mobile_money',
   delivery_fee NUMERIC NOT NULL DEFAULT 0,
   delivery_method TEXT NOT NULL DEFAULT 'delivery',
   fulfilled_by TEXT NOT NULL DEFAULT 'kimoxa',
@@ -156,6 +156,32 @@ CREATE TABLE orders (
   dispute_open BOOLEAN DEFAULT false,
   CONSTRAINT orders_status_check CHECK (status IN ('pending','paid','shipped','delivered','cancelled'))
 );
+
+-- Le trigger cible uniquement les nouvelles commandes et les changements
+-- explicites du moyen de paiement. Les commandes COD historiques peuvent
+-- continuer à être mises à jour pour leur traitement sans convertir l'historique.
+CREATE OR REPLACE FUNCTION enforce_orders_online_payment_method()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF NEW.payment_method IS DISTINCT FROM 'mobile_money' THEN
+    RAISE EXCEPTION
+      'Le paiement en ligne Mobile Money est obligatoire pour toute nouvelle commande.'
+      USING
+        ERRCODE = '23514',
+        CONSTRAINT = 'orders_payment_method_online_only';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER trg_orders_online_payment_method
+  BEFORE INSERT OR UPDATE OF payment_method
+  ON orders
+  FOR EACH ROW
+  EXECUTE FUNCTION enforce_orders_online_payment_method();
+
 CREATE INDEX idx_orders_buyer_id ON orders(buyer_id);
 CREATE INDEX idx_orders_status ON orders(status);
 CREATE INDEX idx_orders_created_at ON orders(created_at DESC);
@@ -172,7 +198,7 @@ CREATE TABLE order_items (
 CREATE INDEX idx_order_items_order_id ON order_items(order_id);
 CREATE INDEX idx_order_items_product_id ON order_items(product_id); -- [M001]
 
--- ---------- PAYMENTS (collecte CinetPay — Phase 3) ----------
+-- ---------- PAYMENTS (collecte Mobile Money) ----------
 CREATE TABLE payments (
   id SERIAL PRIMARY KEY,
   order_id INTEGER NOT NULL REFERENCES orders(id),
@@ -180,6 +206,9 @@ CREATE TABLE payments (
   transaction_id VARCHAR NOT NULL,
   status VARCHAR NOT NULL DEFAULT 'initiated',
   amount NUMERIC NOT NULL,
+  provider_token TEXT,
+  provider_last_checked_at TIMESTAMPTZ,
+  provider_reconciliation_paused_at TIMESTAMPTZ,
   raw_response JSONB,
   created_at TIMESTAMP NOT NULL DEFAULT now(),
   updated_at TIMESTAMP NOT NULL DEFAULT now(),
@@ -187,6 +216,12 @@ CREATE TABLE payments (
   CONSTRAINT payments_status_check CHECK (status IN ('initiated','success','failed'))
 );
 CREATE INDEX idx_payments_order_id ON payments(order_id);
+CREATE INDEX idx_payments_ligdicash_pending_reconcile
+  ON payments(provider_last_checked_at, created_at, id)
+  WHERE provider = 'ligdicash'
+    AND status = 'initiated'
+    AND provider_token IS NOT NULL
+    AND provider_reconciliation_paused_at IS NULL;
 
 -- ---------- PAYOUTS (DEPRECATED — remplacé par shop_commission_ledger, conservé pour historique) ----------
 CREATE TABLE payouts (
@@ -363,11 +398,24 @@ CREATE TABLE sponsorship_requests (
   shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
   status VARCHAR NOT NULL DEFAULT 'pending',
   admin_notes TEXT,
+  duration_days INTEGER NOT NULL DEFAULT 30,
+  price_fcfa INTEGER NOT NULL DEFAULT 2000,
+  payment_id TEXT,
+  provider_token TEXT,
+  provider_last_checked_at TIMESTAMPTZ,
+  provider_reconciliation_paused_at TIMESTAMPTZ,
   requested_at TIMESTAMP NOT NULL DEFAULT now(),
   reviewed_at TIMESTAMP,
   CONSTRAINT sponsorship_requests_status_check CHECK (status IN ('pending','approved','rejected'))
 );
 CREATE INDEX idx_sponsor_status ON sponsorship_requests(status); -- [M001]
+CREATE INDEX idx_sponsorship_requests_payment_id ON sponsorship_requests(payment_id) WHERE payment_id IS NOT NULL;
+CREATE INDEX idx_sponsorship_ligdicash_pending_reconcile
+  ON sponsorship_requests(provider_last_checked_at, requested_at, id)
+  WHERE status = 'pending'
+    AND payment_id IS NOT NULL
+    AND provider_token IS NOT NULL
+    AND provider_reconciliation_paused_at IS NULL;
 
 -- ---------- STOCK MOVEMENTS ----------
 CREATE TABLE stock_movements (
@@ -521,3 +569,15 @@ CREATE INDEX idx_promo_codes_code_active
   WHERE active = TRUE;
 CREATE INDEX idx_promo_codes_shop
   ON promo_codes(shop_id);
+
+-- ---------- RATE LIMIT WINDOWS (Preview/local non-production) ----------
+CREATE TABLE IF NOT EXISTS public.api_rate_limit_windows (
+  bucket_key TEXT PRIMARY KEY CHECK (length(bucket_key) = 64),
+  window_started_at TIMESTAMPTZ NOT NULL,
+  request_count INTEGER NOT NULL CHECK (request_count > 0),
+  window_expires_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_api_rate_limit_windows_expires_at
+  ON public.api_rate_limit_windows (window_expires_at);

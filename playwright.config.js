@@ -59,6 +59,13 @@ export default defineConfig({
       PAYMENT_PROVIDER:
         process.env.PAYMENT_PROVIDER || "sandbox",
 
+      // Sandbox autorisée uniquement dans ce serveur de test Playwright.
+      ALLOW_SANDBOX_SIMULATION:
+        process.env.ALLOW_SANDBOX_SIMULATION || "1",
+
+      CRON_SECRET:
+        process.env.CRON_SECRET || "ci-test-cron-secret",
+
       JWT_SECRET:
         process.env.JWT_SECRET || "ci-jwt-secret-e2e",
 
@@ -81,16 +88,8 @@ export default defineConfig({
         process.env.LIGDICASH_API_KEY ||
         "ci-e2e-default",
 
-      LIGDICASH_API_USER:
-        process.env.LIGDICASH_API_USER ||
-        "ci-e2e-default",
-
-      LIGDICASH_MODE:
-        process.env.LIGDICASH_MODE ||
-        "ci-e2e-default",
-
-      LIGDICASH_WEBHOOK_SECRET:
-        process.env.LIGDICASH_WEBHOOK_SECRET ||
+      LIGDICASH_API_TOKEN:
+        process.env.LIGDICASH_API_TOKEN ||
         "ci-e2e-default",
 
       PAYMENT_SANDBOX_SECRET:

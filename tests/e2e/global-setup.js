@@ -23,12 +23,29 @@ export default async function globalSetup() {
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_fee INTEGER DEFAULT 0`;
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS promo_code TEXT`;
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS promo_discount INTEGER DEFAULT 0`;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'pending'`;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ`;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS dispute_open BOOLEAN NOT NULL DEFAULT FALSE`;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS sequestre_at TIMESTAMPTZ`;
       console.log("[global-setup] ✓ Colonnes orders OK");
     } catch (e) {
       console.warn("[global-setup] ⚠ Migration orders:", e.message);
     }
 
-    // 2. Table notifications (avec catch)
+    // 2. Tokens de confirmation LigdiCash (sans modifier les données historiques).
+    try {
+      await sql`ALTER TABLE payments ADD COLUMN IF NOT EXISTS provider_token TEXT`;
+      await sql`ALTER TABLE sponsorship_requests ADD COLUMN IF NOT EXISTS duration_days INTEGER NOT NULL DEFAULT 30`;
+      await sql`ALTER TABLE sponsorship_requests ADD COLUMN IF NOT EXISTS price_fcfa INTEGER NOT NULL DEFAULT 2000`;
+      await sql`ALTER TABLE sponsorship_requests ADD COLUMN IF NOT EXISTS payment_id TEXT`;
+      await sql`ALTER TABLE sponsorship_requests ADD COLUMN IF NOT EXISTS provider_token TEXT`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_sponsorship_requests_payment_id ON sponsorship_requests(payment_id) WHERE payment_id IS NOT NULL`;
+      console.log("[global-setup] ✓ Colonnes et index LigdiCash OK");
+    } catch (e) {
+      console.warn("[global-setup] ⚠ Colonnes provider_token:", e.message);
+    }
+
+    // 3. Table notifications (avec catch)
     try {
       await sql`
         CREATE TABLE IF NOT EXISTS notifications (
@@ -51,7 +68,7 @@ export default async function globalSetup() {
       console.warn("[global-setup] ⚠ Table notifications:", e.message);
     }
 
-    // 3. Vérifier qu'il y a au moins un shop
+    // 4. Vérifier qu'il y a au moins un shop
     try {
       const [shopCount] = await sql`SELECT COUNT(*) as count FROM shops`;
       if (parseInt(shopCount.count) === 0) {
@@ -69,7 +86,7 @@ export default async function globalSetup() {
       console.warn("[global-setup] ⚠ Check shops:", e.message);
     }
 
-    // 4. Vérifier produit 1
+    // 5. Vérifier produit 1
     try {
       const [prod] = await sql`SELECT id, stock_quantity FROM products WHERE id = 1`;
       if (prod) {

@@ -15,7 +15,7 @@ async function main() {
       body: {
         items: [{ productId: 1, quantity: c.qty }],
         phone: '+22600000000',
-        paymentMethod: 'cod',
+        paymentMethod: 'mobile_money',
         deliveryMethod: 'pickup',
       },
     });

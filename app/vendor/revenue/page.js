@@ -216,9 +216,8 @@ export default function VendorRevenuePage() {
           }}>
             <BanknoteIcon size={16} style={{ flexShrink: 0, marginTop: 2 }} />
             <div>
-              <strong>Ventes à la livraison :</strong> {Number(revenue.codPending.amount).toLocaleString("fr-FR")} FCFA collectés en espèces auprès de vos clients.
-              Cette somme vous appartient déjà — la commission 8% est à reverser à Kimoxa.
-              Elle n'est donc pas incluse dans le reversement Mobile Money.
+              <strong>Anciennes ventes COD (historique) :</strong> {Number(revenue.codPending.amount).toLocaleString("fr-FR")} FCFA collectés avant l'obligation de paiement en ligne.
+              Ces montants restent affichés pour la traçabilité des ventes antérieures et ne concernent pas les nouvelles commandes.
             </div>
           </div>
         )}

@@ -3,12 +3,15 @@ import sql from "@/lib/db";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { getProvider } from "@/lib/payment/provider";
 import { getExistingPaymentAttemptState, isProviderInitiationFailureRetryable } from "@/lib/payment/financial-guards.mjs";
+import { cancelExpiredOrders } from "@/lib/queries/cancelExpiredOrders";
 
 // POST /api/orders/[id]/pay
 // Réserve une seule tentative active par commande avant tout appel réseau au fournisseur.
 export async function POST(request, { params }) {
   const userId = request.headers.get("x-user-id");
   const { id: orderId } = await params;
+  if (!userId) return Response.json({ error: "Non authentifié." }, { status: 401 });
+  await cancelExpiredOrders();
 
   const key = `pay:${userId}:${clientKey(request)}`;
   if (!(await rateLimit(key, { limit: 3, windowMs: 60_000 }))) {
@@ -27,10 +30,15 @@ export async function POST(request, { params }) {
     // donc pas de créer aveuglément une seconde session fournisseur.
     const reservation = await sql.begin(async (tx) => {
       const [order] = await tx`
-        SELECT id, buyer_id, total, status, payment_status, payment_method, phone, expires_at
-        FROM orders
-        WHERE id = ${orderId}
-        FOR UPDATE
+        SELECT
+          o.id, o.buyer_id, o.total, o.status, o.payment_status,
+          o.payment_method, o.phone, o.expires_at,
+          u.full_name AS buyer_full_name,
+          u.email AS buyer_email
+        FROM orders o
+        JOIN users u ON u.id = o.buyer_id
+        WHERE o.id = ${orderId}
+        FOR UPDATE OF o
       `;
 
       if (!order || String(order.buyer_id) !== String(userId)) {
@@ -90,7 +98,12 @@ export async function POST(request, { params }) {
         VALUES (${userId}, 'payment_initiated', 'payment', ${order.id}, ${clientKey(request)})
       `.catch(() => {});
 
-      return { payment, customerPhoneNumber: order.phone };
+      return {
+        payment,
+        customerPhoneNumber: order.phone,
+        customerFullName: order.buyer_full_name,
+        customerEmail: order.buyer_email,
+      };
     });
 
     if (reservation.error) {
@@ -102,6 +115,8 @@ export async function POST(request, { params }) {
 
     const payment = reservation.payment;
     const customerPhoneNumber = reservation.customerPhoneNumber;
+    const customerFullName = reservation.customerFullName;
+    const customerEmail = reservation.customerEmail;
     let initiation;
 
     try {
@@ -110,8 +125,11 @@ export async function POST(request, { params }) {
         amount: payment.amount,
         description: `Commande Kimoxa #${payment.order_id}`,
         customerPhoneNumber,
+        customerFullName,
+        customerEmail,
         notifyUrl: `${baseUrl}/api/payments/${providerName}/webhook`,
         returnUrl: `${baseUrl}/orders?paid=${payment.order_id}`,
+        cancelUrl: `${baseUrl}/orders?payment=cancelled&order=${payment.order_id}`,
         orderId: payment.order_id,
       });
 
@@ -147,9 +165,20 @@ export async function POST(request, { params }) {
       );
     }
 
+    const providerToken = initiation.providerData?.providerToken || null;
+    if (providerName === "ligdicash" && !providerToken) {
+      throw new Error("LigdiCash n'a pas retourné le token de confirmation requis.");
+    }
+
+    // Le token opaque est conservé dans sa colonne dédiée et exclu du JSON
+    // de diagnostic pour éviter sa diffusion via les vues de réponses brutes.
+    const safeProviderData = { ...(initiation.providerData || {}) };
+    delete safeProviderData.providerToken;
+
     await sql`
       UPDATE payments
-      SET raw_response = ${JSON.stringify(initiation.providerData || {})}::jsonb,
+      SET provider_token = ${providerToken},
+          raw_response = ${JSON.stringify(safeProviderData)}::jsonb,
           updated_at = NOW()
       WHERE id = ${payment.id} AND status = 'initiated'
     `;

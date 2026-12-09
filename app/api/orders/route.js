@@ -1,12 +1,12 @@
 export const runtime = "nodejs";
 import { sameOrigin } from "@/lib/csrf";
-import { createNotification } from "@/lib/notifications";
-import { sendMail, emailTemplates, sendLowStockAlert, sendNewOrderToVendor } from "@/lib/email";
 import { NextResponse } from "next/server";
 import sql from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { logger, generateRequestId } from "@/lib/logger";
+import { isSupportedOrderPaymentMethod } from "@/lib/payment/financial-guards.mjs";
+import { cancelExpiredOrders } from "@/lib/queries/cancelExpiredOrders";
 
 // Taux commercial officiel KIMOXA : 8 % sur les produits uniquement.
 // Il est fixé côté serveur et ne dépend jamais d'une variable modifiable
@@ -75,8 +75,10 @@ export async function POST(request) {
     return NextResponse.json({ error: "Format de numéro de téléphone invalide." }, { status: 400 });
   }
 
-  if (!["cod", "mobile_money"].includes(paymentMethod)) {
-    return NextResponse.json({ error: "Mode de paiement invalide" }, { status: 400 });
+  if (!isSupportedOrderPaymentMethod(paymentMethod)) {
+    return NextResponse.json({
+      error: "Le paiement en ligne Mobile Money est obligatoire pour toute nouvelle commande. Le paiement à la livraison n'est plus accepté.",
+    }, { status: 400 });
   }
 
   if (!["delivery", "pickup"].includes(deliveryMethod)) {
@@ -100,6 +102,9 @@ export async function POST(request) {
       );
     }
   }
+
+  // Libérer les commandes de paiement expirées avant de vérifier le stock.
+  await cancelExpiredOrders();
 
   // === Résolution des produits avec stock réel ===
   const products = await sql`
@@ -210,7 +215,6 @@ export async function POST(request) {
 
   // === Transaction atomique : commande + stock + ledger ===
   try {
-    const stockChanges = [];
     const result = await sql.begin(async (tx) => {
       // Validation promo DANS la transaction (anti-race)
       if (promo_code && String(promo_code).trim()) {
@@ -241,10 +245,11 @@ export async function POST(request) {
       // 1. Création commande
       const [newOrder] = await tx`
         INSERT INTO orders (buyer_id, shipping_address, phone, payment_method,
-                            total, subtotal, delivery_fee, status, delivery_method, fulfilled_by, promo_code, promo_discount)
+                            total, subtotal, delivery_fee, status, delivery_method, fulfilled_by, promo_code, promo_discount, expires_at)
         VALUES (${user.id}, ${shippingAddress || ""}, ${cleanPhone}, ${paymentMethod},
-                ${finalTotal}, ${subtotalProducts}, ${deliveryFee}, 'pending', ${deliveryMethod}, ${fulfilledBy}, ${validPromoCode}, ${promoDiscount})
-        RETURNING id, total, subtotal, delivery_fee, status
+                ${finalTotal}, ${subtotalProducts}, ${deliveryFee}, 'pending', ${deliveryMethod}, ${fulfilledBy}, ${validPromoCode}, ${promoDiscount},
+                NOW() + INTERVAL '15 minutes')
+        RETURNING id, total, subtotal, delivery_fee, status, expires_at
       `;
 
       // 2. Items + déstockage
@@ -276,9 +281,7 @@ export async function POST(request) {
         if (!upd) {
           throw new Error(`Stock insuffisant pour "${p.name}" (concurrence)`);
         }
-        const newStock = oldStock - item.quantity;
-        p.stock_quantity = newStock;
-        stockChanges.push({ product: p, oldStock, newStock });
+        p.stock_quantity = oldStock - item.quantity;
 
         if (!subtotalsByShop[p.shop_id]) subtotalsByShop[p.shop_id] = 0;
         subtotalsByShop[p.shop_id] += lineTotal;
@@ -319,97 +322,9 @@ export async function POST(request) {
       return newOrder;
     });
 
-    // Email de confirmation de commande (non bloquant)
-    try {
-      const tpl = emailTemplates.orderConfirmation({
-        orderId: result.id,
-        total: result.total,
-        deliveryAddress: shippingAddress || "Retrait en boutique",
-      });
-      sendMail({ to: user.email, subject: tpl.subject, html: tpl.html })
-        .catch(e => console.error("[orderConfirmation] envoi echoue:", e));
-    } catch (e) {
-      console.error("[orderConfirmation] preparation echouee:", e);
-    }
-
-    // NOTIF: new_order - notifier chaque vendeur concerné par cette commande
-    try {
-      const shopRows = await sql`
-        SELECT p.shop_id, COALESCE(SUM(oi.quantity * oi.price_at_purchase), 0)::float AS shop_sub
-        FROM order_items oi
-        JOIN products p ON p.id = oi.product_id
-        WHERE oi.order_id = ${result.id}
-        GROUP BY p.shop_id
-      `;
-      for (const row of shopRows) {
-        const [shopRow] = await sql`SELECT vendor_id, name FROM shops WHERE id = ${row.shop_id} LIMIT 1`;
-        if (shopRow) {
-          await createNotification({
-            userId: shopRow.vendor_id,
-            type: 'order_new',
-            title: 'Nouvelle commande #' + result.id,
-            body: Number(row.shop_sub).toLocaleString('fr-FR') + ' FCFA a preparer (' + shopRow.name + ')',
-            link: '/vendor/orders',
-            data: { orderId: result.id, shopId: row.shop_id },
-          });
-        }
-      }
-    } catch (notifErr) {
-      console.error('[notif] new_order error:', notifErr.message);
-    }
-
-    // Notifications vendeurs : 1 email par boutique avec tous ses produits (non bloquant)
-    try {
-      const itemsByShop = {};
-      for (const sc of stockChanges) {
-        const shopId = sc.product.shop_id;
-        if (!itemsByShop[shopId]) {
-          itemsByShop[shopId] = {
-            vendorEmail: sc.product.vendor_email,
-            vendorName: sc.product.vendor_name,
-            shopName: sc.product.shop_name,
-            items: [],
-            subtotal: 0,
-          };
-        }
-        const qty = sc.oldStock - sc.newStock;
-        const lineTotal = Number(sc.product.price) * qty;
-        itemsByShop[shopId].items.push({
-          name: sc.product.name,
-          quantity: qty,
-          price: Number(sc.product.price),
-          lineTotal,
-        });
-        itemsByShop[shopId].subtotal += lineTotal;
-      }
-
-      Promise.all(
-        Object.values(itemsByShop).map(shop =>
-          sendNewOrderToVendor({
-            vendorEmail: shop.vendorEmail,
-            vendorName: shop.vendorName,
-            shopName: shop.shopName,
-            orderId: result.id,
-            items: shop.items,
-            subtotal: shop.subtotal,
-            deliveryMethod,
-            deliveryAddress: shippingAddress || null,
-          })
-        )
-      ).catch(e => console.error("[newOrderToVendor] envoi echoue:", e));
-    } catch (e) {
-      console.error("[newOrderToVendor] preparation echouee:", e);
-    }
-
-    // Envoi asynchrone des alertes stock bas (post-commit, ne bloque pas la réponse)
-    Promise.all(stockChanges.map(sc =>
-      sendLowStockAlert({
-        product: { name: sc.product.name, low_stock_threshold: sc.product.low_stock_threshold },
-        vendor: { email: sc.product.vendor_email, name: sc.product.vendor_name, shopName: sc.product.shop_name },
-        oldStock: sc.oldStock,
-        newStock: sc.newStock,
-      })
-    )).catch(e => console.error("[lowStock] Envoi post-commande echoue:", e));
+    // Aucune confirmation opérationnelle ni notification vendeur n'est envoyée
+    // ici : la commande est encore en attente du paiement. Le webhook fournisseur
+    // notifiera les boutiques uniquement après une confirmation signée et validée.
 
     logger.info("Order created", {
       route: "/api/orders",

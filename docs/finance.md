@@ -32,7 +32,29 @@
 | R6 | Un produit vendu ne peut JAMAIS être supprimé | DELETE stock/[id] → 409 + audit `delete_product_denied` |
 | R7 | Toute action financière ou sensible est tracée | `security_audit_log` + `payout_attempts` (idempotence) |
 | R8 | 1 vendeur = 1 boutique | Migration 003 (index unique) |
-| R9 | Commande pending non confirmée sous 24 h = annulée + stock restauré + vendeur notifié | Migration 002 + `cancelExpiredOrders.js` |
+| R9 | Commande pending > 15 min sans tentative fournisseur active ou ambiguë = annulée + stock restauré | Migration 002 + `cancelExpiredOrders.js` |
+
+| R10 | Toutes les nouvelles commandes et réservations doivent être payées en ligne avant confirmation/transmission vendeur | `payment_method = 'mobile_money'`, `payments.status = 'success'`, migration 040 |
+| R11 | Aucun vendeur ne voit ni ne prépare une commande avant confirmation du prestataire | `app/api/vendor/orders/route.js` + dispatch vendeur post-webhook |
+| R12 | Une tentative échouée ou ambiguë ne vaut jamais paiement encaissé | Confirmation serveur LigdiCash ou webhook signé du fournisseur + `payment_status` + `payments.status` |
+
+### Politique de paiement en ligne obligatoire
+
+- Les nouvelles commandes et réservations sont réglées intégralement par Mobile Money (Orange Money ou Moov Money).
+- Le paiement à la livraison et les règlements en espèces au vendeur ne sont plus proposés pour les nouvelles commandes.
+- La commande créée au checkout est un enregistrement temporaire en attente de paiement : le stock est réservé pendant 15 min pour éviter la survente, mais la commande n'est ni confirmée ni transmise au vendeur avant le webhook de succès du prestataire.
+- Une tentative `initiated`, une redirection, un retour navigateur ou un callback brut ne prouvent pas l'encaissement. Pour LigdiCash, seule la réponse de l'API `confirm`, appelée côté serveur avec le token enregistré à la création et après vérification de la référence et du montant, peut faire passer le paiement à `success`. Les fournisseurs à webhook signé doivent toujours faire vérifier la signature, la transaction et le montant.
+- En l'absence de tentative fournisseur active ou ambiguë, la commande expire après 15 min et le stock est restauré. Si une tentative fournisseur est `initiated`, le stock reste réservé jusqu'à un statut final confirmé : un statut LigdiCash `pending` n'est jamais assimilé à un échec.
+- Les anciennes commandes COD sont conservées en lecture historique. Elles ne doivent pas être transformées rétroactivement en commandes payées ni être réintégrées au flux des nouvelles commandes.
+- L'environnement Production ne doit pas utiliser l'endpoint de simulation Sandbox. Les simulations ne sont autorisées qu'en local ou sur une Preview Vercel de test explicitement activée.
+- L'activation Production reste conditionnée à l'intégration réelle et à la vérification du prestataire de paiement et de ses clés/webhooks.
+
+## Particularités LigdiCash
+
+- Le callback peut arriver en `application/json` et en `application/x-www-form-urlencoded` ; les deux notifications d'un même événement doivent être traitées de manière idempotente.
+- Le callback n'est jamais une preuve de paiement et n'est pas traité comme un webhook HMAC signé : KIMOXA retrouve le token enregistré à la création et appelle l'API serveur `checkout-invoice/confirm`.
+- Seuls les statuts confirmés `completed` et `notcompleted` sont définitifs. `pending` reste en attente et ne doit ni être converti en échec ni autoriser une nouvelle facture à l'aveugle.
+- `LIGDICASH_API_KEY` et `LIGDICASH_API_TOKEN` restent exclusivement dans les variables d'environnement serveur.
 
 ## 4. Cycle de vie de l'argent vendeur
 
@@ -48,7 +70,7 @@
 
 ## 6. Annulations & expirations
 
-- Commande `pending` > 24 h → `cancelled` automatique.
+- Commande `pending` > 15 min sans paiement fournisseur `initiated` ou `success` → `cancelled` automatique. Une tentative `initiated` ou ambiguë bloque l'expiration automatique, afin de ne pas libérer le stock alors qu'un paiement peut encore aboutir.
 - Effets : stock restauré (+ mouvement tracé), ledger et courier_payouts supprimés, email vendeur, audit `order_expired`.
 - Annulation manuelle avant paiement : mêmes effets (à implémenter si route dédiée).
 
@@ -62,7 +84,7 @@
 | `courier_payouts` | Argent des livreurs |
 | `admin_payout_transactions` | Preuve des payouts admin |
 | `payout_attempts` | Idempotence anti double-paiement |
-| `payments` | Collecte CinetPay (Phase 3C) |
+| `payments` | Tentatives de collecte Mobile Money (LigdiCash, CinetPay ou Sandbox de test) |
 
 ## 8. Contrôles de sécurité
 
@@ -76,6 +98,6 @@
 | Date | Décision | Trace |
 |---|---|---|
 | 2026-08-11 | Stabilisation base + index + unification MoMo | migrations/001 |
-| 2026-08-11 | Expiration 24 h des pendings | migrations/002 |
+| 2026-08-11 | Expiration 15 min des pendings | migrations/002 |
 | 2026-08-11 | 1 vendeur = 1 boutique | migrations/003 |
 | 2026-08-11 | Suspensions temps réel + IDOR clos + audit log | Commits sécurité |

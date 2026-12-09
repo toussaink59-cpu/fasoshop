@@ -7,7 +7,7 @@ import { getCategoriesTree } from "@/lib/queries/categories";
 const FAQS = [
   {
     q: "Comment payer ma commande ?",
-    a: "Vous pouvez régler via Mobile Money (Orange Money, Moov Money) une fois cette option activée, ou selon les modalités proposées au paiement.",
+    a: "Toutes les commandes et réservations doivent être payées en ligne par Mobile Money (Orange Money ou Moov Money). Le vendeur ne reçoit la commande qu'après confirmation du paiement. Le paiement à la livraison n'est pas disponible.",
   },
   {
     q: "Comment savoir si une boutique est fiable ?",

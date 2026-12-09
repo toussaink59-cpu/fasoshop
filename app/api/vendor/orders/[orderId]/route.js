@@ -3,7 +3,7 @@ import { createNotification } from "@/lib/notifications";
 import sql from "@/lib/db";
 import { requireVendor } from "@/lib/authHelpers";
 import { sendOrderShippedEmail } from "@/lib/email/orders";
-import { canShipOrder } from "@/lib/payment/financial-guards.mjs";
+import { canShipOrder, getVendorCancellationBlockReason } from "@/lib/payment/financial-guards.mjs";
 
 // PATCH /api/vendor/orders/:orderId
 // VENDEUR : peut passer preparation → shipped, ou preparation → cancelled.
@@ -43,12 +43,41 @@ export async function PATCH(request, { params }) {
 
       // 2) Commande existe et non annulée
       const [order] = await tx`
-        SELECT id, status, payment_method, payment_status FROM orders WHERE id = ${orderId} FOR UPDATE
+        SELECT id, status, payment_method, payment_status, promo_code FROM orders WHERE id = ${orderId} FOR UPDATE
       `;
       if (!order) return { error: "Commande introuvable.", status: 404 };
       if (order.status === "cancelled") return { error: "Commande annulée.", status: 400 };
 
-      if (status === "shipped" && order.payment_method === "mobile_money") {
+      // Une vente payée ou un paiement fournisseur encore en cours ne peut pas
+      // être annulé tant qu'un processus de remboursement sûr n'est pas disponible.
+      if (status === "cancelled") {
+        const paymentRows = await tx`
+          SELECT status
+          FROM payments
+          WHERE order_id = ${orderId}
+            AND status IN ('initiated', 'success')
+        `;
+        const cancellationBlockReason = getVendorCancellationBlockReason({
+          payment_status: order.payment_status,
+          hasSuccessfulPayment: paymentRows.some((payment) => payment.status === "success"),
+          hasInitiatedPayment: paymentRows.some((payment) => payment.status === "initiated"),
+        });
+
+        if (cancellationBlockReason === "payment_confirmed") {
+          return {
+            error: "Cette commande a déjà été payée. Son annulation vendeur est bloquée jusqu'à la disponibilité d'un processus de remboursement sécurisé. Contactez l'administration.",
+            status: 409,
+          };
+        }
+        if (cancellationBlockReason === "payment_in_progress") {
+          return {
+            error: "Un paiement Mobile Money est encore en cours. Attendez le statut final du prestataire avant toute annulation.",
+            status: 409,
+          };
+        }
+      }
+
+      if (status === "shipped") {
         const [successfulPayment] = await tx`
           SELECT id
           FROM payments
@@ -57,7 +86,7 @@ export async function PATCH(request, { params }) {
         `;
         if (!canShipOrder(order, Boolean(successfulPayment))) {
           return {
-            error: "Cette commande Mobile Money ne peut être expédiée qu'après confirmation du paiement.",
+            error: "Toute commande doit être intégralement payée en ligne avant son expédition.",
             status: 409,
           };
         }
@@ -128,6 +157,15 @@ export async function PATCH(request, { params }) {
           SET commission_amount = 0, payout_amount = 0, status = 'voided'
           WHERE order_id = ${orderId} AND shop_id = ${shop.id}
         `;
+
+        // Aucun paiement n'a été encaissé : supprimer le frais livreur réservé
+        // pour cette boutique avant paiement, sans toucher aux lignes déjà payées.
+        await tx`
+          DELETE FROM courier_payouts
+          WHERE order_id = ${orderId}
+            AND shop_id = ${shop.id}
+            AND status = 'due'
+        `;
       }
 
       // 7) Statut global commande (agrégat)
@@ -145,6 +183,13 @@ export async function PATCH(request, { params }) {
         await tx`UPDATE orders SET status = 'delivered' WHERE id = ${orderId}`;
       } else if (allCancelled) {
         await tx`UPDATE orders SET status = 'cancelled' WHERE id = ${orderId}`;
+        if (order.promo_code) {
+          await tx`
+            UPDATE promo_codes
+            SET used_count = GREATEST(used_count - 1, 0)
+            WHERE code = ${order.promo_code}
+          `;
+        }
       } else if (anyShipped && order.status === "paid") {
         await tx`UPDATE orders SET status = 'shipped' WHERE id = ${orderId}`;
       }

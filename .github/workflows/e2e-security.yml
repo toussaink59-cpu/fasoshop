@@ -47,8 +47,8 @@ jobs:
 
       - run: npm ci
 
-      - name: Run financial guard unit tests
-        run: node --test tests/payment-financial-guards.test.mjs
+      - name: Run financial guard and rate-limit policy unit tests
+        run: node --test tests/payment-financial-guards.test.mjs tests/rate-limit-policy.test.mjs
 
       - name: Install Playwright browsers
         run: npx playwright install chromium --with-deps
@@ -64,15 +64,15 @@ jobs:
 
           # Payment sandbox
           PAYMENT_PROVIDER: sandbox
+          ALLOW_SANDBOX_SIMULATION: "1"
           ALLOW_SANDBOX_IN_PROD: "1"
           PAYMENT_SANDBOX_SECRET: ci-test-secret-webhook
 
           # Webhooks
           CINETPAY_WEBHOOK_SECRET: ci-test-secret-webhook
-          LIGDICASH_WEBHOOK_SECRET: ci-test-secret-webhook
+          # Clés factices ; la suite E2E utilise exclusivement le provider sandbox.
           LIGDICASH_API_KEY: ci-test-key
-          LIGDICASH_API_USER: ci-test-user
-          LIGDICASH_MODE: test
+          LIGDICASH_API_TOKEN: ci-test-token
 
           # OAuth Google (dummy en CI)
           GOOGLE_CLIENT_ID: ci-test-google-client-id

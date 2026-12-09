@@ -80,7 +80,7 @@ describe("AUTH", () => {
 // ============== FINANCIAL TESTS (10) ==============
 
 describe("FINANCE", () => {
-  let orderCOD, orderMM;
+  let orderMM, orderToCancel;
   let buyerCookie, vendorACookie, vendorBCookie;
 
   test("setup : login des acteurs", async () => {
@@ -92,8 +92,8 @@ describe("FINANCE", () => {
     assert.ok(vendorBCookie, "Cookie vendorB manquant");
   });
 
-  test("FIN-1 : création commande COD + MM", async () => {
-    const { data: cod } = await api("/api/orders", {
+  test("FIN-1 : COD refusé et Mobile Money accepté pour créer une commande", async () => {
+    const cod = await api("/api/orders", {
       method: "POST", cookie: buyerCookie,
       body: {
         items: [{ productId: testData.productId, quantity: 1 }],
@@ -101,9 +101,9 @@ describe("FINANCE", () => {
         paymentMethod: "cod", deliveryMethod: "delivery",
       },
     });
-    orderCOD = cod.order.id;
+    assert.equal(cod.status, 400, "Le paiement à la livraison doit être refusé");
 
-    const { data: mm } = await api("/api/orders", {
+    const mm = await api("/api/orders", {
       method: "POST", cookie: buyerCookie,
       body: {
         items: [{ productId: testData.productId, quantity: 1 }],
@@ -111,75 +111,69 @@ describe("FINANCE", () => {
         paymentMethod: "mobile_money", deliveryMethod: "delivery",
       },
     });
-    orderMM = mm.order.id;
-
-    assert.ok(orderCOD && orderMM);
+    assert.equal(mm.status, 200, `Mobile Money doit créer une commande en attente (reçu ${mm.status})`);
+    orderMM = mm.data.order.id;
+    assert.ok(orderMM);
   });
 
-  test("FIN-2 : vendeur marque 'shipped' sur COD", async () => {
-    const { status } = await api(`/api/vendor/orders/${orderCOD}`, {
+  test("FIN-2 : vendeur ne peut pas expédier avant confirmation du paiement", async () => {
+    const { status } = await api(`/api/vendor/orders/${orderMM}`, {
       method: "PATCH", cookie: vendorACookie,
       body: { status: "shipped" },
     });
-    assert.equal(status, 200, `Vendeur doit pouvoir expédier (reçu ${status})`);
+    assert.equal(status, 409);
   });
 
   test("FIN-3 : vendeur ne peut PAS marquer 'delivered' = 400", async () => {
-    const { status } = await api(`/api/vendor/orders/${orderCOD}`, {
+    const { status } = await api(`/api/vendor/orders/${orderMM}`, {
       method: "PATCH", cookie: vendorACookie,
       body: { status: "delivered" },
     });
     assert.equal(status, 400);
   });
 
-  test("FIN-4 : vendeur ne peut pas 'cancel' après 'shipped' = 400", async () => {
-    const { status } = await api(`/api/vendor/orders/${orderCOD}`, {
-      method: "PATCH", cookie: vendorACookie,
-      body: { status: "cancelled" },
-    });
-    assert.equal(status, 400);
-  });
-
-  test("FIN-5 : client confirme COD → payout_status = cod_pending", async () => {
-    const { status, data } = await api(`/api/orders/${orderCOD}/confirm-receipt`, {
+  test("FIN-4 : un acheteur ne peut pas confirmer une livraison avant paiement", async () => {
+    const { status } = await api(`/api/orders/${orderMM}/confirm-receipt`, {
       method: "POST", cookie: buyerCookie,
       body: { shopId: testData.shopId },
     });
+    assert.equal(status, 409);
+  });
+
+  test("FIN-5 : une commande non payée n'est pas visible dans l'espace vendeur", async () => {
+    const { data, status } = await api("/api/vendor/orders", { cookie: vendorACookie });
     assert.equal(status, 200);
-    assert.equal(data.payoutReleased, false, "COD ne libère pas le payout");
+    assert.equal(
+      (data.items || []).some((item) => Number(item.order_id) === Number(orderMM)),
+      false,
+      "Une commande en attente de paiement ne doit pas être présentée au vendeur"
+    );
   });
 
-  test("FIN-6 : double confirmation idempotente", async () => {
-    const r1 = await api(`/api/orders/${orderCOD}/confirm-receipt`, {
-      method: "POST", cookie: buyerCookie,
-      body: { shopId: testData.shopId },
-    });
-    assert.equal(r1.status, 200);
-    assert.equal(r1.data.alreadyProcessed, true);
-  });
-
-  test("FIN-7 : client A ≠ commande B = 403", async () => {
-    const { status } = await api(`/api/orders/${orderCOD}/confirm-receipt`, {
+  test("FIN-6 : un vendeur ne peut pas confirmer la réception à la place de l'acheteur", async () => {
+    const { status } = await api(`/api/orders/${orderMM}/confirm-receipt`, {
       method: "POST", cookie: vendorBCookie,
       body: { shopId: testData.shopId },
     });
     assert.ok([401, 403].includes(status), `Attendu 401/403, reçu ${status}`);
   });
 
-  test("FIN-8 : MM marque shipped + client confirme → released", async () => {
-    await api(`/api/vendor/orders/${orderMM}`, {
-      method: "PATCH", cookie: vendorACookie,
-      body: { status: "shipped" },
-    });
-    const { status, data } = await api(`/api/orders/${orderMM}/confirm-receipt`, {
+  test("FIN-7 : une commande non payée peut être annulée avant toute tentative fournisseur", async () => {
+    const created = await api("/api/orders", {
       method: "POST", cookie: buyerCookie,
-      body: { shopId: testData.shopId },
+      body: {
+        items: [{ productId: testData.productId, quantity: 1 }],
+        shippingAddress: "Test", phone: "+22600000000",
+        paymentMethod: "mobile_money", deliveryMethod: "delivery",
+      },
     });
-    assert.equal(status, 200);
-    assert.equal(data.payoutReleased, true);
-  });
+    assert.equal(created.status, 200);
+    orderToCancel = created.data.order.id;
 
-  test("FIN-9 : historique tracé (via Neon SQL)", async () => {
-    assert.ok(orderCOD, "orderCOD doit exister");
+    const { status, data } = await api(`/api/vendor/orders/${orderToCancel}`, {
+      method: "PATCH", cookie: vendorACookie,
+      body: { status: "cancelled", reason: "Annulation avant paiement" },
+    });
+    assert.equal(status, 200, data?.error || "Annulation d'une commande impayée refusée");
   });
 });
