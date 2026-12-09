@@ -47,8 +47,8 @@ jobs:
 
       - run: npm ci
 
-      - name: Run financial guard unit tests
-        run: node --test tests/payment-financial-guards.test.mjs
+      - name: Run financial guard and rate-limit policy unit tests
+        run: node --test tests/payment-financial-guards.test.mjs tests/rate-limit-policy.test.mjs
 
       - name: Install Playwright browsers
         run: npx playwright install chromium --with-deps

@@ -569,3 +569,15 @@ CREATE INDEX idx_promo_codes_code_active
   WHERE active = TRUE;
 CREATE INDEX idx_promo_codes_shop
   ON promo_codes(shop_id);
+
+-- ---------- RATE LIMIT WINDOWS (Preview/local non-production) ----------
+CREATE TABLE IF NOT EXISTS public.api_rate_limit_windows (
+  bucket_key TEXT PRIMARY KEY CHECK (length(bucket_key) = 64),
+  window_started_at TIMESTAMPTZ NOT NULL,
+  request_count INTEGER NOT NULL CHECK (request_count > 0),
+  window_expires_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_api_rate_limit_windows_expires_at
+  ON public.api_rate_limit_windows (window_expires_at);

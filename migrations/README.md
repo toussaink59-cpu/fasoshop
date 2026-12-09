@@ -93,3 +93,20 @@ protégées par `CRON_SECRET`. La tâche est sans effet tant que
 
 Migration à appliquer et tester sur une branche Neon isolée avant la
 Production.
+
+
+## Migration 044 — fenêtres PostgreSQL pour le rate-limit
+
+`044_postgres_rate_limit_windows.sql` crée les compteurs atomiques de fenêtres
+de limitation dans PostgreSQL. Chaque clé est stockée sous forme d'empreinte
+SHA-256 ; les adresses IP, e-mails et identifiants bruts ne sont pas conservés
+dans cette table.
+
+Ce backend est opt-in via `RATE_LIMIT_STORAGE=postgres`, uniquement sur une
+Preview Vercel isolée ou en développement local non-production. En Production,
+Upstash Redis reste le backend obligatoire. Une erreur PostgreSQL en mode
+explicitement activé bloque la requête (fail-closed), sans repli vers une
+mémoire locale non partagée.
+
+La migration a été appliquée et testée sur une branche Neon Preview isolée ;
+ne pas l'appliquer directement sur la branche Neon Production.
