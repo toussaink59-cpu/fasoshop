@@ -5316,7 +5316,7 @@ select, input { max-width: 100%; box-sizing: border-box; }
 .invoice-table tr { display: table-row !important; }
 .invoice-table th, .invoice-table td { display: table-cell !important; padding: 10px 8px !important; }
 .invoice-table th::before, .invoice-table td::before { content: none !important; }
-/* ===== BLOCS GAINS (vendeur + admin) — escrow 5,5% ===== */
+/* ===== BLOCS GAINS (vendeur + admin) — escrow 8 % ===== */
 .vendor-earnings-block {
   background: #fff;
   border: 1px solid var(--border);

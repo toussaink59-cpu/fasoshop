@@ -71,7 +71,7 @@ export async function POST(request) {
 
     // Récupérer l'utilisateur depuis la base de données
     const [user] = await sql`
-      SELECT id, email, full_name, password_hash, role, status, token_version
+      SELECT id, email, full_name, password_hash, role, status, token_version, email_verified_at
       FROM users
       WHERE email = ${cleanEmail}
     `;
@@ -145,6 +145,7 @@ export async function POST(request) {
     // Créer la réponse avec cookie sécurisé (NextResponse = seul à avoir .cookies)
     const response = NextResponse.json({
       success: true,
+      emailVerified: Boolean(user.email_verified_at),
       user: {
         id: user.id,
         email: user.email,

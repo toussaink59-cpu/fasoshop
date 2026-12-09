@@ -5,6 +5,7 @@ import {
   getExistingPaymentAttemptState,
   getSuccessfulPaymentOrderOutcome,
   getVendorCancellationBlockReason,
+  isSupportedOrderPaymentMethod,
   normalizeMobileMoneyProvider,
   normalizeProviderEventStatus,
   isProviderInitiationFailureRetryable,
@@ -49,10 +50,10 @@ test("une commande Mobile Money payée exige aussi une transaction réussie", ()
   assert.equal(canShipOrder(order, true), true);
 });
 
-test("une commande à paiement à la livraison ne peut pas être expédiée", () => {
+test("une ancienne commande à paiement à la livraison reste expédiable", () => {
   assert.equal(
     canShipOrder({ status: "pending", payment_method: "cod", payment_status: "pending" }, false),
-    false
+    true
   );
 });
 
@@ -355,3 +356,10 @@ test("LigdiCash garde une transaction en attente tant que la confirmation API re
   assert.equal(result.amount, 2500);
 });
 
+
+
+test("seul Mobile Money est accepté pour les nouvelles commandes", () => {
+  assert.equal(isSupportedOrderPaymentMethod("mobile_money"), true);
+  assert.equal(isSupportedOrderPaymentMethod("cod"), false);
+  assert.equal(isSupportedOrderPaymentMethod("COD"), false);
+});

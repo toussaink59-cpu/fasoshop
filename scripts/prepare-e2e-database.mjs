@@ -1,0 +1,57 @@
+import fs from "node:fs";
+import postgres from "postgres";
+
+// Préparation CI strictement limitée à la branche Neon dédiée aux tests.
+// Ne jamais remplacer cet identifiant par celui de Production.
+const EXPECTED_BRANCH_ID = "br-plain-dawn-ab04q0h1";
+const LEGACY_MIGRATION_FILE = "041_email_verification.sql";
+const MIGRATION_FILE = "043_email_verification.sql";
+const url = process.env.DATABASE_URL;
+if (!url) throw new Error("DATABASE_URL absent : préparation E2E annulée.");
+
+const db = postgres(url, { max: 1, ssl: "require", connect_timeout: 15 });
+try {
+  const identity = await db.unsafe(
+    "SELECT current_setting('neon.branch_id', true) AS branch_id"
+  );
+  if (identity[0]?.branch_id !== EXPECTED_BRANCH_ID) {
+    throw new Error("Cible Neon refusée : la CI doit utiliser exclusivement la branche ci-tests.");
+  }
+
+  await db.unsafe(
+    "CREATE TABLE IF NOT EXISTS schema_migrations (filename TEXT PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT NOW())"
+  );
+
+  await db.begin(async (tx) => {
+    // Retire l’ancien nom 041 (collision avec la migration LigdiCash).
+    await tx.unsafe("DELETE FROM schema_migrations WHERE filename = $1", [LEGACY_MIGRATION_FILE]);
+    const applied = await tx.unsafe(
+      "SELECT filename FROM schema_migrations WHERE filename = $1",
+      [MIGRATION_FILE]
+    );
+    if (applied.length === 0) {
+      const migrationSql = fs.readFileSync(
+        new URL("../migrations/" + MIGRATION_FILE, import.meta.url),
+        "utf8"
+      );
+      await tx.unsafe(migrationSql);
+      await tx.unsafe("INSERT INTO schema_migrations (filename) VALUES ($1)", [MIGRATION_FILE]);
+      console.log("[e2e-db] Migration e-mail appliquée :", MIGRATION_FILE);
+    } else {
+      console.log("[e2e-db] Migration e-mail déjà enregistrée :", MIGRATION_FILE);
+    }
+  });
+
+  const table = await db.unsafe(
+    "SELECT to_regclass('public.email_verification_tokens') AS token_table"
+  );
+  const column = await db.unsafe(
+    "SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'email_verified_at'"
+  );
+  if (!table[0]?.token_table || column.length === 0) {
+    throw new Error("Schéma e-mail incomplet après préparation E2E.");
+  }
+  console.log("[e2e-db] Schéma de vérification e-mail contrôlé.");
+} finally {
+  await db.end();
+}

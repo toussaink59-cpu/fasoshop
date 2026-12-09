@@ -62,6 +62,10 @@ export default function LoginPage() {
         setLoading(false);
         return;
       }
+      if (data.emailVerified === false) {
+        router.push("/verifier-email?statut=attente");
+        return;
+      }
       const meRes = await fetch("/api/auth/me");
       const me = await meRes.json();
       const role = me.user?.role;

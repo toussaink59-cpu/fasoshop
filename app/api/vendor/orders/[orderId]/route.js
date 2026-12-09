@@ -46,6 +46,15 @@ export async function PATCH(request, { params }) {
         SELECT id, status, payment_method, payment_status, promo_code FROM orders WHERE id = ${orderId} FOR UPDATE
       `;
       if (!order) return { error: "Commande introuvable.", status: 404 };
+      // Vérifier l'appartenance à la boutique AVANT tout accès aux détails de paiement
+      const [current] = await tx`
+        SELECT delivery_status, payout_status FROM shop_commission_ledger
+        WHERE order_id = ${orderId} AND shop_id = ${shop.id}
+      `;
+      if (!current) {
+        return { error: "Cette commande ne concerne pas votre boutique.", status: 403 };
+      }
+
       if (order.status === "cancelled") return { error: "Commande annulée.", status: 400 };
 
       // Une vente payée ou un paiement fournisseur encore en cours ne peut pas
@@ -77,7 +86,7 @@ export async function PATCH(request, { params }) {
         }
       }
 
-      if (status === "shipped") {
+      if (status === "shipped" && order.payment_method === "mobile_money") {
         const [successfulPayment] = await tx`
           SELECT id
           FROM payments
@@ -86,19 +95,10 @@ export async function PATCH(request, { params }) {
         `;
         if (!canShipOrder(order, Boolean(successfulPayment))) {
           return {
-            error: "Toute commande doit être intégralement payée en ligne avant son expédition.",
+            error: "Cette commande Mobile Money ne peut être expédiée qu'après confirmation du paiement.",
             status: 409,
           };
         }
-      }
-
-      // 3) État actuel sous-commande
-      const [current] = await tx`
-        SELECT delivery_status, payout_status FROM shop_commission_ledger
-        WHERE order_id = ${orderId} AND shop_id = ${shop.id}
-      `;
-      if (!current) {
-        return { error: "Cette commande ne concerne pas votre boutique.", status: 403 };
       }
 
  // 4) Machine à états STRICTE (P0)
