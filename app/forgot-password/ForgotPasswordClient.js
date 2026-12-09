@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import KimoxaLogo from "@/app/components/KimoxaLogo";
+import PageReturnLink from "@/app/components/PageReturnLink";
 import { LockIcon, ChevronLeftIcon, MailIcon, CheckCircleIcon } from "@/app/components/Icons";
 
 export default function ForgotPasswordClient() {
@@ -56,6 +57,8 @@ export default function ForgotPasswordClient() {
         padding: "40px 36px",
         boxShadow: "0 20px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04)",
       }}>
+        <PageReturnLink dark />
+
         <div style={{ textAlign: "center", marginBottom: 32 }}>
           <KimoxaLogo size={42} light />
         </div>
@@ -113,7 +116,7 @@ export default function ForgotPasswordClient() {
               <div style={{ position: "relative" }}>
                 <span style={{
                   position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)",
-                  color: "#52525b", display: "flex",
+                  color: "#71717a", display: "flex",
                 }}>
                   <MailIcon size={16} />
                 </span>
@@ -165,7 +168,7 @@ export default function ForgotPasswordClient() {
 
         <p style={{
           textAlign: "center", marginTop: 20,
-          fontSize: "0.75rem", color: "#52525b",
+          fontSize: "0.75rem", color: "#a1a1aa",
           display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
         }}>
           <LockIcon size={11} /> Lien sécurisé par token 256 bits
