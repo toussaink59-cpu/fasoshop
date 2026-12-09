@@ -45,6 +45,8 @@ export default defineConfig({
     url: "http://localhost:3001",
     reuseExistingServer: !process.env.CI,
     timeout: 300_000,
+    stdout: "pipe",
+    stderr: "pipe",
 
     env: {
       ALLOW_TEST_HELPERS: "1",
