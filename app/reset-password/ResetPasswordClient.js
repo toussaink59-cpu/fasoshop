@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import KimoxaLogo from "@/app/components/KimoxaLogo";
+import PageReturnLink from "@/app/components/PageReturnLink";
 import { LockIcon, CheckCircleIcon, XCircleIcon, EyeIcon, EyeOffIcon, ChevronRightIcon, ChevronLeftIcon, ClockIcon, ShieldXIcon } from "@/app/components/Icons";
 
 function getPasswordStrength(pwd) {
@@ -88,6 +89,8 @@ export default function ResetPasswordClient() {
         padding: "40px 36px",
         boxShadow: "0 20px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04)",
       }}>
+        <PageReturnLink dark />
+
         <div style={{ textAlign: "center", marginBottom: 28 }}>
           <KimoxaLogo size={42} light />
         </div>
@@ -278,7 +281,7 @@ export default function ResetPasswordClient() {
 
         <p style={{
           textAlign: "center", marginTop: 20,
-          fontSize: "0.75rem", color: "#52525b",
+          fontSize: "0.75rem", color: "#a1a1aa",
           display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
         }}>
           <LockIcon size={11} /> Mot de passe chiffré bcrypt
