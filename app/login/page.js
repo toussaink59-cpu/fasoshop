@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import KimoxaLogo from "@/app/components/KimoxaLogo";
+import PageReturnLink from "@/app/components/PageReturnLink";
 import { LockIcon, EyeIcon, EyeOffIcon, MailIcon } from "@/app/components/Icons";
 
 // Messages affichés quand /api/auth/google/callback redirige vers
@@ -95,6 +96,8 @@ export default function LoginPage() {
         padding: "40px 36px",
         boxShadow: "0 20px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04)",
       }}>
+        <PageReturnLink dark />
+
         <div style={{ textAlign: "center", marginBottom: 32, color: "#ffffff" }}>
           <KimoxaLogo size={42} light />
         </div>
@@ -164,7 +167,7 @@ export default function LoginPage() {
           alignItems: "center",
           gap: 12,
           margin: "24px 0",
-          color: "#52525b",
+          color: "#a1a1aa",
           fontSize: "0.8rem",
         }}>
           <div style={{ flex: 1, height: 1, background: "#27272a" }} />
@@ -186,7 +189,7 @@ export default function LoginPage() {
             <div style={{ position: "relative" }}>
               <span style={{
                 position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)",
-                color: "#52525b", display: "flex",
+                color: "#71717a", display: "flex",
               }}>
                 <MailIcon size={16} />
               </span>
@@ -233,7 +236,7 @@ export default function LoginPage() {
             <div style={{ position: "relative" }}>
               <span style={{
                 position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)",
-                color: "#52525b", display: "flex",
+                color: "#71717a", display: "flex",
               }}>
                 <LockIcon size={16} />
               </span>
@@ -324,7 +327,7 @@ export default function LoginPage() {
           textAlign: "center",
           marginTop: 20,
           fontSize: "0.75rem",
-          color: "#52525b",
+          color: "#a1a1aa",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
