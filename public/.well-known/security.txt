@@ -1,7 +1,0 @@
-Contact: mailto:bkuemde@gmail.com
-Expires: 2027-08-21T00:00:00.000Z
-Preferred-Languages: fr, en
-
-# Merci de signaler toute vulnerabilite de securite de maniere responsable.
-# Accuse de reception sous 5 jours ouvres.
-# (security@kimoxa.com prendra le relais des que le domaine sera actif.)

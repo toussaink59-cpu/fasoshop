@@ -47,6 +47,9 @@ jobs:
 
       - run: npm ci
 
+      - name: Run ESLint
+        run: npm run lint
+
       - name: Test rules for dashboard revenue
         run: node --test tests/dashboard-revenue-rules.test.mjs
 
