@@ -1,11 +1,11 @@
-// Middleware Node.js — protège les routes sensibles.
+// Proxy Node.js — protège les routes sensibles.
 //
 // Vérifie le JWT httpOnly ET le statut EN TEMPS RÉEL via la base de données.
 //
 // Une suspension est donc effective IMMÉDIATEMENT, même avec un ancien cookie.
 //
-// Important : ce middleware utilise lib/auth -> lib/db -> postgres.js.
-// Il doit donc fonctionner sur le runtime Node.js et non Edge.
+// Important : ce Proxy utilise lib/auth -> lib/db -> postgres.js.
+// Next.js 16 exécute Proxy sur le runtime Node.js.
 
 import { NextResponse } from "next/server";
 
@@ -17,7 +17,7 @@ const KYC_ERROR = {
   error: "Activez votre boutique avant d'accéder à cette page.",
 };
 
-export async function middleware(request) {
+export async function proxy(request) {
   const { pathname } = request.nextUrl;
   const method = request.method;
 
@@ -32,7 +32,7 @@ export async function middleware(request) {
   const isPromosRoute = pathname.startsWith("/api/promos");
   const isAccountRoute = pathname.startsWith("/api/account");
 
-  // Routes non concernées par le middleware d'authentification.
+  // Routes non concernées par le Proxy d'authentification.
   if (
     !isVendorRoute &&
     !isAdminRoute &&
@@ -198,11 +198,6 @@ export async function middleware(request) {
 }
 
 export const config = {
-  // ✅ Important :
-  // le middleware importe lib/auth -> lib/db -> postgres.js,
-  // donc il doit utiliser le runtime Node.js.
-  runtime: "nodejs",
-
   matcher: [
     "/api/vendor/:path*",
     "/api/admin/:path*",
