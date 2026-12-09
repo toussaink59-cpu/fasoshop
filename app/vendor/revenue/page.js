@@ -73,16 +73,13 @@ export default function VendorRevenuePage() {
 
   async function handleRequestPayout() {
     setRequestMsg({ type: "", text: "" });
-    if (!revenue?.disponible || revenue.disponible.amount < 1000) {
-      setRequestMsg({ type: "error", text: "Minimum 1 000 FCFA pour demander un reversement." });
-      return;
-    }
     setRequesting(true);
     try {
       const res = await fetch("/api/vendor/payout-requests", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: revenue.disponible.amount }),
+        // Le serveur recalcule et réserve le montant éligible depuis le ledger.
+        body: JSON.stringify({}),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erreur");
@@ -226,27 +223,32 @@ export default function VendorRevenuePage() {
           </div>
         )}
 
-        {isVerified && revenue.disponible?.amount >= 1000 && (
-          <div style={{ padding: "16px 18px", marginBottom: 20, background: "linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)", border: "1px solid #86efac", borderRadius: 12, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-            <div style={{ flex: 1, minWidth: 200 }}>
-              <div style={{ fontSize: "0.82rem", color: "#166534", fontWeight: 600, marginBottom: 2 }}>
-                <WalletIcon size={14} style={{ display: "inline", verticalAlign: "middle", marginRight: 4 }} />
-                Reversement disponible
-              </div>
-              <div style={{ fontSize: "0.78rem", color: "#166534" }}>
-                {Number(revenue.disponible.amount).toLocaleString("fr-FR")} FCFA → Mobile Money
-              </div>
+        <div style={{ padding: "16px 18px", marginBottom: 20, background: "#f8fafc", border: "1px solid var(--border)", borderRadius: 12, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <div style={{ fontSize: "0.82rem", color: "var(--ink-700)", fontWeight: 600, marginBottom: 2 }}>
+              <WalletIcon size={14} style={{ display: "inline", verticalAlign: "middle", marginRight: 4 }} />
+              Demande de retrait
             </div>
-            <button
-              onClick={handleRequestPayout}
-              disabled={requesting || !!revenue.pendingRequest?.count}
-              className="btn btn-primary"
-              style={{ padding: "10px 20px", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 8, opacity: (requesting || revenue.pendingRequest?.count) ? 0.6 : 1 }}
-            >
-              {requesting ? "Envoi..." : (revenue.pendingRequest?.count ? "Demande en cours" : (<>Demander reversement <ArrowUpRightIcon size={16} /></>))}
-            </button>
+            <div style={{ fontSize: "0.78rem", color: "var(--ink-500)" }}>
+              Solde éligible calculé par KIMOXA : {Number(revenue.disponible?.amount || 0).toLocaleString("fr-FR")} FCFA
+            </div>
+            <div style={{ fontSize: "0.75rem", color: "var(--ink-400)", marginTop: 4 }}>
+              Seules les ventes payées et livrées peuvent être retirées. Minimum : 1 000 FCFA.
+              {!isVerified ? " La boutique doit être vérifiée." : ""}
+              {isVerified && !revenue.payoutMethodConfigured ? " Configurez votre moyen de paiement." : ""}
+              {revenue.pendingRequest?.count ? " Une demande est déjà en cours de traitement." : ""}
+            </div>
           </div>
-        )}
+          <button
+            onClick={handleRequestPayout}
+            disabled={requesting || !isVerified || !revenue.payoutMethodConfigured || Number(revenue.disponible?.amount || 0) < 1000 || !!revenue.pendingRequest?.count}
+            className="btn btn-primary"
+            style={{ padding: "10px 20px", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 8 }}
+          >
+            {requesting ? "Envoi..." : revenue.pendingRequest?.count ? "Demande en cours" : "Demander un retrait"}
+            {!requesting && !revenue.pendingRequest?.count && <ArrowUpRightIcon size={16} />}
+          </button>
+        </div>
 
         {requestMsg.text && (
           <div style={{ padding: "10px 14px", marginBottom: 20, borderRadius: 8, background: requestMsg.type === "success" ? "#f0fdf4" : "#fef2f2", border: `1px solid ${requestMsg.type === "success" ? "#86efac" : "#fca5a5"}`, color: requestMsg.type === "success" ? "#166534" : "#991b1b", fontSize: "0.87rem" }}>

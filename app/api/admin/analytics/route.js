@@ -9,9 +9,12 @@ export async function GET(request) {
   if (guardError) return guardError;
 
   const dailyRows = await sql`
-    SELECT created_at::date AS day, COALESCE(SUM(gross_amount), 0)::float AS gross
-    FROM shop_commission_ledger
-    WHERE created_at >= CURRENT_DATE - INTERVAL '29 days'
+    SELECT l.created_at::date AS day, COALESCE(SUM(l.gross_amount), 0)::float AS gross
+    FROM shop_commission_ledger l
+    JOIN orders o ON o.id = l.order_id
+    WHERE l.created_at >= CURRENT_DATE - INTERVAL '29 days'
+      AND o.status <> 'cancelled'
+      AND l.delivery_status <> 'cancelled'
     GROUP BY day
     ORDER BY day
   `;
@@ -25,9 +28,12 @@ export async function GET(request) {
   }
 
   const monthlyRows = await sql`
-    SELECT date_trunc('month', created_at)::date AS month, COALESCE(SUM(gross_amount), 0)::float AS gross
-    FROM shop_commission_ledger
-    WHERE created_at >= date_trunc('month', CURRENT_DATE) - INTERVAL '5 months'
+    SELECT date_trunc('month', l.created_at)::date AS month, COALESCE(SUM(l.gross_amount), 0)::float AS gross
+    FROM shop_commission_ledger l
+    JOIN orders o ON o.id = l.order_id
+    WHERE l.created_at >= date_trunc('month', CURRENT_DATE) - INTERVAL '5 months'
+      AND o.status <> 'cancelled'
+      AND l.delivery_status <> 'cancelled'
     GROUP BY month
     ORDER BY month
   `;
@@ -58,8 +64,11 @@ export async function GET(request) {
            COALESCE(SUM(l.gross_amount), 0)::float AS revenue,
            COUNT(DISTINCT l.order_id)::int AS order_count
     FROM shop_commission_ledger l
+    JOIN orders o ON o.id = l.order_id
     JOIN shops s ON s.id = l.shop_id
     JOIN users u ON u.id = s.vendor_id
+    WHERE o.status <> 'cancelled'
+      AND l.delivery_status <> 'cancelled'
     GROUP BY s.name, u.full_name
     ORDER BY revenue DESC
     LIMIT 10
@@ -79,8 +88,11 @@ export async function GET(request) {
   `;
 
   const yearsRows = await sql`
-    SELECT DISTINCT EXTRACT(YEAR FROM created_at)::int AS year
-    FROM shop_commission_ledger
+    SELECT DISTINCT EXTRACT(YEAR FROM l.created_at)::int AS year
+    FROM shop_commission_ledger l
+    JOIN orders o ON o.id = l.order_id
+    WHERE o.status <> 'cancelled'
+      AND l.delivery_status <> 'cancelled'
     ORDER BY year DESC
   `;
   const availableYears = yearsRows.length > 0 ? yearsRows.map((r) => r.year) : [new Date().getFullYear()];

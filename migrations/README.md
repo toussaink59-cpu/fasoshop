@@ -24,3 +24,13 @@ pour connaître le schéma réel, pas la suite des fichiers de `migrations/`.
 3. Mettre à jour `db/schema.sql` en parallèle pour qu'il reste la référence exacte.
 4. Lancer `npm run db:migrate` en local (sur une branche Neon de test, jamais sur la prod directement).
 5. `node tests/cases/05-migration-drift.mjs` doit passer (vérifie la cohérence migrations ↔ schéma appliqué).
+
+
+## Migration 039 — sécurité des retraits et attribution livraison
+
+`039_server_authoritative_manual_payouts.sql` ajoute le lien entre chaque
+demande de retrait et les lignes du ledger réservées, ainsi que l'identification
+de la boutique pour les frais de livraison gérés par KIMOXA. Elle réconcilie
+également le statut de paiement des commandes à partir des paiements réussis.
+
+À appliquer sur une branche Neon de test avant la production.

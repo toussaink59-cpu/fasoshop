@@ -1,7 +1,7 @@
 import sql from "@/lib/db";
 import { isValidCronAuth } from "@/lib/cronAuth";
 
-// CRON horaire : expire les commandes NON payées > 24h (restock + annulation)
+// Cron quotidien (02:00 UTC) : expire les commandes non payées depuis plus de 24 h.
 export async function POST(request) {
   // Fail-closed + comparaison timing-safe (voir lib/cronAuth.js)
   if (!isValidCronAuth(request)) {
@@ -14,7 +14,12 @@ export async function POST(request) {
       const orders = await tx`
         SELECT id FROM orders
         WHERE status = 'pending'
+          AND payment_status <> 'paid'
           AND created_at < NOW() - INTERVAL '24 hours'
+          AND NOT EXISTS (
+            SELECT 1 FROM payments p
+            WHERE p.order_id = orders.id AND p.status = 'success'
+          )
       `;
 
       for (const o of orders) {
@@ -49,4 +54,8 @@ export async function POST(request) {
     console.error("[cron/expire-orders]", err);
     return Response.json({ error: "Erreur serveur." }, { status: 500 });
   }
+}
+
+export async function GET(request) {
+  return POST(request);
 }

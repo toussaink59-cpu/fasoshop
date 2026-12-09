@@ -5,6 +5,7 @@ import sql from "@/lib/db";
 import { getProvider } from "@/lib/payment/provider";
 import { sendMail, emailTemplates } from "@/lib/email";
 import { logger, generateRequestId } from "@/lib/logger";
+import { getSuccessfulPaymentOrderOutcome } from "@/lib/payment/financial-guards.mjs";
 
 export async function POST(request, { params }) {
   const requestId = generateRequestId();
@@ -110,6 +111,34 @@ export async function POST(request, { params }) {
       );
     }
 
+    const normalizedEventStatus = String(event.status || "").toLowerCase();
+    if (!["success", "failed"].includes(normalizedEventStatus)) {
+      logger.warn("Webhook ignored: unrecognized provider status", {
+        route: "/api/payments/" + providerName + "/webhook",
+        method: "POST",
+        request_id: requestId,
+        provider: providerName,
+        transaction_id: transactionId,
+        provider_status: String(event.status || "missing").slice(0, 80),
+        duration_ms: Date.now() - startTime,
+      });
+      return Response.json({
+        received: true,
+        ignored: true,
+        reason: "unrecognized_provider_status",
+      });
+    }
+
+    // Un échec fournisseur ne doit jamais activer un sponsoring.
+    // La demande reste en attente d'une éventuelle nouvelle tentative.
+    if (transactionId.startsWith("KMX-SPONSOR-") && normalizedEventStatus !== "success") {
+      return Response.json({
+        received: true,
+        status: "failed",
+        ignored: true,
+      });
+    }
+
     // =========================================================
     // 5. Validation stricte du montant
     //
@@ -135,6 +164,9 @@ export async function POST(request, { params }) {
     // =========================================================
 
     if (transactionId.startsWith("KMX-SPONSOR-")) {
+      if (normalizedEventStatus !== "success") {
+        return Response.json({ received: true, ignored: true, status: "failed" });
+      }
       const match = transactionId.match(
         /^KMX-SPONSOR-(\d+)-/
       );
@@ -433,6 +465,30 @@ export async function POST(request, { params }) {
         // SELECT + FOR UPDATE + UPDATE = MÊME TRANSACTION
         // ---------------------------------------------------
 
+        // Lire d'abord l'order_id sans verrou, puis verrouiller la commande
+        // avant le paiement. Toutes les routes financières utilisent cet ordre
+        // (commande -> paiement) pour éviter les interblocages.
+        const [paymentReference] = await tx`
+          SELECT order_id
+          FROM payments
+          WHERE transaction_id = ${transactionId}
+        `;
+
+        if (!paymentReference) {
+          return { type: "not_found" };
+        }
+
+        const [order] = await tx`
+          SELECT id, status, payment_status
+          FROM orders
+          WHERE id = ${paymentReference.order_id}
+          FOR UPDATE
+        `;
+
+        if (!order) {
+          return { type: "not_found" };
+        }
+
         const [payment] = await tx`
           SELECT
             id,
@@ -445,11 +501,8 @@ export async function POST(request, { params }) {
           FOR UPDATE
         `;
 
-        // Transaction inconnue
         if (!payment) {
-          return {
-            type: "not_found",
-          };
+          return { type: "not_found" };
         }
 
         // ---------------------------------------------------
@@ -635,14 +688,30 @@ export async function POST(request, { params }) {
         // ---------------------------------------------------
 
         if (newStatus === "success") {
+          const orderOutcome = getSuccessfulPaymentOrderOutcome(order.status);
+
+          // Le statut financier reflète le paiement réellement reçu.
+          // Une commande annulée (ou déjà engagée dans un autre état) reste
+          // dans son état opérationnel et n'est jamais réactivée ici.
           await tx`
             UPDATE orders
-            SET status = 'paid'
+            SET
+              payment_status = 'paid',
+              status = CASE WHEN status = 'pending' THEN 'paid' ELSE status END,
+              sequestre_at = CASE
+                WHEN status = 'pending' THEN COALESCE(sequestre_at, NOW())
+                ELSE sequestre_at
+              END
             WHERE id = ${payment.order_id}
-              AND status = 'pending'
           `;
 
-          // Audit dans la même transaction
+          const manualReview = orderOutcome !== "apply_payment";
+          const auditAction = orderOutcome === "manual_review_cancelled"
+            ? "payment_success_after_cancellation"
+            : manualReview
+              ? "payment_success_order_state_mismatch"
+              : "payment_success";
+
           await tx`
             INSERT INTO security_audit_log
               (
@@ -653,12 +722,21 @@ export async function POST(request, { params }) {
               )
             VALUES
               (
-                'payment_success',
+                ${auditAction},
                 'payment',
                 ${payment.id},
                 ${providerName}
               )
           `.catch(() => {});
+
+          if (manualReview) {
+            return {
+              type: "success_manual_review",
+              paymentId: payment.id,
+              orderId: payment.order_id,
+              reason: orderOutcome,
+            };
+          }
 
           return {
             type: "success",
@@ -783,6 +861,27 @@ export async function POST(request, { params }) {
         },
         { status: 400 }
       );
+    }
+
+    if (paymentResult.type === "success_manual_review") {
+      logger.warn("Successful payment requires manual order review", {
+        route: "/api/payments/" + providerName + "/webhook",
+        method: "POST",
+        request_id: requestId,
+        provider: providerName,
+        transaction_id: transactionId,
+        order_id: paymentResult.orderId,
+        reason: paymentResult.reason,
+        duration_ms: Date.now() - startTime,
+      });
+
+      // Le fournisseur reçoit un ACK afin d'éviter des retries sans fin.
+      // Aucun email de livraison, réactivation ou reversement n'est déclenché.
+      return Response.json({
+        received: true,
+        status: "success",
+        manualReviewRequired: true,
+      });
     }
 
     // =========================================================

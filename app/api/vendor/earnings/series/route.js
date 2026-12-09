@@ -34,7 +34,8 @@ export async function GET(request) {
     JOIN shop_commission_ledger scl ON scl.order_id = o.id
     WHERE scl.shop_id = ${shop.id}
       AND o.created_at >= NOW() - (${days} || ' days')::interval
-      AND o.status NOT IN ('cancelled')
+      AND o.status <> 'cancelled'
+      AND scl.delivery_status <> 'cancelled'
     GROUP BY DATE(o.created_at)
     ORDER BY date ASC
   `;

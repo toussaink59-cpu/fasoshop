@@ -24,6 +24,12 @@ jobs:
 
       - run: npm ci
 
+      - name: Versions des dépendances sensibles
+        run: npm ls --depth=0 next @sentry/nextjs sharp
+
+      # Échoue uniquement sur HIGH/CRITICAL pour éviter de bloquer sur des
+      # avertissements mineurs peu actionnables. Lecture seule : npm audit
+      # (sans --fix) ne modifie jamais le projet.
       - name: npm audit (high/critical uniquement)
         run: npm audit --audit-level=high
 
@@ -43,6 +49,9 @@ jobs:
 
       - name: Test rules for dashboard revenue
         run: node --test tests/dashboard-revenue-rules.test.mjs
+
+      - name: Run financial guard unit tests
+        run: node --test tests/payment-financial-guards.test.mjs
 
       - name: Install Playwright browsers
         run: npx playwright install chromium --with-deps

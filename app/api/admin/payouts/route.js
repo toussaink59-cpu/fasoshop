@@ -1,6 +1,5 @@
 import sql from "@/lib/db";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
-import { payoutMode } from "@/lib/payouts";
 import { adminGuard } from "@/lib/adminAuth";
 
 const MAX_RESULTS_PER_PAGE = 100;
@@ -46,14 +45,22 @@ export async function GET(request) {
       SELECT l.id, l.order_id, l.shop_id,
              s.name AS shop_name,
              s.mobile_money_number,
-             s.mobile_money_provider,
+             COALESCE(s.mobile_money_provider, s.mobile_money_operator) AS mobile_money_provider,
              v.full_name AS vendor_name, v.phone AS vendor_phone,
              l.gross_amount, l.commission_amount, l.payout_amount,
              l.payout_status, l.payout_released_at, l.payout_paid_at,
-             l.delivery_fee_amount
+             l.delivery_fee_amount, l.payout_request_id,
+             pr.status AS payout_request_status,
+             pr.amount AS payout_request_amount
       FROM shop_commission_ledger l
+      JOIN orders o ON o.id = l.order_id
       JOIN shops s ON s.id = l.shop_id
       JOIN users v ON v.id = s.vendor_id
+      LEFT JOIN payout_requests pr ON pr.id = l.payout_request_id
+      WHERE (l.payout_status IN ('held', 'paid')
+         OR (l.payout_status = 'released' AND l.payout_request_id IS NOT NULL))
+        AND o.status <> 'cancelled'
+        AND COALESCE(o.dispute_open, FALSE) = FALSE
       ORDER BY CASE l.payout_status WHEN 'released' THEN 0 WHEN 'held' THEN 1 ELSE 2 END,
                COALESCE(l.payout_released_at, l.payout_paid_at) DESC NULLS LAST
       LIMIT ${limit} OFFSET ${offset}
@@ -61,11 +68,23 @@ export async function GET(request) {
 
  // Payouts livreurs (argent de livraison Kimoxa)
     const couriers = await sql`
-      SELECT c.id, c.order_id, c.amount, c.status, c.paid_at, c.payment_reference,
-             o.shipping_address, o.fulfilled_by
+      SELECT c.id, c.order_id, c.shop_id, c.amount, c.status, c.paid_at, c.payment_reference,
+             o.shipping_address, o.fulfilled_by, s.name AS shop_name
       FROM courier_payouts c
       JOIN orders o ON o.id = c.order_id
-      WHERE o.fulfilled_by = 'kimoxa'
+      LEFT JOIN shops s ON s.id = c.shop_id
+      LEFT JOIN shop_commission_ledger l
+        ON c.shop_id IS NOT NULL
+       AND l.order_id = c.order_id
+       AND l.shop_id = c.shop_id
+      WHERE (l.delivery_status = 'delivered' OR (c.shop_id IS NULL AND o.status = 'delivered'))
+        AND o.payment_status = 'paid'
+        AND o.status <> 'cancelled'
+        AND COALESCE(o.dispute_open, FALSE) = FALSE
+        AND EXISTS (
+          SELECT 1 FROM payments p
+          WHERE p.order_id = o.id AND p.status = 'success'
+        )
       ORDER BY c.status ASC, c.created_at DESC
       LIMIT ${limit}
     `;
@@ -76,7 +95,7 @@ export async function GET(request) {
       VALUES (${userId}, 'view_payouts', 'payout', ${clientKey(request)})
     `.catch(() => {});
 
-    return Response.json({ payouts, couriers, limit, offset, payoutMode: payoutMode() });
+    return Response.json({ payouts, couriers, limit, offset, payoutMode: "manual" });
   } catch (err) {
     console.error("[admin/payouts GET]", err.message);
     return Response.json({ error: "Impossible de charger les payouts." }, { status: 500 });

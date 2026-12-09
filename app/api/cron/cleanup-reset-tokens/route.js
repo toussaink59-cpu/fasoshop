@@ -25,3 +25,7 @@ export async function POST(request) {
     return Response.json({ error: err.message }, { status: 500 });
   }
 }
+
+export async function GET(request) {
+  return POST(request);
+}
