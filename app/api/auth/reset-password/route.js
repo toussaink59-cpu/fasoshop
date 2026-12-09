@@ -103,7 +103,7 @@ export async function POST(request) {
       `;
  // token_version incrémenté ci-dessus : tous les JWT déjà émis pour
       // cet utilisateur deviennent invalides dès la prochaine requête
-      // (vérifié dans middleware.js via /api/internal/session-status).
+      // (vérifié dans proxy.js via /api/internal/session-status).
     });
 
     return Response.json({

@@ -4,7 +4,7 @@ import { sendMail, emailTemplates } from "@/lib/email";
 import { adminGuard } from "@/lib/adminAuth";
 
 // PATCH /api/admin/shops/[id]
-// Change le statut d'une boutique. Réservé aux admins (vérifié par middleware.js).
+// Change le statut d'une boutique. Réservé aux admins (vérifié par proxy.js).
 // body: { status: "active" | "suspended" | "pending" | "rejected", rejectionReason? }
 // Si status === "rejected", rejectionReason est requis.
 // Envoie une notification HTML au vendeur lors d'une validation ou d'un rejet.
