@@ -4,6 +4,7 @@ import { Suspense, useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import KimoxaLogo from "@/app/components/KimoxaLogo";
+import PageReturnLink from "@/app/components/PageReturnLink";
 import { COUNTRIES } from "@/lib/countries";
 import {
   ShoppingCartIcon, StoreIcon, LockIcon,
@@ -133,6 +134,8 @@ function RegisterForm() {
         padding: "36px 32px",
         boxShadow: "0 20px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04)",
       }}>
+        <PageReturnLink dark />
+
         <div style={{ textAlign: "center", marginBottom: 24, ["--ink-900"]: "#ffffff", ["--ink-800"]: "#ffffff" }}>
           <KimoxaLogo size={42} light />
         </div>
@@ -154,7 +157,7 @@ function RegisterForm() {
           Continuer avec Google
         </a>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "24px 0", color: "#52525b", fontSize: "0.8rem" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "24px 0", color: "#a1a1aa", fontSize: "0.8rem" }}>
           <div style={{ flex: 1, height: 1, background: "#27272a" }} />
           <span>ou créez un compte avec votre email</span>
           <div style={{ flex: 1, height: 1, background: "#27272a" }} />
@@ -212,7 +215,7 @@ function RegisterForm() {
           <div style={{ marginBottom: 12 }}>
             <label htmlFor="r-email" style={labelStyle}>Email *</label>
             <div style={{ position: "relative" }}>
-              <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#52525b", display: "flex" }}><MailIcon size={16} /></span>
+              <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#71717a", display: "flex" }}><MailIcon size={16} /></span>
               <input id="r-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} style={{ ...inputStyle, paddingLeft: 40 }} />
             </div>
           </div>
@@ -224,7 +227,7 @@ function RegisterForm() {
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12, marginBottom: 24 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12, marginBottom: 24 }}>
             <div><label htmlFor="r-dob" style={labelStyle}>Naissance *</label><input id="r-dob" type="date" required max={maxDateStr} value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} style={{ ...inputStyle, padding: "10px 12px" }} /></div>
             <div><label htmlFor="r-nationality" style={labelStyle}>Nationalité *</label><select id="r-nationality" required value={nationalityCode} onChange={(e) => setNationalityCode(e.target.value)} style={inputStyle}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></div>
             <div><label htmlFor="r-country" style={labelStyle}>Résidence *</label><select id="r-country" required value={countryOfResidenceCode} onChange={(e) => setCountryOfResidenceCode(e.target.value)} style={inputStyle}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></div>
@@ -305,7 +308,7 @@ function RegisterForm() {
           Déjà inscrit ? <Link href="/login" style={{ color: "#c9a961", fontWeight: 600, textDecoration: "none" }}>Se connecter</Link>
         </p>
 
-        <p style={{ textAlign: "center", marginTop: 20, fontSize: "0.75rem", color: "#52525b", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+        <p style={{ textAlign: "center", marginTop: 20, fontSize: "0.75rem", color: "#a1a1aa", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
           <LockIcon size={11} /> Inscription sécurisée SSL — Données protégées
         </p>
       </div>
