@@ -3,6 +3,7 @@ import { getCategoriesTree } from "@/lib/queries/categories";
 import SiteHeader from "@/app/components/SiteHeader";
 import Footer from "@/app/components/Footer";
 import BottomNav from "@/app/components/BottomNav";
+import PageReturnLink from "@/app/components/PageReturnLink";
 
 export const metadata = {
   title: "À propos de Kimoxa",
@@ -19,6 +20,7 @@ export default async function AboutPage() {
       <SiteHeader initialUser={user} categories={categories} />
 
       <div className="content" style={{ maxWidth: 760, margin: "0 auto" }}>
+        <PageReturnLink />
         <div className="page-header" style={{ textAlign: "center" }}>
           <h1>À propos de Kimoxa</h1>
           <p>Né en Afrique, pensé pour l’Afrique.</p>
