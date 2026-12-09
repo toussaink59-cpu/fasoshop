@@ -3,7 +3,7 @@ import KimoxaLogo from "@/app/components/KimoxaLogo";
 import PaymentMethods from "@/app/components/PaymentMethods";
 import ShareKimoxaFooter from "@/app/components/ShareKimoxaFooter";
 import {
-  SmartphoneIcon, FacebookIcon, InstagramIcon, WhatsAppIcon, TikTokIcon, MapPinIcon,
+  SmartphoneIcon, WhatsAppIcon, MapPinIcon,
 } from "@/app/components/Icons";
 
 export default function Footer() {
@@ -29,12 +29,18 @@ export default function Footer() {
             </div>
           </div>
           <div className="temu-footer-socials">
-            <span className="temu-footer-socials-title">Suivez-nous</span>
+            <span className="temu-footer-socials-title">Support WhatsApp</span>
             <div className="site-footer-socials">
-              <a href="#" className="site-footer-social-icon" aria-label="Facebook" style={{ color: "#1877F2" }}><FacebookIcon size={18} /></a>
-              <a href="#" className="site-footer-social-icon" aria-label="Instagram" style={{ color: "#E4405F" }}><InstagramIcon size={18} /></a>
-              <a href="#" className="site-footer-social-icon" aria-label="WhatsApp" style={{ color: "#25D366" }}><WhatsAppIcon size={18} /></a>
-              <a href="#" className="site-footer-social-icon" aria-label="TikTok" style={{ color: "#ffffff" }}><TikTokIcon size={18} /></a>
+              <a
+                href="https://wa.me/22601567316?text=Bonjour%20Kimoxa%2C%20j%27ai%20besoin%20d%27aide."
+                className="site-footer-social-icon"
+                aria-label="Contacter le support Kimoxa sur WhatsApp"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: "#25D366" }}
+              >
+                <WhatsAppIcon size={18} />
+              </a>
             </div>
           </div>
         </div>
