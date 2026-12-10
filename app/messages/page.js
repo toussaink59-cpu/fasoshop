@@ -90,15 +90,15 @@ export default async function MessagesListPage() {
             <p>Aucune conversation pour l'instant.</p>
             <p className="chat-empty-hint">
               {isBuyer
-                ? "Contactez le support depuis la fiche d'un produit pour démarrer."
+                ? "Contactez une boutique depuis sa fiche produit ou une commande pour démarrer."
                 : "Contactez un client depuis vos commandes reçues pour démarrer."}
             </p>
           </div>
         ) : (
           <div className="chat-list">
             {conversations.map((c) => {
-              const displayName = isBuyer ? "Support Kimoxa" : c.other_party_name;
-              const avatarText = isBuyer ? "SK" : initials(c.other_party_name);
+              const displayName = c.other_party_name || (isBuyer ? "Boutique partenaire" : "Acheteur");
+              const avatarText = initials(displayName);
               return (
                 <Link href={`/messages/${c.id}`} key={c.id} className="chat-row">
                   <div className="chat-row-avatar">{avatarText}</div>
