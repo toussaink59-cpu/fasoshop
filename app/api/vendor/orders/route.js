@@ -17,7 +17,10 @@ export async function GET(request) {
              SELECT 1 FROM payments p
              WHERE p.order_id = o.id AND p.status = 'success'
            ) AS has_successful_payment,
-           COALESCE(l.delivery_status, 'preparation') AS delivery_status
+           COALESCE(l.delivery_status, 'preparation') AS delivery_status,
+           l.handover_notified_at,
+           l.auto_release_at,
+           l.payout_status
     FROM order_items oi
     JOIN products p ON p.id = oi.product_id
     JOIN shops s ON s.id = p.shop_id

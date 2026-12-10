@@ -15,7 +15,7 @@ import "../../dashboard.css";
 
 const STATUS_LABELS = {
   preparation: "En préparation",
-  shipped: "Expédiée",
+  shipped: "Remise déclarée",
   delivered: "Livrée",
   cancelled: "Annulée",
 };
@@ -138,6 +138,8 @@ export default function VendorOrdersPage() {
           phone: it.phone,
           payment_method: it.payment_method,
           created_at: it.created_at || null,
+          handover_notified_at: it.handover_notified_at || null,
+          auto_release_at: it.auto_release_at || null,
           items: [],
         });
       }
@@ -187,7 +189,7 @@ export default function VendorOrdersPage() {
         <div className="panel" style={{ marginBottom: 16, background: "var(--info-soft)", borderColor: "transparent" }}>
           <div className="panel-body" style={{ display: "flex", alignItems: "center", gap: 10, fontSize: "0.85rem", color: "var(--info)" }}>
             <LockIcon size={16} />
-            <span>Règle Kimoxa : seules les commandes payées en ligne et confirmées par le prestataire vous sont transmises. Vous marquez « Expédiée », puis <strong>le client confirme la réception</strong> pour libérer les fonds. Les anciens paiements à la livraison restent uniquement dans l'historique.</span>
+            <span>Règle Kimoxa : seules les commandes payées en ligne et confirmées par le prestataire vous sont transmises. Lorsque vous remettez la commande à l'acheteur, cliquez sur « Déclarer la remise ». Une notification démarre alors le délai de 72 heures ; sans signalement, le solde est libéré dans votre espace Revenus. Le transfert Mobile Money reste manuel.</span>
           </div>
         </div>
 
@@ -272,7 +274,7 @@ export default function VendorOrdersPage() {
                   {o.delivery_status === "preparation" && (
                     <>
                       <button className="btn btn-primary" onClick={() => updateStatus(o.order_id, "shipped", "vendor_ship")} disabled={updatingOrderId === o.order_id}>
-                        Marquer expédiée <ArrowRightIcon size={16} style={{ marginLeft: 4 }} />
+                        Déclarer la remise à l’acheteur <ArrowRightIcon size={16} style={{ marginLeft: 4 }} />
                       </button>
                       {o.payment_method === "cod" ? (
                         <button className="btn btn-ghost" onClick={() => handleCancel(o.order_id)} disabled={updatingOrderId === o.order_id}>
@@ -285,7 +287,7 @@ export default function VendorOrdersPage() {
                   )}
                   {o.delivery_status === "shipped" && (
                     <span className="oc-hint">
-                      <SmartphoneIcon size={16} /> Colis en route — en attente de confirmation du client.
+                      <SmartphoneIcon size={16} /> Remise déclarée. Notification envoyée à l’acheteur ; le délai de 72 heures est en cours{ o.auto_release_at ? ` jusqu’au ${fmtDate(o.auto_release_at)}` : "" }.
                     </span>
                   )}
                   <button

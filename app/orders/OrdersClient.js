@@ -11,7 +11,7 @@ import { PackageIcon, TruckIcon, CheckCircleIcon, MessageIcon, CreditCardIcon,
 
 const STATUS_LABELS = {
   preparation: "En préparation",
-  shipped: "Expédiée",
+  shipped: "Remise déclarée",
   delivered: "Livrée",
   cancelled: "Annulée",
 };
@@ -31,6 +31,9 @@ function OrdersContent({ initialUser, categories, initialOrders, initialOrdersEr
   const [orders, setOrders] = useState(Array.isArray(initialOrders) ? initialOrders : []);
   const [contactingKey, setContactingKey] = useState(null);
   const [confirmingKey, setConfirmingKey] = useState(null);
+  const [reportingKey, setReportingKey] = useState(null);
+  const [reportReason, setReportReason] = useState("");
+  const [reportSubmitting, setReportSubmitting] = useState(false);
   const [payingKey, setPayingKey] = useState(null);
   const [error, setError] = useState("");
   const [orderFilter, setOrderFilter] = useState("all");
@@ -96,7 +99,7 @@ function OrdersContent({ initialUser, categories, initialOrders, initialOrdersEr
             ? {
                 ...o,
                 subOrders: o.subOrders.map((s) =>
-                  s.shopId === shopId ? { ...s, deliveryStatus: "delivered" } : s
+                  s.shopId === shopId ? { ...s, deliveryStatus: "delivered", autoReleaseAt: data.autoReleaseAt || s.autoReleaseAt } : s
                 ),
               }
             : o
@@ -106,6 +109,34 @@ function OrdersContent({ initialUser, categories, initialOrders, initialOrdersEr
       setError(err.message || "Impossible de confirmer la réception. Réessayez.");
     } finally {
       setConfirmingKey(null);
+    }
+  }
+
+  async function handleReportIssue(orderId, shopId) {
+    const reason = reportReason.trim();
+    if (reason.length < 10) {
+      setError("Décrivez le problème en au moins 10 caractères.");
+      return;
+    }
+    const key = `${orderId}-${shopId}`;
+    setError("");
+    setReportSubmitting(true);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/report-issue`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shopId, reason }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Impossible d'enregistrer le signalement.");
+      setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, dispute_open: true } : o));
+      setReportingKey(null);
+      setReportReason("");
+      setError("");
+    } catch (err) {
+      setError(err.message || "Impossible d'envoyer le signalement.");
+    } finally {
+      setReportSubmitting(false);
     }
   }
 
@@ -343,6 +374,38 @@ function OrdersContent({ initialUser, categories, initialOrders, initialOrdersEr
                               </button>
                             )}
                           </div>
+                          {["shipped", "delivered"].includes(sub.deliveryStatus) && (
+                            <div style={{ marginBottom: 10, padding: 10, borderRadius: 8, background: "var(--cream-50, #faf7f2)", fontSize: "0.82rem" }}>
+                              {sub.autoReleaseAt && <p style={{ margin: "0 0 6px" }}>Fin du délai de 72 heures : <strong>{new Date(sub.autoReleaseAt).toLocaleString("fr-FR")}</strong>.</p>}
+                              {order.dispute_open ? (
+                                <p style={{ margin: 0 }}>Un signalement est en cours d'examen. Le reversement reste bloqué.</p>
+                              ) : (
+                                <>
+                                  <p style={{ margin: "0 0 8px" }}>Vous pouvez signaler un problème. Le délai de 72 heures ne supprime pas vos droits légaux de réclamation et de garantie.</p>
+                                  {reportingKey === key ? (
+                                    <form onSubmit={(e) => { e.preventDefault(); handleReportIssue(order.id, sub.shopId); }}>
+                                      <textarea
+                                        required
+                                        minLength={10}
+                                        maxLength={1500}
+                                        rows={3}
+                                        value={reportReason}
+                                        onChange={(e) => setReportReason(e.target.value)}
+                                        placeholder="Décrivez le problème rencontré…"
+                                        style={{ width: "100%", marginBottom: 8 }}
+                                      />
+                                      <div style={{ display: "flex", gap: 8 }}>
+                                        <button className="btn btn-primary" type="submit" disabled={reportSubmitting}>{reportSubmitting ? "Envoi…" : "Envoyer le signalement"}</button>
+                                        <button className="btn btn-ghost" type="button" onClick={() => { setReportingKey(null); setReportReason(""); }}>Annuler</button>
+                                      </div>
+                                    </form>
+                                  ) : (
+                                    <button className="btn btn-ghost" type="button" onClick={() => { setReportingKey(key); setReportReason(""); }}>Signaler un problème</button>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          )}
                           <div style={{ display: "flex", gap: 12, fontSize: "0.85rem" }}>
                             <button
                               onClick={() => handleContact(order.id, sub.shopId)}
