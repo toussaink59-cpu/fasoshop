@@ -118,3 +118,12 @@ mémoire locale non partagée.
 
 La migration a été appliquée et testée sur une branche Neon Preview isolée ;
 ne pas l'appliquer directement sur la branche Neon Production.
+
+
+## Migration 045 — remise vendeur et fenêtre de 72 heures
+
+`045_handover_confirmation_window.sql` ajoute à chaque ligne de ledger l'horodatage de notification de remise et l'échéance de libération à 72 heures. Le délai est calculé à partir de la création de la notification in-app adressée à l'acheteur, et non de la création de la commande ni de la simple expédition. Les lignes historiques encore retenues sont réconciliées à partir de leur premier événement `shipped` dans `order_status_history`.
+
+La table `order_disputes` conserve les signalements de l'acheteur et leur suivi administratif. Un litige ouvert bloque la libération des fonds. Cette migration ne réalise aucun transfert Mobile Money automatique : elle prépare uniquement la disponibilité du solde dans l'espace vendeur après échéance et en l'absence de litige.
+
+À appliquer et tester sur une branche Neon isolée avant toute application en Production.

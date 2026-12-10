@@ -32,7 +32,33 @@ export default async function globalSetup() {
       console.warn("[global-setup] ⚠ Migration orders:", e.message);
     }
 
-    // 2. Tokens de confirmation LigdiCash (sans modifier les données historiques).
+    // 2. Fenêtre de remise 72 h et signalements acheteur (base E2E isolée).
+    try {
+      await sql`ALTER TABLE shop_commission_ledger ADD COLUMN IF NOT EXISTS handover_notified_at TIMESTAMPTZ`;
+      await sql`ALTER TABLE shop_commission_ledger ADD COLUMN IF NOT EXISTS auto_release_at TIMESTAMPTZ`;
+      await sql`ALTER TABLE shop_commission_ledger ADD COLUMN IF NOT EXISTS issue_reported_at TIMESTAMPTZ`;
+      await sql`CREATE TABLE IF NOT EXISTS order_disputes (
+        id SERIAL PRIMARY KEY,
+        order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+        shop_id INTEGER NOT NULL REFERENCES shops(id),
+        buyer_id INTEGER NOT NULL REFERENCES users(id),
+        reason TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open'
+          CHECK (status IN ('open','under_review','refund_pending','resolved')),
+        admin_notes TEXT,
+        reviewed_by INTEGER REFERENCES users(id),
+        reviewed_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )`;
+      await sql`CREATE UNIQUE INDEX IF NOT EXISTS idx_order_disputes_one_active
+        ON order_disputes(order_id, shop_id)
+        WHERE status IN ('open','under_review','refund_pending')`;
+      console.log("[global-setup] ✓ Fenêtre 72 h et litiges OK");
+    } catch (e) {
+      console.warn("[global-setup] ⚠ Fenêtre 72 h / litiges:", e.message);
+    }
+
+    // 3. Tokens de confirmation LigdiCash (sans modifier les données historiques).
     try {
       await sql`ALTER TABLE payments ADD COLUMN IF NOT EXISTS provider_token TEXT`;
       await sql`ALTER TABLE sponsorship_requests ADD COLUMN IF NOT EXISTS duration_days INTEGER NOT NULL DEFAULT 30`;
@@ -45,7 +71,7 @@ export default async function globalSetup() {
       console.warn("[global-setup] ⚠ Colonnes provider_token:", e.message);
     }
 
-    // 3. Table notifications (avec catch)
+    // 4. Table notifications (avec catch)
     try {
       await sql`
         CREATE TABLE IF NOT EXISTS notifications (
@@ -75,7 +101,7 @@ export default async function globalSetup() {
       console.warn("[global-setup] ⚠ Table notifications:", e.message);
     }
 
-    // 4. Vérifier qu'il y a au moins un shop
+    // 5. Vérifier qu'il y a au moins un shop
     try {
       const [shopCount] = await sql`SELECT COUNT(*) as count FROM shops`;
       if (parseInt(shopCount.count) === 0) {
@@ -93,7 +119,7 @@ export default async function globalSetup() {
       console.warn("[global-setup] ⚠ Check shops:", e.message);
     }
 
-    // 5. Vérifier produit 1
+    // 6. Vérifier produit 1
     try {
       const [prod] = await sql`SELECT id, stock_quantity FROM products WHERE id = 1`;
       if (prod) {

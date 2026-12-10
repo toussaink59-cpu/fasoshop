@@ -257,6 +257,9 @@ CREATE TABLE shop_commission_ledger (
   payout_amount NUMERIC DEFAULT 0,
   payout_status TEXT DEFAULT 'held',
   payout_released_at TIMESTAMPTZ,
+  handover_notified_at TIMESTAMPTZ,
+  auto_release_at TIMESTAMPTZ,
+  issue_reported_at TIMESTAMPTZ,
   payout_paid_at TIMESTAMPTZ,
   delivery_fee_amount NUMERIC NOT NULL DEFAULT 0,
   payout_request_id INTEGER,
@@ -525,6 +528,25 @@ CREATE INDEX idx_osh_order
   ON order_status_history(order_id, created_at DESC);
 CREATE INDEX idx_osh_shop
   ON order_status_history(shop_id, created_at DESC);
+
+-- ---------- ORDER DISPUTES ----------
+CREATE TABLE order_disputes (
+  id SERIAL PRIMARY KEY,
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  shop_id INTEGER NOT NULL REFERENCES shops(id),
+  buyer_id INTEGER NOT NULL REFERENCES users(id),
+  reason TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','under_review','refund_pending','resolved')),
+  admin_notes TEXT,
+  reviewed_by INTEGER REFERENCES users(id),
+  reviewed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX idx_order_disputes_one_active
+  ON order_disputes(order_id, shop_id)
+  WHERE status IN ('open','under_review','refund_pending');
+CREATE INDEX idx_order_disputes_status_created
+  ON order_disputes(status, created_at DESC);
 
 -- ---------- PAYOUT REQUESTS ----------
 CREATE TABLE payout_requests (
