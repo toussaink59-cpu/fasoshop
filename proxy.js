@@ -11,8 +11,14 @@
 import { NextResponse } from "next/server";
 
 import { verifyToken, AUTH_COOKIE_NAME } from "./lib/auth";
+import { getSessionStatus } from "./lib/session-status";
 
 const AUTH_ERROR = { error: "Accès refusé." };
+
+const SESSION_CHECK_ERROR = {
+  error: "Vérification de session momentanément indisponible. Réessayez dans un instant.",
+  code: "SESSION_CHECK_UNAVAILABLE",
+};
 
 const KYC_ERROR = {
   error: "Activez votre boutique avant d'accéder à cette page.",
@@ -134,32 +140,32 @@ export async function proxy(request) {
     return NextResponse.json(AUTH_ERROR, { status: 403 });
   }
 
-  // Vérification temps réel en base.
+  // Vérification temps réel en base (lecture directe : le Proxy tourne sur le
+  // runtime Node.js, aucun appel HTTP interne n'est nécessaire).
   // Cela rend les suspensions et invalidations de session effectives
   // immédiatement, même avec un ancien JWT.
-  const uid = encodeURIComponent(payload.userId);
-  const tv = encodeURIComponent(payload.tokenVersion ?? 0);
+  let st;
+  try {
+    st = await getSessionStatus(payload.userId);
+  } catch (err) {
+    // Fail-closed, mais avec une réponse qui dit la vérité : ce n'est PAS un
+    // refus d'accès, c'est une panne de la vérification de session.
+    // Aucun secret, jeton ni donnée personnelle dans ce journal.
+    console.error("[proxy] vérification de session indisponible", {
+      reason: "db_error",
+      error: err?.name || "Error",
+      path: pathname,
+      role: payload.role,
+    });
+    return NextResponse.json(SESSION_CHECK_ERROR, { status: 503 });
+  }
 
-  const checkRes = await fetch(
-    new URL(
-      `/api/internal/session-status?uid=${uid}&tv=${tv}`,
-      request.url
-    ),
-    {
-      headers: {
-        "x-internal-secret":
-          process.env.INTERNAL_STATUS_SECRET || "",
-      },
-      cache: "no-store",
-    }
-  );
-
-  const st = checkRes.ok
-    ? await checkRes.json().catch(() => null)
-    : null;
-
+  // Compte supprimé ou inconnu : le jeton ne correspond plus à rien.
   if (!st) {
-    return NextResponse.json(AUTH_ERROR, { status: 403 });
+    if (isProtectedPage) {
+      return NextResponse.redirect(new URL("/login?next=" + encodeURIComponent(pathname), request.url));
+    }
+    return NextResponse.json(AUTH_ERROR, { status: 401 });
   }
 
   if (!st.email_verification_satisfied) {
