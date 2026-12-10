@@ -26,6 +26,9 @@ export async function GET(request) {
 
   try {
     const products = await getFavoriteProducts(userId);
+    if (!Array.isArray(products)) {
+      return Response.json({ error: "Impossible de charger les favoris." }, { status: 500 });
+    }
 
  // 3) Audit log
     sql`
