@@ -33,10 +33,12 @@ export default async function MessagesListPage() {
   if (!user) redirect("/login");
   if (user.role === "admin") redirect("/admin/conversations");
 
-  const [categories, conversations] = await Promise.all([
+  const [categories, conversationsResult] = await Promise.all([
     getCategoriesTree(),
     getUserConversations(user.id, user.role),
   ]);
+  const conversationsLoadError = !Array.isArray(conversationsResult);
+  const conversations = conversationsLoadError ? [] : conversationsResult;
 
   const isBuyer = user.role === "buyer";
   const isVendor = user.role === "vendor";
@@ -77,10 +79,12 @@ export default async function MessagesListPage() {
         <div className="chat-list-header">
           <Link href={backHref} className="chat-back-btn" aria-label="Retour">←</Link>
           <h1>Messages</h1>
-          <span className="chat-list-count">{conversations.length}</span>
+          <span className="chat-list-count">{conversationsLoadError ? "—" : conversations.length}</span>
         </div>
 
-        {conversations.length === 0 ? (
+        {conversationsLoadError ? (
+          <div className="error-box" role="alert" style={{ margin: 16 }}>Impossible de charger vos conversations pour le moment. Réessayez plus tard.</div>
+        ) : conversations.length === 0 ? (
           <div className="chat-empty">
             <div className="chat-empty-icon"><MessageCircleIcon size={48} style={{ color: "var(--ink-300)" }} /></div>
             <p>Aucune conversation pour l'instant.</p>
