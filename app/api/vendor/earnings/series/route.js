@@ -1,4 +1,5 @@
 import sql from "@/lib/db";
+import { RECOGNIZED_LEDGER_REVENUE_SQL } from "@/lib/dashboard/revenue-rules.mjs";
 
 // GET /api/vendor/earnings/series?days=7
 // Retourne les ventes quotidiennes pour graphique
@@ -6,6 +7,7 @@ export async function GET(request) {
   const userId = request.headers.get("x-user-id");
   const url = new URL(request.url);
   const days = Math.min(Math.max(parseInt(url.searchParams.get("days") || "7"), 1), 90);
+  const recognizedRevenueFilter = sql.unsafe(RECOGNIZED_LEDGER_REVENUE_SQL);
 
   const [user] = await sql`SELECT role FROM users WHERE id = ${userId}`;
   if (!user || (user.role !== "vendor" && user.role !== "admin")) {
@@ -26,17 +28,17 @@ export async function GET(request) {
 
   const rows = await sql`
     SELECT
-      DATE(o.created_at) AS date,
+      DATE(COALESCE(o.sequestre_at, o.created_at)) AS date,
       COALESCE(SUM(scl.gross_amount), 0) AS gross,
       COALESCE(SUM(scl.commission_amount), 0) AS commission,
       COUNT(DISTINCT o.id) AS orders
     FROM orders o
     JOIN shop_commission_ledger scl ON scl.order_id = o.id
     WHERE scl.shop_id = ${shop.id}
-      AND o.created_at >= NOW() - (${days} || ' days')::interval
-      AND o.status <> 'cancelled'
+      AND COALESCE(o.sequestre_at, o.created_at) >= NOW() - (${days} || ' days')::interval
+      AND ${recognizedRevenueFilter}
       AND scl.delivery_status <> 'cancelled'
-    GROUP BY DATE(o.created_at)
+    GROUP BY DATE(COALESCE(o.sequestre_at, o.created_at))
     ORDER BY date ASC
   `;
 
