@@ -93,7 +93,11 @@ export async function POST(request) {
     }
 
     const discountValue = Number(promo.discount_value);
-    if (!Number.isFinite(discountValue) || discountValue <= 0) {
+    if (
+      !Number.isFinite(discountValue) ||
+      discountValue <= 0 ||
+      (promo.discount_type === "percent" && discountValue > 90)
+    ) {
       return Response.json({ valid: false, error: "Ce code promo n'est pas correctement configuré." });
     }
 
