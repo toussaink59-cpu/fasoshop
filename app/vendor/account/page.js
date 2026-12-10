@@ -68,6 +68,8 @@ export default function VendorAccountPage() {
   const [deliveryModeSaved, setDeliveryModeSaved] = useState(false);
   const [deliveryModeError, setDeliveryModeError] = useState("");
   const [deliveryModeSaving, setDeliveryModeSaving] = useState(false);
+  const [deliveryModeReadOnly, setDeliveryModeReadOnly] = useState(false);
+  const [deliveryModeReason, setDeliveryModeReason] = useState("");
 
   const [newOrdersCount, setNewOrdersCount] = useState(0);
   const [unreadMessages, setUnreadMessages] = useState(0);
@@ -109,6 +111,8 @@ export default function VendorAccountPage() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Impossible de charger le mode de livraison.");
         setDeliversOwnOrders(Boolean(data.enabled));
+        setDeliveryModeReadOnly(Boolean(data.readOnly));
+        setDeliveryModeReason(data.reason || "");
       })
       .catch((err) => setDeliveryModeError(err.message));
   }, []);
@@ -178,6 +182,7 @@ export default function VendorAccountPage() {
 
   async function handleSaveDeliveryMode(e) {
     e.preventDefault();
+    if (deliveryModeReadOnly) return;
     setDeliveryModeError("");
     setDeliveryModeSaved(false);
     setDeliveryModeSaving(true);
@@ -190,6 +195,8 @@ export default function VendorAccountPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Impossible de modifier le mode de livraison.");
       setDeliversOwnOrders(Boolean(data.enabled));
+      setDeliveryModeReadOnly(Boolean(data.readOnly));
+      setDeliveryModeReason(data.reason || "");
       setDeliveryModeSaved(true);
     } catch (err) {
       setDeliveryModeError(err.message || "Impossible de modifier le mode de livraison.");
@@ -331,11 +338,12 @@ export default function VendorAccountPage() {
                 <p className="vendor-setting-desc">
                   Ce choix détermine qui remet la commande à l’acheteur et à qui reviennent les frais de livraison.
                 </p>
+                {deliveryModeReadOnly && <div className="vendor-setting-hint" role="status">{deliveryModeReason || "Ce réglage est disponible après validation de votre boutique."}</div>}
                 {deliveryModeError && <div className="error-box">{deliveryModeError}</div>}
                 {deliveryModeSaved && <div className="success-box">Mode de livraison enregistré.</div>}
                 <form onSubmit={handleSaveDeliveryMode}>
                   <label style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: 12, background: "var(--cream-50, #faf7f2)", borderRadius: 8, marginBottom: 10 }}>
-                    <input type="checkbox" checked={deliversOwnOrders} onChange={(e) => setDeliversOwnOrders(e.target.checked)} style={{ width: 18, height: 18, marginTop: 3, flexShrink: 0 }} />
+                    <input type="checkbox" checked={deliversOwnOrders} onChange={(e) => setDeliversOwnOrders(e.target.checked)} disabled={deliveryModeReadOnly} style={{ width: 18, height: 18, marginTop: 3, flexShrink: 0 }} />
                     <span>
                       <strong>Ma boutique assure elle-même la livraison</strong>
                       <br />
@@ -343,7 +351,7 @@ export default function VendorAccountPage() {
                     </span>
                   </label>
                   {!deliversOwnOrders && <p className="vendor-setting-hint">Lorsque cette option est désactivée, la livraison est assurée par Kimoxa et les frais correspondants ne sont pas ajoutés à votre versement vendeur.</p>}
-                  <button type="submit" className="btn btn-primary" disabled={deliveryModeSaving}>
+                  <button type="submit" className="btn btn-primary" disabled={deliveryModeSaving || deliveryModeReadOnly}>
                     {deliveryModeSaving ? "Enregistrement..." : "Enregistrer le mode de livraison"}
                   </button>
                 </form>
