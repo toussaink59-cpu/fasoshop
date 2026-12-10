@@ -40,7 +40,7 @@ export async function PATCH(request) {
     const userAllowed = await rateLimit(`vendor-shop-patch:user:${user.id}`, { limit: 10, windowMs: 60_000 });
     if (!ipAllowed || !userAllowed) return NextResponse.json({ error: "Trop de modifications. Réessayez dans une minute." }, { status: 429 });
 
-    const rows = await sql`SELECT id FROM shops WHERE vendor_id = ${user.id}`;
+    const rows = await sql`SELECT id, city, mobile_money_number, mobile_money_operator FROM shops WHERE vendor_id = ${user.id}`;
     if (!rows[0]) {
       return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
     }
@@ -117,8 +117,12 @@ export async function PATCH(request) {
     }
 
     if (city !== undefined) {
-      fields.push(`city = $${idx++}`);
-      values.push(String(city).trim() || null);
+      const cleanedCity = String(city).trim();
+      if (!cleanedCity || cleanedCity.length > 80) {
+        return NextResponse.json({ error: "Indiquez une ville valide (80 caractères maximum)." }, { status: 400 });
+      }
+      fields.push(`city = ${idx++}`);
+      values.push(cleanedCity);
     }
 
     if (deliveryFee !== undefined) {
@@ -145,8 +149,14 @@ export async function PATCH(request) {
     const changesPayoutDestination =
       mobileMoneyNumber !== undefined || mobileMoneyOperator !== undefined;
     const updated = await sql.begin(async (tx) => {
-      const [lockedShop] = await tx`SELECT id FROM shops WHERE id = ${shopId} FOR UPDATE`;
+      const [lockedShop] = await tx`SELECT id, city, mobile_money_number, mobile_money_operator FROM shops WHERE id = ${shopId} FOR UPDATE`;
       if (!lockedShop) throw Object.assign(new Error("Boutique introuvable"), { code: "shop_missing" });
+      if (city !== undefined && lockedShop.city) {
+        throw Object.assign(new Error("La ville est déjà enregistrée. Demandez une modification à l'administration."), { code: "shop_change_request_required" });
+      }
+      if ((mobileMoneyNumber !== undefined || mobileMoneyOperator !== undefined) && lockedShop.mobile_money_number) {
+        throw Object.assign(new Error("Les coordonnées Mobile Money sont déjà enregistrées. Demandez une modification à l'administration."), { code: "shop_change_request_required" });
+      }
 
       if (changesPayoutDestination) {
         const [pendingRequest] = await tx`
@@ -172,7 +182,7 @@ export async function PATCH(request) {
 
     return NextResponse.json({ shop: updated[0] });
   } catch (err) {
-    if (err?.code === "payout_pending") return NextResponse.json({ error: err.message }, { status: 409 });
+    if (err?.code === "payout_pending" || err?.code === "shop_change_request_required") return NextResponse.json({ error: err.message }, { status: 409 });
     console.error("[vendor/shop] PATCH error:", err);
     // Audit KIMOXA - correctif SEC-1 : voir la note équivalente dans GET().
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });

@@ -40,6 +40,7 @@ export default function AdminDashboard() {
   const [pendingShopsCount, setPendingShopsCount] = useState(0);
   const [pendingModerationCount, setPendingModerationCount] = useState(0);
   const [pendingDisputesCount, setPendingDisputesCount] = useState(0);
+  const [pendingShopChangesCount, setPendingShopChangesCount] = useState(0);
   const [cockpitData, setCockpitData] = useState(null);
 
   const loadOrders = useCallback(async () => {
@@ -54,10 +55,11 @@ export default function AdminDashboard() {
   }, [router]);
 
   const loadBadgeCounts = useCallback(async () => {
-    const [shopsRes, sponsorRes, disputesRes] = await Promise.all([
+    const [shopsRes, sponsorRes, disputesRes, shopChangesRes] = await Promise.all([
       fetch("/api/admin/shops"),
       fetch("/api/admin/sponsorships"),
       fetch("/api/admin/disputes"),
+      fetch("/api/admin/shop-change-requests"),
     ]);
     if (shopsRes.ok) {
       const d = await shopsRes.json();
@@ -70,6 +72,10 @@ export default function AdminDashboard() {
     if (disputesRes.ok) {
       const d = await disputesRes.json();
       setPendingDisputesCount((d.disputes || []).length);
+    }
+    if (shopChangesRes.ok) {
+      const d = await shopChangesRes.json();
+      setPendingShopChangesCount((d.requests || []).filter((r) => r.status === "pending").length);
     }
   }, []);
 
@@ -108,6 +114,11 @@ export default function AdminDashboard() {
     href: "/admin/disputes", Icon: AlertTriangleIcon, color: "var(--danger)",
     label: `Examiner ${pendingDisputesCount} litige${pendingDisputesCount > 1 ? "s" : ""}`,
     detail: "Signalements acheteurs bloquant les reversements",
+  });
+  if (pendingShopChangesCount > 0) workQueue.push({
+    href: "/admin/shop-change-requests", Icon: LockIcon, color: "var(--warning)",
+    label: `Valider ${pendingShopChangesCount} demande${pendingShopChangesCount > 1 ? "s" : ""} de modification`,
+    detail: "Ville et coordonnées Mobile Money des boutiques",
   });
   if (pendingModerationCount > 0) workQueue.push({
     href: "/admin/moderation", Icon: ShieldCheckIcon, color: "#6d28d9",
