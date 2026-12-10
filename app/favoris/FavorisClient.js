@@ -13,8 +13,8 @@ import PriceDisplay, { hasDiscount, discountPercent } from "@/app/components/Pri
 
 const CONDITION_LABELS = { neuf: "Neuf", quasi_neuf: "Quasi neuf", occasion: "Occasion" };
 
-export default function FavorisClient({ initialUser, categories, initialProducts }) {
-  const [products, setProducts] = useState(initialProducts);
+export default function FavorisClient({ initialUser, categories, initialProducts, initialLoadError = "" }) {
+  const [products, setProducts] = useState(Array.isArray(initialProducts) ? initialProducts : []);
   const [removingId, setRemovingId] = useState(null);
   const [error, setError] = useState("");
 
@@ -42,9 +42,10 @@ export default function FavorisClient({ initialUser, categories, initialProducts
           <h1>Mes favoris</h1>
         </div>
 
+        {initialLoadError && <div className="error-box" role="alert">{initialLoadError}</div>}
         {error && <div className="error-box" role="alert">{error}</div>}
 
-        {products.length === 0 ? (
+        {!initialLoadError && (products.length === 0 ? (
           <div className="empty-state">
             <div className="glyph"><HeartIcon size={48} style={{ color: "var(--ink-300)" }} /></div>
             <p>Aucun favori pour l'instant.</p>
