@@ -1,7 +1,13 @@
 import { test, expect } from "@playwright/test";
+import { createHmac } from "node:crypto";
 
 const PASSWORD = "SecurePass42";
 const BASE_URL = "http://localhost:3001";
+const SANDBOX_SECRET = process.env.PAYMENT_SANDBOX_SECRET || "ci-e2e-default";
+
+function signSandboxPayload(payload) {
+  return createHmac("sha256", SANDBOX_SECRET).update(JSON.stringify(payload)).digest("hex");
+}
 
 async function createUser(request, { email, role, full_name }) {
   const response = await request.post("/api/test-helpers/create-user", {
@@ -149,4 +155,40 @@ test("checkout en ligne : COD refusé, commande masquée avant paiement puis vis
   expect(
     (afterData.items || []).some((item) => Number(item.order_id) === Number(order.id))
   ).toBe(true);
+
+  // 7. Un webhook fournisseur signé annonçant un succès avec un montant faux
+  // doit bloquer toute nouvelle tentative et laisser la transaction en revue.
+  await login(request, buyerEmail);
+  const reviewOrderResponse = await request.post("/api/orders", {
+    data: {
+      items: [{ productId: product.productId, quantity: 1 }],
+      phone: "+22670000000",
+      paymentMethod: "mobile_money",
+      deliveryMethod: "pickup",
+    },
+  });
+  expect(reviewOrderResponse.ok(), await reviewOrderResponse.text()).toBeTruthy();
+  const reviewOrder = (await reviewOrderResponse.json()).order;
+  const reviewStart = await request.post(`/api/orders/${reviewOrder.id}/pay`);
+  expect(reviewStart.ok(), await reviewStart.text()).toBeTruthy();
+  const reviewPaymentUrl = new URL((await reviewStart.json()).paymentUrl);
+  const reviewPayload = {
+    transaction_id: reviewPaymentUrl.searchParams.get("transaction_id"),
+    status: "success",
+    amount: Number(reviewPaymentUrl.searchParams.get("amount")) + 2,
+  };
+  const reviewWebhook = await request.post("/api/payments/sandbox/webhook", {
+    headers: {
+      "Content-Type": "application/json",
+      "x-signature": signSandboxPayload(reviewPayload),
+    },
+    data: reviewPayload,
+  });
+  expect(
+    reviewWebhook.status(),
+    `signed amount mismatch webhook: ${await reviewWebhook.text()}`
+  ).toBe(200);
+
+  const blockedRetry = await request.post(`/api/orders/${reviewOrder.id}/pay`);
+  expect(blockedRetry.status()).toBe(409);
 });
