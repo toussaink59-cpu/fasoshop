@@ -118,7 +118,6 @@ function OrdersContent({ initialUser, categories, initialOrders, initialOrdersEr
       setError("Décrivez le problème en au moins 10 caractères.");
       return;
     }
-    const key = `${orderId}-${shopId}`;
     setError("");
     setReportSubmitting(true);
     try {
@@ -129,7 +128,11 @@ function OrdersContent({ initialUser, categories, initialOrders, initialOrdersEr
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Impossible d'enregistrer le signalement.");
-      setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, dispute_open: true } : o));
+      setOrders((prev) => prev.map((o) => o.id === orderId ? {
+        ...o,
+        dispute_open: true,
+        subOrders: o.subOrders.map((sub) => sub.shopId === shopId ? { ...sub, disputeOpen: true } : sub),
+      } : o));
       setReportingKey(null);
       setReportReason("");
       setError("");
@@ -377,8 +380,8 @@ function OrdersContent({ initialUser, categories, initialOrders, initialOrdersEr
                           {["shipped", "delivered"].includes(sub.deliveryStatus) && (
                             <div style={{ marginBottom: 10, padding: 10, borderRadius: 8, background: "var(--cream-50, #faf7f2)", fontSize: "0.82rem" }}>
                               {sub.autoReleaseAt && <p style={{ margin: "0 0 6px" }}>Fin du délai de 72 heures : <strong>{new Date(sub.autoReleaseAt).toLocaleString("fr-FR")}</strong>.</p>}
-                              {order.dispute_open ? (
-                                <p style={{ margin: 0 }}>Un signalement est en cours d'examen. Le reversement reste bloqué.</p>
+                              {sub.disputeOpen ? (
+                                <p style={{ margin: 0 }}>{sub.payoutStatus === "released" || sub.payoutStatus === "paid" ? "Le signalement a été transmis à l'administration. Le reversement avait déjà été libéré ; vos droits légaux restent applicables." : "Un signalement est en cours d'examen. Le reversement de cette boutique reste bloqué."}</p>
                               ) : (
                                 <>
                                   <p style={{ margin: "0 0 8px" }}>Vous pouvez signaler un problème. Le délai de 72 heures ne supprime pas vos droits légaux de réclamation et de garantie.</p>

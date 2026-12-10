@@ -105,7 +105,9 @@ export async function POST(request) {
           userId: row.buyerId,
           type: "order_delivered",
           title: `Fenêtre de vérification terminée — commande #${row.orderId}`,
-          body: "Aucun signalement n'a été enregistré pendant les 72 heures suivant la notification de remise. Le solde vendeur est désormais disponible. Vos droits légaux de réclamation et de garantie restent applicables.",
+          body: row.releaseStatus === "released"
+            ? "Aucun signalement n'a été enregistré pendant les 72 heures suivant la notification de remise. Le solde vendeur est désormais disponible. Vos droits légaux de réclamation et de garantie restent applicables."
+            : "Cette ancienne commande avec paiement à la livraison a été confirmée automatiquement pour son traitement historique.",
           link: "/orders",
           data: { orderId: row.orderId, shopId: row.shopId },
         });
