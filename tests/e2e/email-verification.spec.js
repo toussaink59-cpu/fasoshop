@@ -1,3 +1,4 @@
+import { getRequiredLegalDocuments } from "../../lib/legal/documents.mjs";
 // @ts-check
 import { test, expect } from "@playwright/test";
 import crypto from "node:crypto";
@@ -43,6 +44,18 @@ test.describe("Vérification obligatoire de l'adresse e-mail", () => {
     expect(privatePage.headers().location || "").not.toContain("/verifier-email");
   });
 
+  test("une inscription sans acceptation versionnée est refusée", async ({ request }) => {
+    const response = await request.post("/api/auth/register", {
+      data: {
+        firstName: "Test", lastName: "Sans acceptation", email: "no-legal-" + Date.now() + "@example.invalid",
+        password: "Test1234!", confirmPassword: "Test1234!", phone: "+22670000000",
+        role: "buyer", dateOfBirth: "1990-01-01", nationalityCode: "BF",
+        countryOfResidenceCode: "BF", agreeTerms: true,
+      },
+    });
+    expect(response.status()).toBe(400);
+    expect((await response.json()).error).toContain("documents légaux");
+  });
   test("une inscription non vérifiée reste bloquée jusqu'à confirmation explicite", async ({ request }) => {
     const email = "adresse-inexistante-" + Date.now() + "@example.invalid";
     const register = await request.post("/api/auth/register", {
@@ -51,6 +64,7 @@ test.describe("Vérification obligatoire de l'adresse e-mail", () => {
         password: "Test1234!", confirmPassword: "Test1234!", phone: "+22670000000",
         role: "buyer", dateOfBirth: "1990-01-01", nationalityCode: "BF",
         countryOfResidenceCode: "BF", agreeTerms: true,
+        acceptedDocuments: getRequiredLegalDocuments("buyer").map(({ key, version }) => ({ key, version })),
       },
     });
     expect(register.status()).toBe(201);
@@ -125,6 +139,7 @@ test.describe("Vérification obligatoire de l'adresse e-mail", () => {
         password: "Test1234!", confirmPassword: "Test1234!", phone: "+22670000000",
         role: "buyer", dateOfBirth: "1990-01-01", nationalityCode: "BF",
         countryOfResidenceCode: "BF", agreeTerms: true,
+        acceptedDocuments: getRequiredLegalDocuments("buyer").map(({ key, version }) => ({ key, version })),
       },
     });
     expect(response.status()).toBe(400);
