@@ -15,10 +15,22 @@ const CONDITION_LABELS = { neuf: "Neuf", quasi_neuf: "Quasi neuf", occasion: "Oc
 
 export default function FavorisClient({ initialUser, categories, initialProducts }) {
   const [products, setProducts] = useState(initialProducts);
+  const [removingId, setRemovingId] = useState(null);
+  const [error, setError] = useState("");
 
   async function handleRemove(productId) {
-    await fetch(`/api/favorites/${productId}`, { method: "DELETE" });
-    setProducts((prev) => prev.filter((p) => p.id !== productId));
+    setError("");
+    setRemovingId(productId);
+    try {
+      const res = await fetch(`/api/favorites/${productId}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Impossible de retirer ce favori.");
+      setProducts((prev) => prev.filter((p) => p.id !== productId));
+    } catch (err) {
+      setError(err.message || "Impossible de retirer ce favori.");
+    } finally {
+      setRemovingId(null);
+    }
   }
 
   return (
@@ -29,6 +41,8 @@ export default function FavorisClient({ initialUser, categories, initialProducts
         <div className="page-header">
           <h1>Mes favoris</h1>
         </div>
+
+        {error && <div className="error-box" role="alert">{error}</div>}
 
         {products.length === 0 ? (
           <div className="empty-state">
@@ -57,8 +71,8 @@ export default function FavorisClient({ initialUser, categories, initialProducts
                 </Link>
                 <div className="shop">{p.shop_name} · {CONDITION_LABELS[p.condition] || "Neuf"}</div>
                 <PriceDisplay product={p} />
-                <button className="btn btn-ghost" onClick={() => handleRemove(p.id)}>
-                  Retirer des favoris
+                <button className="btn btn-ghost" onClick={() => handleRemove(p.id)} disabled={removingId === p.id}>
+                  {removingId === p.id ? "Retrait..." : "Retirer des favoris"}
                 </button>
               </div>
             ))}
