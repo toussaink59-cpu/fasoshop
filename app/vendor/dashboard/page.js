@@ -333,24 +333,30 @@ export default function VendorDashboard() {
 
   async function handleResubmitDocuments(e) {
     e.preventDefault();
+    if (resubmitting) return;
     setResubmitError("");
     if (!docDataUrl) { setResubmitError("La photo de la pièce d'identité est obligatoire."); return; }
     if (!resubmitDocNumber.trim()) { setResubmitError("Le numéro de la pièce est requis."); return; }
     setResubmitting(true);
-    const res = await fetch("/api/vendor/shop", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        idDocumentType: resubmitDocType,
-        idDocumentNumber: resubmitDocNumber,
-        idDocumentUrl: docDataUrl,
-      }),
-    });
-    const data = await res.json();
-    setResubmitting(false);
-    if (!res.ok) { setResubmitError(data.error || "Erreur lors de la soumission."); return; }
-    setShop(data.shop); setDocDataUrl("");
-    setSuccess("Pièce d'identité soumise ! Nous vérifions votre compte (moins de 24h).");
+    try {
+      const res = await fetch("/api/vendor/shop", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          idDocumentType: resubmitDocType,
+          idDocumentNumber: resubmitDocNumber,
+          idDocumentUrl: docDataUrl,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de la soumission.");
+      setShop(data.shop); setDocDataUrl("");
+      setSuccess("Pièce d'identité soumise ! Nous vérifions votre compte.");
+    } catch (err) {
+      setResubmitError(err.message || "Impossible de soumettre votre pièce. Réessayez.");
+    } finally {
+      setResubmitting(false);
+    }
   }
 
   /* -------------------------------------------------------------- SPONSORING */
