@@ -1,13 +1,12 @@
 import sql from "@/lib/db";
 import { timingSafeEqual } from "crypto";
+import { isEmailVerificationSatisfied } from "@/lib/preview-test-account-access.mjs";
 
 // GET /api/internal/session-status?uid=123
 // Réservé au middleware (secret partagé). Ne jamais exposer publiquement.
 export async function GET(request) {
   const secret = request.headers.get("x-internal-secret");
   const expected = process.env.INTERNAL_STATUS_SECRET || "";
-  
-  // Timing-safe comparison to prevent timing attacks
   if (!secret || secret.length !== expected.length) {
     return Response.json({ error: "Accès refusé." }, { status: 403 });
   }
@@ -23,12 +22,26 @@ export async function GET(request) {
   }
 
   const [row] = await sql`
-    SELECT u.status AS user_status, u.token_version AS token_version,
-           u.email_verified_at AS email_verified_at, s.status AS shop_status
+    SELECT u.email, u.status AS user_status, u.token_version AS token_version,
+           u.email_verified_at AS email_verified_at, s.status AS shop_status,
+           current_setting('neon.branch_id', true) AS database_branch_id
     FROM users u
     LEFT JOIN shops s ON s.vendor_id = u.id
     WHERE u.id = ${uid}
   `;
 
-  return Response.json(row || { user_status: null, shop_status: null });
+  if (!row) {
+    return Response.json({
+      user_status: null, token_version: null, email_verified_at: null,
+      email_verification_satisfied: false, shop_status: null,
+    });
+  }
+
+  return Response.json({
+    user_status: row.user_status,
+    token_version: row.token_version,
+    email_verified_at: row.email_verified_at,
+    email_verification_satisfied: isEmailVerificationSatisfied(row),
+    shop_status: row.shop_status,
+  });
 }

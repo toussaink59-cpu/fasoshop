@@ -1,9 +1,7 @@
 "use client";
-
 import { useEffect, useState } from "react";
 
-// Bandeau affiché aux utilisateurs connectés dont l'e-mail n'est pas encore
-// confirmé. N'apparaît pas pour les visiteurs ni pour les comptes vérifiés.
+// Bandeau affiché uniquement lorsque la confirmation reste nécessaire pour accéder au compte.
 export default function EmailVerifyBanner() {
   const [show, setShow] = useState(false);
   const [msg, setMsg] = useState("");
@@ -14,7 +12,12 @@ export default function EmailVerifyBanner() {
     fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (alive && d?.user && d.user.email_verified_at === null) setShow(true);
+        if (!alive || !d?.user) return;
+        const verificationSatisfied =
+          typeof d.user.email_verification_satisfied === "boolean"
+            ? d.user.email_verification_satisfied
+            : Boolean(d.user.email_verified_at);
+        if (!verificationSatisfied) setShow(true);
       })
       .catch(() => {});
     return () => { alive = false; };

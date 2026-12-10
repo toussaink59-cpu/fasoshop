@@ -16,22 +16,15 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: "npm"
-
       - name: Pin npm version used by Vercel
         run: npm install --global npm@10.9.2
       - run: npm ci
-
       - name: Versions des dépendances sensibles
         run: npm ls --depth=0 next @sentry/nextjs sharp
-
-      # Échoue uniquement sur HIGH/CRITICAL pour éviter de bloquer sur des
-      # avertissements mineurs peu actionnables. Lecture seule : npm audit
-      # (sans --fix) ne modifie jamais le projet.
       - name: npm audit (high/critical uniquement)
         run: npm audit --audit-level=high
 
@@ -41,69 +34,52 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: "npm"
-
       - name: Pin npm version used by Vercel
         run: npm install --global npm@10.9.2
       - run: npm ci
-
-      # Migration e-mail uniquement sur la branche Neon CI vérifiée par son ID.
       - name: Prepare isolated Neon E2E database
         run: node scripts/prepare-e2e-database.mjs
         env:
           DATABASE_URL: ${{ secrets.E2E_DATABASE_URL }}
-
       - name: Run ESLint
         run: npm run lint
-
       - name: Test rules for dashboard revenue
         run: node --test tests/dashboard-revenue-rules.test.mjs
-
       - name: Test sandbox secret is runtime-only
         run: node --test tests/sandbox-auth.test.mjs
-
-      - name: Run financial guard and rate-limit policy unit tests
-        run: node --test tests/payment-financial-guards.test.mjs tests/rate-limit-policy.test.mjs
-
+      - name: Run financial, rate-limit and preview-account unit tests
+        run: node --test tests/payment-financial-guards.test.mjs tests/rate-limit-policy.test.mjs tests/preview-test-account-access.test.mjs
       - name: Install Playwright browsers
         run: npx playwright install chromium --with-deps
-
       - name: Run Playwright tests
         run: npx playwright test
         env:
-          # DB
           DATABASE_URL: ${{ secrets.E2E_DATABASE_URL }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           INTERNAL_STATUS_SECRET: ${{ secrets.INTERNAL_STATUS_SECRET }}
           CRON_SECRET: ci-test-cron-secret
-
-          # Payment sandbox
+          # Bypass réservé à cette suite et à la branche Neon CI vérifiée.
+          VERCEL_ENV: preview
+          KIMOXA_PREVIEW_TEST_ACCOUNTS_ENABLED: "1"
+          KIMOXA_PREVIEW_TEST_BRANCH_ID: br-plain-dawn-ab04q0h1
+          KIMOXA_PREVIEW_TEST_ACCOUNT_EMAILS: preview-test-access@kimoxa.test
           PAYMENT_PROVIDER: sandbox
           ALLOW_SANDBOX_SIMULATION: "1"
           ALLOW_SANDBOX_IN_PROD: "1"
           PAYMENT_SANDBOX_SECRET: ci-test-secret-webhook
-
-          # Webhooks
           CINETPAY_WEBHOOK_SECRET: ci-test-secret-webhook
-          # Clés factices ; la suite E2E utilise exclusivement le provider sandbox.
           LIGDICASH_API_KEY: ci-test-key
           LIGDICASH_API_TOKEN: ci-test-token
           LIGDICASH_API_USER: ci-test-user
           LIGDICASH_MODE: test
           LIGDICASH_WEBHOOK_SECRET: ci-test-secret-webhook
-
-          # OAuth Google (dummy en CI)
           GOOGLE_CLIENT_ID: ci-test-google-client-id
           GOOGLE_CLIENT_SECRET: ci-test-google-client-secret
-
-          # URLs
           APP_BASE_URL: http://localhost:3001
           NEXT_PUBLIC_APP_URL: http://localhost:3001
           NEXT_PUBLIC_SITE_URL: http://localhost:3001
-
-          # Business
           COMMISSION_RATE_PERCENT: 8
