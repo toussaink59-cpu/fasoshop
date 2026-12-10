@@ -23,12 +23,12 @@ const StatusIcon = ({ status, size = 16 }) => {
   return null;
 };
 
-function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) {
+function OrdersContent({ initialUser, categories, initialOrders, initialOrdersError, confirmedId }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const paidId = searchParams.get("paid");
 
-  const [orders, setOrders] = useState(initialOrders);
+  const [orders, setOrders] = useState(Array.isArray(initialOrders) ? initialOrders : []);
   const [contactingKey, setContactingKey] = useState(null);
   const [confirmingKey, setConfirmingKey] = useState(null);
   const [payingKey, setPayingKey] = useState(null);
@@ -203,12 +203,13 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) 
 
         <div className="orders-header">
           <h1>Mes commandes</h1>
-          <span className="orders-count">{orders.length}</span>
+          <span className="orders-count">{initialOrdersError ? "—" : orders.length}</span>
         </div>
 
-        {error && <div className="error-box">{error}</div>}
+        {initialOrdersError && <div className="error-box" role="alert">{initialOrdersError}</div>}
+        {error && <div className="error-box" role="alert">{error}</div>}
 
-        {orders.length === 0 ? (
+        {!initialOrdersError && (orders.length === 0 ? (
           <EmptyState
               Icon={PackageIcon}
               title="Aucune commande pour l'instant"
@@ -364,7 +365,7 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) 
               ))
             )}
           </>
-        )}
+        ))}
       </div>
       <BottomNav user={initialUser} />
     </div>
