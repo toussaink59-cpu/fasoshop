@@ -121,6 +121,7 @@ export default function CartClient({ initialUser, categories }) {
   }, [initialUser?.id]);
 
   function changeQty(productId, qty) {
+    setPromoCode("");
     setPromoData(null);
     setPromoError("");
     updateQuantity(productId, qty);
@@ -128,6 +129,7 @@ export default function CartClient({ initialUser, categories }) {
   }
 
   function removeItem(productId) {
+    setPromoCode("");
     setPromoData(null);
     setPromoError("");
     updateQuantity(productId, 0);
