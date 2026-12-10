@@ -237,7 +237,7 @@ export default function VendorAccountPage() {
   const status = shop?.status || "pending";
   const statusConfig = STATUS_CONFIG[status] || STATUS_CONFIG.pending;
   const StatusIcon = statusConfig.Icon;
-  const needsVerification = status === "pending" && !shop?.id_document_type;
+  const needsVerification = status === "pending" && (!shop?.id_document_type || !shop?.id_document_url);
   const isRejected = status === "rejected";
 
   if (loading || !shop) return <Skeleton />;
@@ -294,7 +294,7 @@ export default function VendorAccountPage() {
             </div>
           )}
 
-          {status === "pending" && shop?.id_document_type && (
+          {status === "pending" && shop?.id_document_type && shop?.id_document_url && (
             <div className="vendor-setting-card">
               <div className="vendor-setting-header">
                 <span className="vendor-setting-icon" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, borderRadius: 8, background: "var(--cream-100, #f5f0e8)" }}>
