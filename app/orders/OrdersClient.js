@@ -34,6 +34,10 @@ function OrdersContent({ initialUser, categories, initialOrders, initialOrdersEr
   const [reportingKey, setReportingKey] = useState(null);
   const [reportReason, setReportReason] = useState("");
   const [reportSubmitting, setReportSubmitting] = useState(false);
+  const [returningKey, setReturningKey] = useState(null);
+  const [returnRequestType, setReturnRequestType] = useState("withdrawal");
+  const [returnReason, setReturnReason] = useState("");
+  const [returnSubmitting, setReturnSubmitting] = useState(false);
   const [payingKey, setPayingKey] = useState(null);
   const [error, setError] = useState("");
   const [orderFilter, setOrderFilter] = useState("all");
@@ -141,6 +145,26 @@ function OrdersContent({ initialUser, categories, initialOrders, initialOrdersEr
     } finally {
       setReportSubmitting(false);
     }
+  }
+
+  async function handleRequestReturn(orderId, shopId) {
+    const reason = returnReason.trim();
+    if (reason.length < 10) { setError("Précisez votre demande en au moins 10 caractères."); return; }
+    setError(""); setReturnSubmitting(true);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/return-request`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shopId, requestType: returnRequestType, reason }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Impossible d'envoyer la demande de retour.");
+      setOrders((prev) => prev.map((o) => o.id === orderId ? {
+        ...o, subOrders: o.subOrders.map((sub) => sub.shopId === shopId
+          ? { ...sub, returnRequestStatus: "submitted", returnRequestedAt: data.createdAt } : sub),
+      } : o));
+      setReturningKey(null); setReturnReason(""); setReturnRequestType("withdrawal");
+    } catch (err) { setError(err.message || "Impossible d'envoyer la demande. Réessayez."); }
+    finally { setReturnSubmitting(false); }
   }
 
   const hasStatus = (o, s) => o.subOrders.some((sub) => sub.deliveryStatus === s);
@@ -407,6 +431,29 @@ function OrdersContent({ initialUser, categories, initialOrders, initialOrdersEr
                                   )}
                                 </>
                               )}
+                            </div>
+                          )}
+                          {sub.handoverNotifiedAt && (
+                            <div style={{ marginBottom: 10, padding: 10, borderRadius: 8, border: "1px solid var(--border, #e5e7eb)", fontSize: "0.82rem" }}>
+                              <p style={{ margin: "0 0 8px" }}>Notification de remise envoyée le <strong>{new Date(sub.handoverNotifiedAt).toLocaleString("fr-FR")}</strong>. Le délai de rétractation applicable est de 7 jours ouvrables à compter de cette notification, sous réserve des exceptions prévues par la loi.</p>
+                              {sub.returnRequestStatus ? (
+                                <p style={{ margin: 0 }}><strong>Demande enregistrée :</strong> {sub.returnRequestStatus === "under_review" ? "en cours d'examen" : sub.returnRequestStatus === "accepted" ? "acceptée, suivi administratif en cours" : "transmise à l'administration"}.</p>
+                              ) : returningKey === key ? (
+                                <form onSubmit={(e) => { e.preventDefault(); handleRequestReturn(order.id, sub.shopId); }}>
+                                  <label style={{ display: "block", marginBottom: 6, fontWeight: 600 }}>Type de demande</label>
+                                  <select value={returnRequestType} onChange={(e) => setReturnRequestType(e.target.value)} style={{ width: "100%", marginBottom: 8 }}>
+                                    <option value="withdrawal">Rétractation (changement d'avis)</option>
+                                    <option value="defect">Produit défectueux</option>
+                                    <option value="non_conformity">Produit non conforme à la commande</option>
+                                    <option value="other">Autre motif de retour</option>
+                                  </select>
+                                  <textarea required minLength={10} maxLength={1500} rows={3} value={returnReason} onChange={(e) => setReturnReason(e.target.value)} placeholder="Expliquez votre demande…" style={{ width: "100%", marginBottom: 8 }} />
+                                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                                    <button className="btn btn-primary" type="submit" disabled={returnSubmitting}>{returnSubmitting ? "Envoi…" : "Envoyer la demande"}</button>
+                                    <button className="btn btn-ghost" type="button" disabled={returnSubmitting} onClick={() => { setReturningKey(null); setReturnReason(""); }}>Annuler</button>
+                                  </div>
+                                </form>
+                              ) : <button className="btn btn-ghost" type="button" onClick={() => { setReturningKey(key); setReturnReason(""); }}>Demander une rétractation ou un retour</button>}
                             </div>
                           )}
                           <div style={{ display: "flex", gap: 12, fontSize: "0.85rem" }}>

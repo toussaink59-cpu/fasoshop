@@ -110,6 +110,11 @@ export default function AdminDashboard() {
     label: `Vérifier ${pendingShopsCount} boutique${pendingShopsCount > 1 ? "s" : ""}`,
     detail: "Identités en attente de validation",
   });
+  workQueue.push({
+    href: "/admin/returns", Icon: AlertTriangleIcon, color: "var(--warning)",
+    label: "Examiner les demandes de retour",
+    detail: "Rétractations, défauts et produits non conformes",
+  });
   if (pendingDisputesCount > 0) workQueue.push({
     href: "/admin/disputes", Icon: AlertTriangleIcon, color: "var(--danger)",
     label: `Examiner ${pendingDisputesCount} litige${pendingDisputesCount > 1 ? "s" : ""}`,

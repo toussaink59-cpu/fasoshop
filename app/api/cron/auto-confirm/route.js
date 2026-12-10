@@ -24,6 +24,11 @@ export async function POST(request) {
           AND l.delivery_status IN ('shipped', 'delivered')
           AND o.status <> 'cancelled'
           AND COALESCE(o.dispute_open, FALSE) = FALSE
+          AND NOT EXISTS (
+            SELECT 1 FROM order_return_requests rr
+            WHERE rr.order_id = l.order_id AND rr.shop_id = l.shop_id
+              AND rr.status IN ('submitted', 'under_review', 'accepted')
+          )
           AND (
             o.payment_method <> 'mobile_money'
             OR (
