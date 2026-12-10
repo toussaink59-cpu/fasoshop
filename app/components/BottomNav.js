@@ -34,14 +34,14 @@ export default function BottomNav({ user }) {
     return () => { alive = false; clearInterval(t); };
   }, [user]);
 
-  const accountHref = !user ? "/login" : user.role === "vendor" ? "/vendor/dashboard" : user.role === "admin" ? "/admin/dashboard" : "/orders";
+  const accountHref = !user ? "/login" : user.role === "vendor" ? "/vendor/dashboard" : user.role === "admin" ? "/admin/dashboard" : "/account";
 
   const items = [
     { href: "/", label: "Accueil", Icon: HomeIcon, match: (p) => p === "/" },
     { href: "/shop", label: "Catégories", Icon: SearchIcon, match: (p) => p.startsWith("/shop") },
     { href: "/cart", label: "Panier", Icon: ShoppingCartIcon, match: (p) => p.startsWith("/cart"), badge: count },
     { href: "/messages", label: "Messages", Icon: MessageIcon, match: (p) => p.startsWith("/messages"), badge: unread },
-    { href: accountHref, label: "Compte", Icon: UserIcon, match: (p) => ["/login", "/orders", "/vendor/dashboard", "/admin/dashboard"].some((h) => p.startsWith(h)) },
+    { href: accountHref, label: "Compte", Icon: UserIcon, match: (p) => ["/login", "/orders", "/account", "/vendor/dashboard", "/admin/dashboard"].some((h) => p === h || p.startsWith(h + "/")) },
   ];
 
   return (
