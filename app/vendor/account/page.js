@@ -69,10 +69,6 @@ export default function VendorAccountPage() {
   const [deliveryModeError, setDeliveryModeError] = useState("");
   const [deliveryModeSaving, setDeliveryModeSaving] = useState(false);
 
-  const [resubmitDocType, setResubmitDocType] = useState("cni");
-  const [resubmitDocNumber, setResubmitDocNumber] = useState("");
-  const [resubmitError, setResubmitError] = useState("");
-  const [resubmitting, setResubmitting] = useState(false);
   const [newOrdersCount, setNewOrdersCount] = useState(0);
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -160,27 +156,6 @@ export default function VendorAccountPage() {
     setShop(data.shop);
     setMmSaved(true);
     setTimeout(() => setMmSaved(false), 2500);
-  }
-
-  async function handleResubmitDocuments(e) {
-    e.preventDefault();
-    setResubmitError("");
-    setResubmitting(true);
-
-    const res = await fetch("/api/vendor/shop", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idDocumentType: resubmitDocType, idDocumentNumber: resubmitDocNumber }),
-    });
-    const data = await res.json();
-    setResubmitting(false);
-
-    if (!res.ok) {
-      setResubmitError(data.error || "Erreur lors de la resoumission.");
-      return;
-    }
-
-    setShop(data.shop);
   }
 
   async function handleSaveCity(e) {
@@ -314,36 +289,8 @@ export default function VendorAccountPage() {
                   Renseignez votre pièce d'identité pour activer votre boutique et commencer à vendre.
                 </p>
               )}
-              {resubmitError && <div className="error-box">{resubmitError}</div>}
-              <form onSubmit={handleResubmitDocuments}>
-                <div className="vendor-form-row">
-                  <div>
-                    <label htmlFor="doc-type">Type de pièce</label>
-                    <select
-                      id="doc-type"
-                      value={resubmitDocType}
-                      onChange={(e) => setResubmitDocType(e.target.value)}
-                    >
-                      <option value="cni">CNI</option>
-                      <option value="passeport">Passeport</option>
-                      <option value="permis">Permis de conduire</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="doc-number">Numéro</label>
-                    <input
-                      id="doc-number"
-                      required
-                      value={resubmitDocNumber}
-                      onChange={(e) => setResubmitDocNumber(e.target.value)}
-                      placeholder="Ex : B01234567"
-                    />
-                  </div>
-                </div>
-                <button type="submit" className="btn btn-primary" disabled={resubmitting}>
-                  {resubmitting ? "Envoi..." : isRejected ? "Resoumettre" : "Soumettre"}
-                </button>
-              </form>
+              <p className="vendor-setting-hint">Pour soumettre ou resoumettre votre pièce d’identité, utilisez le formulaire sécurisé du tableau de bord, qui demande la photo du document.</p>
+              <Link href="/vendor/dashboard" className="btn btn-primary" style={{ display: "inline-flex", marginTop: 8 }}>Ouvrir le formulaire de vérification</Link>
             </div>
           )}
 
