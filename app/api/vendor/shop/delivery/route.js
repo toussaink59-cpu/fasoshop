@@ -1,4 +1,5 @@
 import sql from "@/lib/db";
+import { sameOrigin } from "@/lib/csrf";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 
 // GET : état actuel du réglage (vendeur actif uniquement)
@@ -50,6 +51,7 @@ export async function GET(request) {
 
 // POST : active/désactive (vendeur actif + boutique active UNIQUEMENT)
 export async function POST(request) {
+  if (!sameOrigin(request)) return Response.json({ error: "Origine non autorisée." }, { status: 403 });
   const userId = request.headers.get("x-user-id");
   const userRole = request.headers.get("x-user-role");
 
