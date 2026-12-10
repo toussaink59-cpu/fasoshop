@@ -194,6 +194,7 @@ export default function CartClient({ initialUser, categories }) {
           shopId: item.shopId,
           shopName: live?.name || item.shopName || "Boutique partenaire",
           offersDelivery: live ? Boolean(live.offers_delivery) : (item.offersDelivery ?? true),
+          deliversOwnOrders: live ? Boolean(live.delivers_own_orders) : false,
           offersPickup: live ? Boolean(live.offers_pickup) : (item.offersPickup ?? true),
           deliveryFee: live
             ? Number(live.delivery_fee) || 0
@@ -314,7 +315,7 @@ export default function CartClient({ initialUser, categories }) {
           <>
             {isMultiShop && (
               <div style={{ background: "#eff6ff", border: "1px solid #93c5fd", color: "#1e40af", padding: "10px 14px", borderRadius: "10px", fontSize: "0.85rem", marginBottom: "16px", textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-                <InfoIcon size={18} /> Votre panier contient <strong>{shopDeliveryDetails.length} boutiques</strong> — chaque vendeur prépare et livre séparément.
+                <InfoIcon size={18} /> Votre panier contient <strong>{shopDeliveryDetails.length} boutiques</strong> — chaque boutique prépare sa commande et propose son propre mode de livraison.
               </div>
             )}
 
@@ -327,11 +328,11 @@ export default function CartClient({ initialUser, categories }) {
             {deliveryMethod === "delivery" && shopDeliveryDetails.length > 0 && (
               <div style={{ background: "var(--cream-100, #faf7f2)", border: "1px solid var(--border)", borderRadius: 10, padding: "10px 14px", marginBottom: 16, fontSize: "0.85rem" }}>
                 <div style={{ fontWeight: 600, marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
-                  <TruckIcon size={16} /> Livraison (fixée par chaque vendeur) :
+                  <TruckIcon size={16} /> Livraison (conditions propres à chaque boutique) :
                 </div>
                 {shopDeliveryDetails.map((s) => (
                   <div key={s.key} style={{ display: "flex", justifyContent: "space-between", marginBottom: 2, color: "var(--ink-600)" }}>
-                    <span style={{ display: "flex", alignItems: "center", gap: 6 }}><StoreIcon size={14} /> {s.shopName}</span>
+                    <span style={{ display: "flex", flexDirection: "column", gap: 2 }}><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><StoreIcon size={14} /> {s.shopName}</span><small style={{ color: "var(--ink-400)" }}>{s.deliversOwnOrders ? "Livraison assurée par le vendeur" : "Livraison assurée par Kimoxa"}</small></span>
                     <span style={{ fontWeight: 600, color: s.deliveryFee === 0 ? "var(--millet-600)" : "var(--ink-900)" }}>
                       {s.deliveryFee === 0 ? "Gratuite" : `${s.deliveryFee.toLocaleString("fr-FR")} FCFA`}
                     </span>
@@ -452,7 +453,7 @@ export default function CartClient({ initialUser, categories }) {
                         <div className="payment-option-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                           <TruckIcon size={18} /> Livraison à domicile
                         </div>
-                        <div className="payment-option-desc">Le vendeur livre à votre adresse · prix fixé par chaque boutique</div>
+                        <div className="payment-option-desc">Livraison à votre adresse selon le mode choisi par chaque boutique</div>
                       </div>
                     </label>
                     <label className={`payment-option ${deliveryMethod === "pickup" ? "selected" : ""}`}>
