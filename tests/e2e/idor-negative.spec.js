@@ -2,6 +2,7 @@
 // 12 tests négatifs IDOR/RBAC (Guide Manus section 9) - v6 final
 
 import { test, expect } from "@playwright/test";
+import postgres from "postgres";
 
 // ===== Fixtures =====
 async function createUser(request, { email, password, role, full_name }) {
@@ -21,6 +22,27 @@ async function login(request, { email, password }) {
   }
   expect(r.ok(), `login failed: ${await r.text()}`).toBeTruthy();
   return r.json();
+}
+
+async function incrementTokenVersionInCi(userId) {
+  const url = process.env.E2E_DATABASE_URL || process.env.DATABASE_URL;
+  if (!url) throw new Error("E2E_DATABASE_URL manquant");
+  const db = postgres(url, { max: 1, ssl: "require", connect_timeout: 15 });
+  try {
+    const identity = await db.unsafe(
+      "SELECT current_setting('neon.branch_id', true) AS branch_id"
+    );
+    if (identity[0]?.branch_id !== "br-plain-dawn-ab04q0h1") {
+      throw new Error("Mutation E2E refusée hors de la branche Neon CI.");
+    }
+    const updated = await db.unsafe(
+      "UPDATE users SET token_version = COALESCE(token_version, 0) + 1 WHERE id = $1 RETURNING id",
+      [userId]
+    );
+    if (updated.length !== 1) throw new Error("Utilisateur E2E introuvable.");
+  } finally {
+    await db.end();
+  }
 }
 
 
@@ -144,9 +166,12 @@ test.describe("5. JWT tokenVersion obsolète", () => {
     const ts = Date.now();
     const user = await createUser(request, { email: `token-ver-${ts}@test.com`, password: "Test1234!", role: "buyer", full_name: "Token" });
     await login(request, { email: user.email, password: "Test1234!" });
+    await incrementTokenVersionInCi(user.userId);
 
-    const r = await request.get("/api/favorites");
-    expect(r.status()).toBe(200);
+    const protectedApi = await request.get("/api/favorites");
+    expect(protectedApi.status()).toBe(401);
+    const currentUser = await request.get("/api/auth/me");
+    expect((await currentUser.json()).user).toBeNull();
   });
 });
 
