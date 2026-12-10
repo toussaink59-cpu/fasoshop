@@ -29,36 +29,9 @@ export default function CartClient({ initialUser, categories }) {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [locating, setLocating] = useState(false);
-  const [promoCode, setPromoCode] = useState("");
-  const [promoData, setPromoData] = useState(null);
-  const [promoLoading, setPromoLoading] = useState(false);
-  const [promoError, setPromoError] = useState("");
   const [locError, setLocError] = useState("");
 
   
-  async function applyPromo() {
-    if (promoLoading || submitting) return;
-    if (!promoCode.trim()) { setPromoError("Saisissez un code promo."); setPromoData(null); return; }
-    setPromoLoading(true);
-    setPromoError("");
-    try {
-      const items = cart.map(i => ({ product_id: i.productId, quantity: i.quantity }));
-      const r = await fetch("/api/promos/validate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: promoCode, items }),
-      });
-      const d = await r.json();
-      if (!r.ok || !d.valid) throw new Error(d.error || "Code invalide");
-      setPromoData(d);
-    } catch (err) {
-      setPromoError(err.message);
-      setPromoData(null);
-    } finally {
-      setPromoLoading(false);
-    }
-  }
-
   useEffect(() => {
     setCart(getCart());
   }, []);
@@ -121,17 +94,11 @@ export default function CartClient({ initialUser, categories }) {
   }, [initialUser?.id]);
 
   function changeQty(productId, qty) {
-    setPromoCode("");
-    setPromoData(null);
-    setPromoError("");
     updateQuantity(productId, qty);
     setCart(getCart());
   }
 
   function removeItem(productId) {
-    setPromoCode("");
-    setPromoData(null);
-    setPromoError("");
     updateQuantity(productId, 0);
     setCart(getCart());
   }
@@ -242,8 +209,7 @@ export default function CartClient({ initialUser, categories }) {
     };
   }, [cart, deliveryMethod, liveShops]);
 
-  const totalDiscount = promoData ? Object.values(promoData.per_shop || {}).reduce((s, v) => s + Number(v || 0), 0) : 0;
-  const grandTotal = Math.max(0, subtotal + deliveryFee - totalDiscount);
+  const grandTotal = subtotal + deliveryFee;
 
   async function handleCheckout(e) {
     e.preventDefault();
@@ -284,7 +250,6 @@ export default function CartClient({ initialUser, categories }) {
           phone,
           paymentMethod,
           deliveryMethod,
-          promo_code: promoData?.promo_code || null,
         }),
       });
       const data = await res.json();
@@ -507,35 +472,6 @@ export default function CartClient({ initialUser, categories }) {
                   <input id="phone" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Ex : 70 00 00 00" />
                 </div>
 
-                <div className="form-group">
-                  <label htmlFor="promo-code">Code promo</label>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    <input
-                      id="promo-code"
-                      value={promoCode}
-                      onChange={(e) => {
-                        setPromoCode(e.target.value);
-                        setPromoData(null);
-                        setPromoError("");
-                      }}
-                      placeholder="Saisir un code"
-                      autoCapitalize="characters"
-                      disabled={promoLoading || submitting}
-                      style={{ flex: "1 1 160px", minWidth: 0 }}
-                    />
-                    <button type="button" className="btn btn-ghost" onClick={applyPromo} disabled={promoLoading || submitting || !promoCode.trim()}>
-                      {promoLoading ? "Vérification..." : "Appliquer"}
-                    </button>
-                    {promoData && (
-                      <button type="button" className="btn btn-ghost" onClick={() => { setPromoCode(""); setPromoData(null); setPromoError(""); }} disabled={submitting}>
-                        Retirer
-                      </button>
-                    )}
-                  </div>
-                  {promoError && <small role="alert" style={{ display: "block", color: "#b91c1c", marginTop: 6 }}>{promoError}</small>}
-                  {promoData && <small role="status" style={{ display: "block", color: "#166534", marginTop: 6 }}>Code {promoData.promo_code} appliqué : {Number(promoData.discount).toLocaleString("fr-FR")} FCFA de réduction.</small>}
-                </div>
-
                 <div style={{ background: "#faf7f2", border: "1px dashed var(--border)", borderRadius: 10, padding: "12px 14px", marginBottom: 16 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem", marginBottom: 6, color: "var(--ink-700)" }}>
                     <span>Sous-total produits</span>
@@ -550,13 +486,6 @@ export default function CartClient({ initialUser, categories }) {
                     </strong>
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 8, borderTop: "1px solid var(--border)" }}>
-                    
-            {totalDiscount > 0 && (
-              <div className="cart-summary-line" style={{ color: "#166534" }}>
-                <span>Réduction</span>
-                <strong>-{totalDiscount.toLocaleString("fr-FR")} FCFA</strong>
-              </div>
-            )}
             <span style={{ fontWeight: 700, color: "var(--ink-900)" }}>Total à payer</span>
                     <strong style={{ fontSize: "1.1rem", color: "var(--ink-900)" }}>
                       {grandTotal.toLocaleString("fr-FR")} FCFA
