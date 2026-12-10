@@ -45,7 +45,7 @@ export async function POST(request) {
     return NextResponse.json({ error: "Corps de requête invalide" }, { status: 400 });
   }
 
-  const { items, shippingAddress, phone, paymentMethod, deliveryMethod, promo_code } = body;
+  const { items, shippingAddress, phone, paymentMethod, deliveryMethod } = body;
 
   // === Validation des entrées ===
   if (!Array.isArray(items) || items.length === 0) {
@@ -152,7 +152,7 @@ export async function POST(request) {
   // === Chargement des boutiques ===
   const shopIds = [...new Set(products.map((p) => p.shop_id))];
   const shops = await sql`
-    SELECT id, name, status, delivery_fee, offers_delivery, offers_pickup, delivers_own_orders
+    SELECT id, name, status, delivery_fee, offers_delivery, offers_pickup
     FROM shops
     WHERE id = ANY(${shopIds}::int[])
   `;
@@ -188,15 +188,9 @@ export async function POST(request) {
     }
   }
 
-  // Exécution de la livraison par boutique : aucun frais ne doit être
-  // attribué au vendeur si celui-ci ne réalise pas la livraison.
-  const shopsDelivering = shops.filter((shop) => Boolean(shop.delivers_own_orders)).length;
-  const shopsUsingPlatformDelivery = shops.length - shopsDelivering;
-  const fulfilledBy = deliveryMethod !== "delivery"
-    ? "vendor"
-    : shopsDelivering > 0 && shopsUsingPlatformDelivery > 0
-      ? "mixed"
-      : shopsUsingPlatformDelivery > 0 ? "kimoxa" : "vendor";
+  // Kimoxa est une marketplace : toute livraison à domicile est assurée par la boutique.
+  // Le retrait est effectué par l'acheteur et ne génère aucun frais de livraison.
+  const fulfilledBy = "vendor";
 
   // === Total final ===
   const subtotalProducts = items.reduce(
@@ -205,10 +199,7 @@ export async function POST(request) {
   );
   const grandTotal = Math.max(0, subtotalProducts + deliveryFee);
 
-  // === PROMO CODE ===
-  let promoDiscount = 0;
-  let validPromoCode = null;
-  let finalTotal = grandTotal;
+  const finalTotal = grandTotal;
 
   // Taux commercial fixe, calculé uniquement côté serveur.
   const COMMISSION_RATE = getCommissionRate();
@@ -216,38 +207,12 @@ export async function POST(request) {
   // === Transaction atomique : commande + stock + ledger ===
   try {
     const result = await sql.begin(async (tx) => {
-      // Validation promo DANS la transaction (anti-race)
-      if (promo_code && String(promo_code).trim()) {
-        const [promo] = await tx`
-          SELECT * FROM promo_codes
-          WHERE code = ${String(promo_code).toUpperCase()}
-            AND active = true
-            AND (expires_at IS NULL OR expires_at >= NOW())
-            AND (max_uses IS NULL OR used_count < max_uses)
-          FOR UPDATE
-        `;
-        if (promo) {
-          const shopSubtotal = items.reduce((sum, it) => {
-            const pp = productsMap[Number(it.productId)];
-            return pp && Number(pp.shop_id) === Number(promo.shop_id) ? sum + Number(pp.price) * it.quantity : sum;
-          }, 0);
-          if (shopSubtotal >= (promo.min_amount || 0) && shopSubtotal > 0) {
-            promoDiscount = promo.discount_type === "percent"
-              ? Math.round(shopSubtotal * promo.discount_value / 100)
-              : Math.min(promo.discount_value, shopSubtotal);
-            validPromoCode = promo.code;
-            finalTotal = Math.max(0, grandTotal - promoDiscount);
-            await tx`UPDATE promo_codes SET used_count = used_count + 1 WHERE id = ${promo.id}`;
-          }
-        }
-      }
-
       // 1. Création commande
       const [newOrder] = await tx`
         INSERT INTO orders (buyer_id, shipping_address, phone, payment_method,
                             total, subtotal, delivery_fee, status, delivery_method, fulfilled_by, promo_code, promo_discount, expires_at)
         VALUES (${user.id}, ${shippingAddress || ""}, ${cleanPhone}, ${paymentMethod},
-                ${finalTotal}, ${subtotalProducts}, ${deliveryFee}, 'pending', ${deliveryMethod}, ${fulfilledBy}, ${validPromoCode}, ${promoDiscount},
+                ${finalTotal}, ${subtotalProducts}, ${deliveryFee}, 'pending', ${deliveryMethod}, ${fulfilledBy}, NULL, 0,
                 NOW() + INTERVAL '15 minutes')
         RETURNING id, total, subtotal, delivery_fee, status, expires_at
       `;
@@ -294,11 +259,10 @@ export async function POST(request) {
         const shopDeliveryFee = deliveryMethod === "delivery"
           ? Math.max(0, Math.round(Number(shop?.delivery_fee || 0)))
           : 0;
-        const vendorDelivers = deliveryMethod === "delivery" && Boolean(shop?.delivers_own_orders);
-        const vendorDeliveryFee = vendorDelivers ? shopDeliveryFee : 0;
+        const vendorDeliveryFee = shopDeliveryFee;
 
-        // La commission s'applique uniquement aux produits. La livraison est
-        // ajoutée au vendeur uniquement lorsqu'il livre lui-même.
+        // La commission s'applique uniquement aux produits. Les frais de livraison
+        // à domicile sont reversés à la boutique ; le retrait n'a aucun frais.
         const payoutAmount = shopSubtotal - commissionAmount + vendorDeliveryFee;
 
         await tx`
@@ -309,14 +273,6 @@ export async function POST(request) {
                   ${COMMISSION_RATE * 100}, ${payoutAmount}, 'held', ${vendorDeliveryFee})
         `;
 
-        // Si KIMOXA prend en charge la livraison, les frais sont isolés dans
-        // le ledger livreur et ne gonflent jamais le solde retirable du vendeur.
-        if (shopDeliveryFee > 0 && !vendorDelivers) {
-          await tx`
-            INSERT INTO courier_payouts (order_id, shop_id, amount, status)
-            VALUES (${newOrder.id}, ${Number(shopId)}, ${shopDeliveryFee}, 'due')
-          `;
-        }
       }
 
       return newOrder;

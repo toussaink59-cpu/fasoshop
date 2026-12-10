@@ -142,6 +142,10 @@ export async function POST(request) {
       images = body.images.slice(0, MAX_IMAGES).filter(isValidImageUrl);
     }
 
+    if (images.length === 0) {
+      return Response.json({ error: "Ajoutez au moins une image valide en HTTPS (JPG, PNG, WEBP ou GIF)." }, { status: 400 });
+    }
+
  // 5) Vérification boutique (doit appartenir au vendeur + active)
     const [shop] = await sql`
       SELECT id, status FROM shops WHERE vendor_id = ${userId} LIMIT 1

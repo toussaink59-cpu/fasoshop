@@ -1,7 +1,6 @@
 "use client";
 
 import { MapPinIcon } from "@/app/components/Icons";
-import { useToast } from "@/lib/toast";
 import { useState } from "react";
 import SiteHeader from "@/app/components/SiteHeader";
 import BottomNav from "@/app/components/BottomNav";
@@ -17,11 +16,20 @@ export default function AddressesClient({ initialUser, categories, initialAddres
   const [coords, setCoords] = useState(null);
   const [locating, setLocating] = useState(false);
   const [locateError, setLocateError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [busyActionId, setBusyActionId] = useState(null);
 
-  function load() {
-    fetch("/api/addresses")
-      .then((res) => res.json())
-      .then((data) => setAddresses(data.addresses || []));
+  async function load() {
+    try {
+      const res = await fetch("/api/addresses");
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Impossible de charger vos adresses.");
+      setAddresses(data.addresses || []);
+      return true;
+    } catch (err) {
+      setError(err.message || "Impossible de charger vos adresses.");
+      return false;
+    }
   }
 
   function handleLocate() {
@@ -66,62 +74,77 @@ export default function AddressesClient({ initialUser, categories, initialAddres
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (saving) return;
     setError("");
     setSuccess("");
-
-    const res = await fetch("/api/addresses", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        libelle,
-        adresseTexte,
-        phone,
-        latitude: coords?.latitude,
-        longitude: coords?.longitude,
-      }),
-    });
-    const data = await res.json();
-
-    if (!res.ok) {
-      setError(data.error || "Erreur lors de l'enregistrement.");
-      return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/addresses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          libelle,
+          adresseTexte,
+          phone,
+          latitude: coords?.latitude,
+          longitude: coords?.longitude,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de l'enregistrement.");
+      setSuccess("Adresse ajoutée.");
+      setLibelle("");
+      setAdresseTexte("");
+      setPhone("");
+      setCoords(null);
+      setShowForm(false);
+      await load();
+    } catch (err) {
+      setError(err.message || "Impossible d'enregistrer cette adresse.");
+    } finally {
+      setSaving(false);
     }
-
-    setSuccess("Adresse ajoutée.");
-    setLibelle("");
-    setAdresseTexte("");
-    setPhone("");
-    setCoords(null);
-    setShowForm(false);
-    load();
   }
 
   async function handleSetDefault(id) {
+    if (busyActionId !== null) return;
     setError("");
-    const res = await fetch(`/api/addresses/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ parDefaut: true }),
-    });
-    if (!res.ok) {
+    setSuccess("");
+    setBusyActionId(id);
+    try {
+      const res = await fetch(`/api/addresses/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ parDefaut: true }),
+      });
       const data = await res.json();
-      setError(data.error || "Erreur lors de la mise à jour.");
-      return;
+      if (!res.ok) throw new Error(data.error || "Erreur lors de la mise à jour.");
+      setSuccess("Adresse par défaut mise à jour.");
+      await load();
+    } catch (err) {
+      setError(err.message || "Impossible de définir cette adresse par défaut.");
+    } finally {
+      setBusyActionId(null);
     }
-    load();
   }
 
   async function handleDelete(id) {
+    if (busyActionId !== null) return;
     if (!window.confirm("Supprimer cette adresse ?")) return;
-    // P2-15 : toast après suppression réussie (ci-dessous)
     setError("");
-    const res = await fetch(`/api/addresses/${id}`, { method: "DELETE" });
-    if (!res.ok) {
+    setSuccess("");
+    setBusyActionId(id);
+    try {
+      const res = await fetch(`/api/addresses/${id}`, { method: "DELETE" });
       const data = await res.json();
-      setError(data.error || "Erreur lors de la suppression.");
-      return;
+      if (!res.ok) throw new Error(data.error || "Erreur lors de la suppression.");
+      setSuccess("Adresse supprimée.");
+      await load();
+    } catch (err) {
+      setError(err.message || "Impossible de supprimer cette adresse.");
+    } finally {
+      setBusyActionId(null);
     }
-    load();
   }
 
   return (
@@ -196,7 +219,7 @@ export default function AddressesClient({ initialUser, categories, initialAddres
                   placeholder="Ex : Ouaga 2000, Cité Azimo, près de la pharmacie..."
                 />
               </div>
-              <button type="submit" className="btn btn-primary" style={{ marginTop: 10 }}>
+              <button type="submit" className="btn btn-primary" style={{ marginTop: 10 }} disabled={saving}>
                 Enregistrer l'adresse
               </button>
             </form>
@@ -218,6 +241,8 @@ export default function AddressesClient({ initialUser, categories, initialAddres
                     padding: 14,
                     marginBottom: 10,
                     display: "flex",
+                    flexWrap: "wrap",
+                    gap: 12,
                     justifyContent: "space-between",
                     alignItems: "flex-start",
                   }}
@@ -231,14 +256,14 @@ export default function AddressesClient({ initialUser, categories, initialAddres
                     <div style={{ fontSize: "0.9rem", color: "var(--ink-400)" }}>{a.adresse_texte}</div>
                     {a.phone && <div className="sku" style={{ marginTop: 4 }}>{a.phone}</div>}
                   </div>
-                  <div className="stock-adjust">
+                  <div className="stock-adjust" style={{ flexWrap: "wrap", justifyContent: "flex-end" }}>
                     {!a.par_defaut && (
-                      <button className="btn btn-ghost" onClick={() => handleSetDefault(a.id)}>
-                        Définir par défaut
+                      <button className="btn btn-ghost" onClick={() => handleSetDefault(a.id)} disabled={busyActionId === a.id}>
+                        {busyActionId === a.id ? "Mise à jour..." : "Définir par défaut"}
                       </button>
                     )}
-                    <button className="btn btn-danger" onClick={() => handleDelete(a.id)}>
-                      Supprimer
+                    <button className="btn btn-danger" onClick={() => handleDelete(a.id)} disabled={busyActionId === a.id}>
+                      {busyActionId === a.id ? "Suppression..." : "Supprimer"}
                     </button>
                   </div>
                 </div>

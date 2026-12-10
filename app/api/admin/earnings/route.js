@@ -13,5 +13,6 @@ export async function GET(request) {
   }
 
   const earnings = await getAdminEarnings();
+  if (!earnings) return Response.json({ error: "Impossible de charger les revenus." }, { status: 500 });
   return Response.json({ earnings });
 }

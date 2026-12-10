@@ -1,3 +1,4 @@
+import { getRequiredLegalDocuments } from "../../lib/legal/documents.mjs";
 // @ts-check
 import { test, expect } from "@playwright/test";
 
@@ -169,6 +170,7 @@ test.describe("5. Politique mot de passe", () => {
         nationalityCode: "BF",
         countryOfResidenceCode: "BF",
         dateOfBirth: "1990-01-01",
+        acceptedDocuments: getRequiredLegalDocuments("buyer").map(({ key, version }) => ({ key, version })),
       },
     });
     const body = await r.json().catch(() => null);

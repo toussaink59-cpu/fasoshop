@@ -14,5 +14,6 @@ export async function GET(request) {
   }
 
   const earnings = await getVendorEarnings(shop.id);
+  if (!earnings) return Response.json({ error: "Impossible de charger les revenus de la boutique." }, { status: 500 });
   return Response.json({ earnings });
 }

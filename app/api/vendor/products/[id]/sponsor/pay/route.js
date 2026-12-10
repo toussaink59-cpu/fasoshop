@@ -1,4 +1,5 @@
 import sql from "@/lib/db";
+import { sameOrigin } from "@/lib/csrf";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { getProvider } from "@/lib/payment/provider";
 import { isProviderInitiationFailureRetryable } from "@/lib/payment/financial-guards.mjs";
@@ -8,8 +9,10 @@ import { getSponsorPack } from "@/lib/sponsorship";
 // Initie le paiement Ligdicash/CinetPay pour un pack de sponsoring.
 // body: { durationDays, phone }
 export async function POST(request, { params }) {
+  if (!sameOrigin(request)) return Response.json({ error: "Origine non autorisée." }, { status: 403 });
   const userId = request.headers.get("x-user-id");
   const { id: productId } = await params;
+  if (!userId) return Response.json({ error: "Connexion requise." }, { status: 401 });
 
   const key = `sponsor-pay:${userId}:${clientKey(request)}`;
   if (!(await rateLimit(key, { limit: 3, windowMs: 60_000 }))) {

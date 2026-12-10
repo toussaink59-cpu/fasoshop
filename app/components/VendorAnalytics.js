@@ -66,18 +66,43 @@ export default function VendorAnalytics() {
   const [earnings, setEarnings] = useState(null);
   const [series, setSeries] = useState([]);
   const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
-    Promise.all([
-      fetch("/api/vendor/earnings").then((r) => r.json()).catch(() => ({})),
-      fetch("/api/vendor/earnings/series?days=7").then((r) => r.json()).catch(() => ({})),
-      fetch("/api/vendor/orders").then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
-    ]).then(([e, s, o]) => {
-      setEarnings(e.earnings || null);
-      setSeries(s.series || []);
-      setItems(o.items || []);
-    });
+    let active = true;
+    async function loadAnalytics() {
+      try {
+        const responses = await Promise.all([
+          fetch("/api/vendor/earnings"),
+          fetch("/api/vendor/earnings/series?days=7"),
+          fetch("/api/vendor/orders"),
+        ]);
+        const payloads = await Promise.all(responses.map(async (response) => {
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Une partie des statistiques est indisponible.");
+          return data;
+        }));
+        const [e, s, o] = payloads;
+        if (!e.earnings || !Array.isArray(s.series) || !Array.isArray(o.items)) {
+          throw new Error("Les statistiques reçues sont incomplètes. Réessayez plus tard.");
+        }
+        if (!active) return;
+        setEarnings(e.earnings);
+        setSeries(s.series);
+        setItems(o.items);
+      } catch (err) {
+        if (active) setLoadError(err.message || "Impossible de charger les statistiques.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadAnalytics();
+    return () => { active = false; };
   }, []);
+
+  if (loading) return <section className="va-section"><div className="va-empty" role="status">Chargement des statistiques…</div></section>;
+  if (loadError || !earnings) return <section className="va-section"><div className="error-box" role="alert">{loadError || "Statistiques momentanément indisponibles."}</div></section>;
 
   const totalGross = Number(earnings?.total_gross || 0);
   const totalCommission = Number(earnings?.total_commission || 0);

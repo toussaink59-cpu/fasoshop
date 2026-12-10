@@ -1,5 +1,6 @@
 import sql from "@/lib/db";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
+import { sameOrigin } from "@/lib/csrf";
 
 // GET /api/conversations/:id?after=123 ? messages de la conversation
 export async function GET(request, { params }) {
@@ -31,6 +32,7 @@ export async function GET(request, { params }) {
 
 // POST /api/conversations/:id ? envoyer un message
 export async function POST(request, { params }) {
+  if (!sameOrigin(request)) return Response.json({ error: "Origine non autorisée." }, { status: 403 });
   const userId = request.headers.get("x-user-id");
   if (!userId) return Response.json({ error: "Non authentifie." }, { status: 401 });
 
@@ -73,6 +75,7 @@ export async function POST(request, { params }) {
 
 // PATCH /api/conversations/:id ? marquer tous les messages non lus comme lus
 export async function PATCH(request, { params }) {
+  if (!sameOrigin(request)) return Response.json({ error: "Origine non autorisée." }, { status: 403 });
   const userId = request.headers.get("x-user-id");
   if (!userId) return Response.json({ error: "Non authentifie." }, { status: 401 });
 

@@ -5,10 +5,6 @@
       "schedule": "0 2 * * *"
     },
     {
-      "path": "/api/cron/auto-confirm",
-      "schedule": "0 3 * * *"
-    },
-    {
       "path": "/api/cron/abandoned-carts",
       "schedule": "0 14 * * *"
     },
@@ -21,6 +17,12 @@
     "reconcile-ligdicash-pending": {
       "schedule": "*/15 * * * *",
       "path": "/api/cron/reconcile-ligdicash",
+      "requestMethod": "GET",
+      "jitter": 15
+    },
+    "auto-release-after-72-hours": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/cron/auto-confirm",
       "requestMethod": "GET",
       "jitter": 15
     }

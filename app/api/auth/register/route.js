@@ -6,6 +6,7 @@ import { signToken, AUTH_COOKIE_NAME } from "@/lib/auth";
 import { COUNTRIES } from "@/lib/countries";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { sendVerificationEmail } from "@/lib/emailVerification";
+import { getRequiredLegalDocuments, hasRequiredLegalAcceptances } from "@/lib/legal/documents.mjs";
 
 // POST /api/auth/register
 // Inscription simple. La pièce d'identité du vendeur est soumise
@@ -24,7 +25,7 @@ export async function POST(request) {
     const body = await request.json();
     const {
       firstName, lastName, email, password, confirmPassword, phone, role,
-      dateOfBirth, nationalityCode, countryOfResidenceCode, agreeTerms,
+      dateOfBirth, nationalityCode, countryOfResidenceCode, agreeTerms, acceptedDocuments,
       shopName, mainCategoryId, city,
     } = body;
 
@@ -82,6 +83,9 @@ export async function POST(request) {
     if (age > 120) return NextResponse.json({ error: "Date de naissance invalide." }, { status: 400 });
 
     const finalRole = role === "vendor" ? "vendor" : "buyer";
+    if (!hasRequiredLegalAcceptances(finalRole, acceptedDocuments)) {
+      return NextResponse.json({ error: "Vous devez accepter les versions en vigueur des documents légaux requis pour votre inscription." }, { status: 400 });
+    }
 
     if (finalRole === "vendor" && !shopName?.trim()) {
       return NextResponse.json({ error: "Le nom de la boutique est requis." }, { status: 400 });
@@ -97,24 +101,39 @@ export async function POST(request) {
     const passwordHash = await bcrypt.hash(password, 10);
 
  // CORRECTION : utiliser cleanEmail dans l'INSERT
-    const [user] = await sql`
-      INSERT INTO users (
-        email, password_hash, full_name, first_name, last_name, phone, role,
-        date_of_birth, nationality, country_of_residence
-      )
-      VALUES (
-        ${cleanEmail}, ${passwordHash}, ${fullName}, ${firstName.trim()}, ${lastName.trim()}, ${phone.trim()}, ${finalRole},
-        ${dateOfBirth}, ${nationalityCode}, ${countryOfResidenceCode}
-      )
-      RETURNING id, email, full_name, role
-    `;
-
-    if (finalRole === "vendor") {
-      await sql`
-        INSERT INTO shops (vendor_id, name, status, city, main_category_id)
-        VALUES (${user.id}, ${shopName.trim()}, 'pending', ${city?.trim() || null}, ${mainCategoryId || null})
+    // Compte, boutique et preuves d'acceptation sont créés atomiquement :
+    // aucun compte ne doit exister sans les acceptations requises enregistrées.
+    const requiredLegalDocuments = getRequiredLegalDocuments(finalRole);
+    const user = await sql.begin(async (tx) => {
+      const [createdUser] = await tx`
+        INSERT INTO users (
+          email, password_hash, full_name, first_name, last_name, phone, role,
+          date_of_birth, nationality, country_of_residence
+        )
+        VALUES (
+          ${cleanEmail}, ${passwordHash}, ${fullName}, ${firstName.trim()}, ${lastName.trim()}, ${phone.trim()}, ${finalRole},
+          ${dateOfBirth}, ${nationalityCode}, ${countryOfResidenceCode}
+        )
+        RETURNING id, email, full_name, role
       `;
-    }
+
+      if (finalRole === "vendor") {
+        await tx`
+          INSERT INTO shops (vendor_id, name, status, city, main_category_id)
+          VALUES (${createdUser.id}, ${shopName.trim()}, 'pending', ${city?.trim() || null}, ${mainCategoryId || null})
+        `;
+      }
+
+      for (const document of requiredLegalDocuments) {
+        await tx`
+          INSERT INTO legal_document_acceptances
+            (user_id, document_key, document_version, acceptance_method)
+          VALUES (${createdUser.id}, ${document.key}, ${document.version}, 'signup_checkbox')
+        `;
+      }
+
+      return createdUser;
+    });
 
     // Lien de confirmation d'e-mail (n'échoue jamais : un bandeau permet de le renvoyer).
     const verification = await sendVerificationEmail(user);

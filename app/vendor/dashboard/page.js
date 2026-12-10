@@ -166,7 +166,7 @@ export default function VendorDashboard() {
   function handleAddImageUrl() {
     const url = imageUrlInput.trim();
     if (!url) return;
-    if (!/^https?:\/\//i.test(url)) { setError("L'URL de l'image doit commencer par http:// ou https://"); return; }
+    if (!/^https:\/\//i.test(url) || !/\.(jpg|jpeg|png|webp|gif)(?:[?#].*)?$/i.test(url)) { setError("Utilisez une URL HTTPS se terminant par .jpg, .jpeg, .png, .webp ou .gif."); return; }
     setManualImageUrls((urls) => [...urls, url]);
     setImageUrlInput("");
   }
@@ -189,39 +189,40 @@ export default function VendorDashboard() {
   /* ------------------------------------------------------------ PRODUIT CRUD */
   async function handleCreateProduct(e) {
     e.preventDefault();
+    if (uploading) return;
     setError(""); setSuccess("");
     if (selectedFiles.length === 0 && manualImageUrls.length === 0) {
       setError("Ajoutez au moins une photo (upload ou URL) du produit."); return;
     }
     setUploading(true);
-    let imageUrls = [...manualImageUrls];
     try {
       const uploaded = await uploadImages();
-      imageUrls = [...imageUrls, ...uploaded];
+      const imageUrls = [...manualImageUrls, ...uploaded];
+      const res = await fetch("/api/vendor/stock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newProduct.name, sku: newProduct.sku || undefined,
+          price: Number(newProduct.price),
+          compareAtPrice: newProduct.compareAtPrice ? Number(newProduct.compareAtPrice) : undefined,
+          stockQuantity: Number(newProduct.stockQuantity) || 0,
+          categoryId: newProduct.categoryId || undefined,
+          images: imageUrls, condition: newProduct.condition, brand: newProduct.brand || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de la création du produit.");
+      setSuccess(`Produit "${data.product.name}" ajouté avec ${data.product.stock_quantity} en stock.`);
+      setNewProduct({ name: "", sku: "", price: "", compareAtPrice: "", stockQuantity: "", categoryId: "", condition: "neuf", brand: "" });
+      setSelectedParentCat("");
+      setSelectedFiles([]); setPreviewUrls([]); setManualImageUrls([]); setImageUrlInput("");
+      setShowForm(false);
+      await loadStock();
     } catch (err) {
-      setError(err.message || "Erreur lors de l'envoi des photos.");
-      setUploading(false); return;
+      setError(err.message || "Impossible d'enregistrer le produit.");
+    } finally {
+      setUploading(false);
     }
-    setUploading(false);
-    const res = await fetch("/api/vendor/stock", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: newProduct.name, sku: newProduct.sku || undefined,
-        price: Number(newProduct.price),
-        compareAtPrice: newProduct.compareAtPrice ? Number(newProduct.compareAtPrice) : undefined,
-        stockQuantity: Number(newProduct.stockQuantity) || 0,
-        categoryId: newProduct.categoryId || undefined,
-        images: imageUrls, condition: newProduct.condition, brand: newProduct.brand || undefined,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) { setError(data.error || "Erreur lors de la création du produit."); return; }
-    setSuccess(`Produit "${data.product.name}" ajouté avec ${data.product.stock_quantity} en stock.`);
-    setNewProduct({ name: "", sku: "", price: "", compareAtPrice: "", stockQuantity: "", categoryId: "", condition: "neuf", brand: "" });
-    setSelectedParentCat("");
-    setSelectedFiles([]); setPreviewUrls([]); setManualImageUrls([]); setImageUrlInput("");
-    setShowForm(false); loadStock();
   }
 
   async function handleAdjust(productId, direction) {
@@ -332,24 +333,30 @@ export default function VendorDashboard() {
 
   async function handleResubmitDocuments(e) {
     e.preventDefault();
+    if (resubmitting) return;
     setResubmitError("");
     if (!docDataUrl) { setResubmitError("La photo de la pièce d'identité est obligatoire."); return; }
     if (!resubmitDocNumber.trim()) { setResubmitError("Le numéro de la pièce est requis."); return; }
     setResubmitting(true);
-    const res = await fetch("/api/vendor/shop", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        idDocumentType: resubmitDocType,
-        idDocumentNumber: resubmitDocNumber,
-        idDocumentUrl: docDataUrl,
-      }),
-    });
-    const data = await res.json();
-    setResubmitting(false);
-    if (!res.ok) { setResubmitError(data.error || "Erreur lors de la soumission."); return; }
-    setShop(data.shop); setDocDataUrl("");
-    setSuccess("Pièce d'identité soumise ! Nous vérifions votre compte (moins de 24h).");
+    try {
+      const res = await fetch("/api/vendor/shop", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          idDocumentType: resubmitDocType,
+          idDocumentNumber: resubmitDocNumber,
+          idDocumentUrl: docDataUrl,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de la soumission.");
+      setShop(data.shop); setDocDataUrl("");
+      setSuccess("Pièce d'identité soumise ! Nous vérifions votre compte.");
+    } catch (err) {
+      setResubmitError(err.message || "Impossible de soumettre votre pièce. Réessayez.");
+    } finally {
+      setResubmitting(false);
+    }
   }
 
   /* -------------------------------------------------------------- SPONSORING */
@@ -523,7 +530,7 @@ export default function VendorDashboard() {
         </div>
 
         {/* ================= KYC ================= */}
-        {shop && shop.status === "pending" && !shop.id_document_type && (
+        {shop && shop.status === "pending" && (!shop.id_document_type || !shop.id_document_url) && (
           <div className="panel" style={{ marginBottom: 20, borderColor: "var(--warning)", background: "var(--warning-soft)" }}>
             <div className="panel-body">
               <h3 className="panel-title" style={{ marginBottom: 8 }}>
@@ -539,7 +546,7 @@ export default function VendorDashboard() {
           </div>
         )}
 
-        {shop && shop.status === "pending" && shop.id_document_type && (
+        {shop && shop.status === "pending" && shop.id_document_type && shop.id_document_url && (
           <div className="panel" style={{ marginBottom: 20, background: "var(--info-soft)", borderColor: "transparent" }}>
             <div className="panel-body" style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <ClockIcon size={18} style={{ color: "var(--info)", flexShrink: 0 }} />

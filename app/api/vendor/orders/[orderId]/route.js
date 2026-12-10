@@ -1,8 +1,7 @@
 import { sameOrigin } from "@/lib/csrf";
-import { createNotification } from "@/lib/notifications";
+import { sendPushToUser } from "@/lib/notifications";
 import sql from "@/lib/db";
 import { requireVendor } from "@/lib/authHelpers";
-import { sendOrderShippedEmail } from "@/lib/email/orders";
 import { canShipOrder, getVendorCancellationBlockReason } from "@/lib/payment/financial-guards.mjs";
 
 // PATCH /api/vendor/orders/:orderId
@@ -43,7 +42,7 @@ export async function PATCH(request, { params }) {
 
       // 2) Commande existe et non annulée
       const [order] = await tx`
-        SELECT id, status, payment_method, payment_status, promo_code FROM orders WHERE id = ${orderId} FOR UPDATE
+        SELECT id, status, payment_method, payment_status FROM orders WHERE id = ${orderId} FOR UPDATE
       `;
       if (!order) return { error: "Commande introuvable.", status: 404 };
       // Vérifier l'appartenance à la boutique AVANT tout accès aux détails de paiement
@@ -183,13 +182,7 @@ export async function PATCH(request, { params }) {
         await tx`UPDATE orders SET status = 'delivered' WHERE id = ${orderId}`;
       } else if (allCancelled) {
         await tx`UPDATE orders SET status = 'cancelled' WHERE id = ${orderId}`;
-        if (order.promo_code) {
-          await tx`
-            UPDATE promo_codes
-            SET used_count = GREATEST(used_count - 1, 0)
-            WHERE code = ${order.promo_code}
-          `;
-        }
+
       } else if (anyShipped && order.status === "paid") {
         await tx`UPDATE orders SET status = 'shipped' WHERE id = ${orderId}`;
       }
@@ -209,56 +202,67 @@ export async function PATCH(request, { params }) {
                 ${request.headers.get("x-forwarded-for") || "unknown"})
       `.catch(() => {});
 
- // EMAIL EXPEDITION (fire-and-forget, non-bloquant)
+      // La notification in-app est créée dans la même transaction que le statut.
+      // Son created_at est l'origine exacte du délai de 72 heures.
+      let handoverNotification = null;
       if (status === "shipped") {
-        try {
-          const [buyer] = await tx`
-            SELECT u.email, u.full_name FROM users u
-            JOIN orders o ON o.buyer_id = u.id WHERE o.id = ${orderId} LIMIT 1
-          `;
-          const [shopRow] = await tx`SELECT name FROM shops WHERE id = ${shop.id} LIMIT 1`;
-          if (buyer) {
-            sendOrderShippedEmail({
-              to: buyer.email,
-              firstName: (buyer.full_name || "").split(" ")[0] || "Client",
-              orderId: Number(orderId),
-              shopName: shopRow?.name || "Boutique",
-            }).catch(() => {});
-          }
-        } catch (emailErr) {
-          console.error("[vendor/orders] email error:", emailErr.message);
-        }
+        const [buyer] = await tx`
+          SELECT u.id FROM users u
+          JOIN orders o ON o.buyer_id = u.id
+          WHERE o.id = ${orderId}
+          LIMIT 1
+        `;
+        const [shopRow] = await tx`SELECT name FROM shops WHERE id = ${shop.id} LIMIT 1`;
+        if (!buyer) throw new Error("Acheteur introuvable pour la notification de remise.");
+
+        const title = `Commande #${orderId} remise à l'acheteur`;
+        const body = `La boutique ${shopRow?.name || "partenaire"} a déclaré vous avoir remis votre commande. Vous disposez de 72 heures à partir de cette notification pour signaler un problème. Sans signalement, le solde vendeur pourra être libéré.`;
+        const [notification] = await tx`
+          INSERT INTO notifications (user_id, type, title, body, link, data, created_at)
+          VALUES (${buyer.id}, 'order_shipped', ${title}, ${body}, '/orders',
+                  ${JSON.stringify({ orderId: Number(orderId), shopId: Number(shop.id), status: "shipped" })}::jsonb,
+                  NOW())
+          RETURNING created_at
+        `;
+        if (!notification?.created_at) throw new Error("Notification de remise non enregistrée.");
+
+        const [timedLedger] = await tx`
+          UPDATE shop_commission_ledger
+          SET handover_notified_at = ${notification.created_at},
+              auto_release_at = ${notification.created_at} + INTERVAL '72 hours'
+          WHERE order_id = ${orderId}
+            AND shop_id = ${shop.id}
+            AND delivery_status = 'shipped'
+          RETURNING auto_release_at
+        `;
+        if (!timedLedger) throw new Error("Impossible d'enregistrer l'échéance de remise.");
+
+        handoverNotification = {
+          userId: buyer.id,
+          title,
+          body,
+          type: "order_shipped",
+          link: "/orders",
+        };
       }
 
-        // NOTIF: shipped_or_delivered - notifier le client
-        if (status === "shipped" || status === "delivered") {
-          try {
-            const [buyer] = await sql`SELECT id FROM users u JOIN orders o ON o.buyer_id = u.id WHERE o.id = ${orderId} LIMIT 1`;
-            if (buyer) {
-              const [shopName] = await sql`SELECT name FROM shops WHERE id = ${shop.id} LIMIT 1`;
-              await createNotification({
-                userId: buyer.id,
-                type: status === "shipped" ? 'order_shipped' : 'order_delivered',
-                title: status === "shipped" ? 'Commande #' + orderId + ' expédiée' : 'Commande #' + orderId + ' livrée',
-                body: status === "shipped"
-                  ? 'Votre commande de ' + (shopName?.name || 'la boutique') + ' est en route'
-                  : 'Votre commande a été livrée — confirmez la réception pour libérer le paiement',
-                link: '/orders',
-                data: { orderId: Number(orderId), status },
-              });
-            }
-          } catch (notifErr) {
-            console.error('[notif] shipped/delivered error:', notifErr.message);
-          }
-        }
-
-        return { ok: true, subOrder: updated, restocked: status === "cancelled" && current.delivery_status === "preparation" };
+      return {
+        ok: true,
+        subOrder: updated,
+        handoverNotification,
+        restocked: status === "cancelled" && current.delivery_status === "preparation",
+      };
     });
 
     if (result.error) {
       return Response.json({ error: result.error }, { status: result.status });
     }
 
+    if (result.handoverNotification) {
+      const { userId, ...payload } = result.handoverNotification;
+      sendPushToUser(userId, payload).catch(() => {});
+      delete result.handoverNotification;
+    }
     return Response.json(result);
   } catch (err) {
     console.error("[vendor/orders/PATCH] Erreur:", err);

@@ -2,6 +2,7 @@
 import sql from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
+import { RECOGNIZED_SCL_REVENUE_SQL } from "@/lib/dashboard/revenue-rules.mjs";
 
 export async function GET(request) {
   try {
@@ -20,6 +21,7 @@ export async function GET(request) {
     if (!rows[0]) return NextResponse.json({ revenue: null });
     const shopId = rows[0].id;
     const shopStatus = rows[0].status;
+    const recognizedRevenueFilter = sql.unsafe(RECOGNIZED_SCL_REVENUE_SQL);
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -35,7 +37,7 @@ export async function GET(request) {
       FROM shop_commission_ledger scl
       JOIN orders o ON o.id = scl.order_id
       WHERE scl.shop_id = ${shopId}
-        AND o.status <> 'cancelled'
+        AND ${recognizedRevenueFilter}
         AND scl.delivery_status <> 'cancelled'
         AND scl.payout_status = 'held'
     `;
@@ -51,7 +53,7 @@ export async function GET(request) {
         AND scl.delivery_status = 'delivered'
         AND scl.payout_request_id IS NULL
         AND o.payment_status = 'paid'
-        AND o.status <> 'cancelled'
+        AND ${recognizedRevenueFilter}
         AND scl.delivery_status <> 'cancelled'
         AND COALESCE(o.dispute_open, FALSE) = FALSE
         AND EXISTS (
@@ -67,7 +69,7 @@ export async function GET(request) {
       FROM shop_commission_ledger scl
       JOIN orders o ON o.id = scl.order_id
       WHERE scl.shop_id = ${shopId}
-        AND o.status <> 'cancelled'
+        AND ${recognizedRevenueFilter}
         AND scl.delivery_status <> 'cancelled'
         AND scl.payout_status = 'paid'
     `;
@@ -79,7 +81,7 @@ export async function GET(request) {
       FROM shop_commission_ledger scl
       JOIN orders o ON o.id = scl.order_id
       WHERE scl.shop_id = ${shopId}
-        AND o.status <> 'cancelled'
+        AND ${recognizedRevenueFilter}
         AND scl.delivery_status <> 'cancelled'
         AND scl.payout_status = 'cod_pending'
     `;
@@ -90,9 +92,9 @@ export async function GET(request) {
       FROM shop_commission_ledger scl
       JOIN orders o ON o.id = scl.order_id
       WHERE scl.shop_id = ${shopId}
-        AND o.status <> 'cancelled'
+        AND ${recognizedRevenueFilter}
         AND scl.delivery_status <> 'cancelled'
-        AND o.created_at >= ${today.toISOString()}
+        AND COALESCE(o.sequestre_at, o.created_at) >= ${today.toISOString()}
     `;
 
     const [monthStats] = await sql`
@@ -101,9 +103,9 @@ export async function GET(request) {
       FROM shop_commission_ledger scl
       JOIN orders o ON o.id = scl.order_id
       WHERE scl.shop_id = ${shopId}
-        AND o.status <> 'cancelled'
+        AND ${recognizedRevenueFilter}
         AND scl.delivery_status <> 'cancelled'
-        AND o.created_at >= ${firstDayMonth.toISOString()}
+        AND COALESCE(o.sequestre_at, o.created_at) >= ${firstDayMonth.toISOString()}
     `;
 
     const [global] = await sql`
@@ -114,21 +116,21 @@ export async function GET(request) {
       FROM shop_commission_ledger scl
       JOIN orders o ON o.id = scl.order_id
       WHERE scl.shop_id = ${shopId}
-        AND o.status <> 'cancelled'
+        AND ${recognizedRevenueFilter}
         AND scl.delivery_status <> 'cancelled'
     `;
 
     const dailySeries = await sql`
-      SELECT DATE(o.created_at) AS day,
+      SELECT DATE(COALESCE(o.sequestre_at, o.created_at)) AS day,
              COALESCE(SUM(scl.gross_amount), 0)::int AS gross,
              COALESCE(SUM(scl.commission_amount), 0)::int AS commission
       FROM shop_commission_ledger scl
       JOIN orders o ON o.id = scl.order_id
       WHERE scl.shop_id = ${shopId}
-        AND o.status <> 'cancelled'
+        AND ${recognizedRevenueFilter}
         AND scl.delivery_status <> 'cancelled'
-        AND o.created_at >= ${thirtyDaysAgo.toISOString()}
-      GROUP BY DATE(o.created_at)
+        AND COALESCE(o.sequestre_at, o.created_at) >= ${thirtyDaysAgo.toISOString()}
+      GROUP BY DATE(COALESCE(o.sequestre_at, o.created_at))
       ORDER BY day ASC
     `;
 

@@ -29,35 +29,9 @@ export default function CartClient({ initialUser, categories }) {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [locating, setLocating] = useState(false);
-  const [promoCode, setPromoCode] = useState("");
-  const [promoData, setPromoData] = useState(null);
-  const [promoLoading, setPromoLoading] = useState(false);
-  const [promoError, setPromoError] = useState("");
   const [locError, setLocError] = useState("");
 
   
-  async function applyPromo() {
-    if (!promoCode.trim()) return;
-    setPromoLoading(true);
-    setPromoError("");
-    try {
-      const items = cart.map(i => ({ product_id: i.productId, shop_id: i.shopId, quantity: i.quantity, unit_price: i.price }));
-      const r = await fetch("/api/promos/validate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: promoCode, items }),
-      });
-      const d = await r.json();
-      if (!r.ok || !d.valid) throw new Error(d.error || "Code invalide");
-      setPromoData(d);
-    } catch (err) {
-      setPromoError(err.message);
-      setPromoData(null);
-    } finally {
-      setPromoLoading(false);
-    }
-  }
-
   useEffect(() => {
     setCart(getCart());
   }, []);
@@ -234,58 +208,59 @@ export default function CartClient({ initialUser, categories }) {
     };
   }, [cart, deliveryMethod, liveShops]);
 
-  const totalDiscount = promoData ? Object.values(promoData.per_shop || {}).reduce((s, v) => s + Number(v || 0), 0) : 0;
-  const grandTotal = Math.max(0, subtotal + deliveryFee - totalDiscount);
+  const grandTotal = subtotal + deliveryFee;
 
   async function handleCheckout(e) {
     e.preventDefault();
+    if (submitting) return;
     setError("");
-
-    const meRes = await fetch("/api/auth/me");
-    const me = await meRes.json();
-    if (!me.user) {
-      router.push("/login");
-      return;
-    }
-
-    if (deliveryMethod === "delivery") {
-      if (!shippingAddress.trim()) {
-        setError("Merci d'indiquer une adresse de livraison.");
-        return;
-      }
-      if (!canDeliver) {
-        setError(`${cannotDeliverShops.join(", ")} ne livre pas à domicile. Passez en retrait.`);
-        return;
-      }
-    }
-
-    if (!phone.trim()) {
-      setError("Merci d'indiquer un numéro de téléphone.");
-      return;
-    }
-
     setSubmitting(true);
-    const res = await fetch("/api/orders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        items: cart.map((i) => ({ productId: i.productId, quantity: i.quantity })),
-        shippingAddress: deliveryMethod === "delivery" ? shippingAddress : "",
-        phone,
-        paymentMethod,
-        deliveryMethod,
-      }),
-    });
-    const data = await res.json();
+    try {
+      const meRes = await fetch("/api/auth/me");
+      if (!meRes.ok) throw new Error("Impossible de vérifier votre connexion.");
+      const me = await meRes.json();
+      if (!me.user) {
+        router.push("/login");
+        return;
+      }
 
-    if (!res.ok) {
-      setError(data.error || "Erreur lors de la commande.");
+      if (deliveryMethod === "delivery") {
+        if (!shippingAddress.trim()) {
+          setError("Merci d'indiquer une adresse de livraison.");
+          return;
+        }
+        if (!canDeliver) {
+          setError(`${cannotDeliverShops.join(", ")} ne livre pas à domicile. Passez en retrait.`);
+          return;
+        }
+      }
+
+      if (!phone.trim()) {
+        setError("Merci d'indiquer un numéro de téléphone.");
+        return;
+      }
+
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: cart.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+          shippingAddress: deliveryMethod === "delivery" ? shippingAddress : "",
+          phone,
+          paymentMethod,
+          deliveryMethod,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de la commande.");
+
+      clearCart();
+      router.push(`/orders?confirmed=${data.order.id}&method=${paymentMethod}`);
+    } catch (err) {
+      setError(err.message || "Impossible de valider la commande. Réessayez.");
+    } finally {
       setSubmitting(false);
-      return;
     }
-
-    clearCart();
-    router.push(`/orders?confirmed=${data.order.id}&method=${paymentMethod}`);
   }
 
   return (
@@ -314,7 +289,7 @@ export default function CartClient({ initialUser, categories }) {
           <>
             {isMultiShop && (
               <div style={{ background: "#eff6ff", border: "1px solid #93c5fd", color: "#1e40af", padding: "10px 14px", borderRadius: "10px", fontSize: "0.85rem", marginBottom: "16px", textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-                <InfoIcon size={18} /> Votre panier contient <strong>{shopDeliveryDetails.length} boutiques</strong> — chaque vendeur prépare et livre séparément.
+                <InfoIcon size={18} /> Votre panier contient <strong>{shopDeliveryDetails.length} boutiques</strong> — chaque boutique prépare sa commande et propose son propre mode de livraison.
               </div>
             )}
 
@@ -327,11 +302,11 @@ export default function CartClient({ initialUser, categories }) {
             {deliveryMethod === "delivery" && shopDeliveryDetails.length > 0 && (
               <div style={{ background: "var(--cream-100, #faf7f2)", border: "1px solid var(--border)", borderRadius: 10, padding: "10px 14px", marginBottom: 16, fontSize: "0.85rem" }}>
                 <div style={{ fontWeight: 600, marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
-                  <TruckIcon size={16} /> Livraison (fixée par chaque vendeur) :
+                  <TruckIcon size={16} /> Livraison (conditions propres à chaque boutique) :
                 </div>
                 {shopDeliveryDetails.map((s) => (
                   <div key={s.key} style={{ display: "flex", justifyContent: "space-between", marginBottom: 2, color: "var(--ink-600)" }}>
-                    <span style={{ display: "flex", alignItems: "center", gap: 6 }}><StoreIcon size={14} /> {s.shopName}</span>
+                    <span style={{ display: "flex", flexDirection: "column", gap: 2 }}><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><StoreIcon size={14} /> {s.shopName}</span><small style={{ color: "var(--ink-400)" }}>Livraison assurée par le vendeur</small></span>
                     <span style={{ fontWeight: 600, color: s.deliveryFee === 0 ? "var(--millet-600)" : "var(--ink-900)" }}>
                       {s.deliveryFee === 0 ? "Gratuite" : `${s.deliveryFee.toLocaleString("fr-FR")} FCFA`}
                     </span>
@@ -452,7 +427,7 @@ export default function CartClient({ initialUser, categories }) {
                         <div className="payment-option-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                           <TruckIcon size={18} /> Livraison à domicile
                         </div>
-                        <div className="payment-option-desc">Le vendeur livre à votre adresse · prix fixé par chaque boutique</div>
+                        <div className="payment-option-desc">Livraison à votre adresse selon le mode choisi par chaque boutique</div>
                       </div>
                     </label>
                     <label className={`payment-option ${deliveryMethod === "pickup" ? "selected" : ""}`}>
@@ -510,13 +485,6 @@ export default function CartClient({ initialUser, categories }) {
                     </strong>
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 8, borderTop: "1px solid var(--border)" }}>
-                    
-            {totalDiscount > 0 && (
-              <div className="cart-summary-line" style={{ color: "#166534" }}>
-                <span>Réduction</span>
-                <strong>-{totalDiscount.toLocaleString("fr-FR")} FCFA</strong>
-              </div>
-            )}
             <span style={{ fontWeight: 700, color: "var(--ink-900)" }}>Total à payer</span>
                     <strong style={{ fontSize: "1.1rem", color: "var(--ink-900)" }}>
                       {grandTotal.toLocaleString("fr-FR")} FCFA

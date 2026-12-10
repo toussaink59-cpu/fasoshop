@@ -32,10 +32,14 @@ export default function ConversationThreadClient({ id, initialThread, initialUse
   const isFirstRun = useRef(true);
 
   const loadMessages = useCallback(async () => {
-    const res = await fetch(`/api/conversations/${id}/messages`);
-    if (res.status === 403) return;
-    const data = await res.json();
-    setMessages(data.messages || []);
+    try {
+      const res = await fetch(`/api/conversations/${id}/messages`);
+      if (res.status === 403 || !res.ok) return;
+      const data = await res.json();
+      setMessages(data.messages || []);
+    } catch (err) {
+      console.warn("[conversation] message refresh failed:", err?.message || err);
+    }
   }, [id]);
 
   useEffect(() => {
@@ -52,21 +56,26 @@ export default function ConversationThreadClient({ id, initialThread, initialUse
   }, [messages.length]);
 
   async function sendMessage(payload) {
+    if (sending) return false;
     setSending(true);
     setError("");
-    const res = await fetch(`/api/conversations/${id}/messages`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    setSending(false);
-    if (!res.ok) {
-      setError(data.error || "Erreur lors de l'envoi.");
-      return;
+    try {
+      const res = await fetch(`/api/conversations/${id}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de l'envoi.");
+      setText("");
+      await loadMessages();
+      return true;
+    } catch (err) {
+      setError(err.message || "Impossible d'envoyer le message. Réessayez.");
+      return false;
+    } finally {
+      setSending(false);
     }
-    setText("");
-    loadMessages();
   }
 
   function handleSend(e) {
@@ -77,21 +86,23 @@ export default function ConversationThreadClient({ id, initialThread, initialUse
 
   async function handleAttach(e) {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || uploading || sending) return;
     setUploading(true);
     setError("");
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const upRes = await fetch("/api/vendor/upload", { method: "POST", body: fd });
+      const upRes = await fetch(`/api/conversations/${id}/upload`, { method: "POST", body: fd });
       const upData = await upRes.json();
       if (!upRes.ok) throw new Error(upData.error || "Upload échoué");
-      await sendMessage({ body: "", imageUrl: upData.url });
+      const sent = await sendMessage({ body: "", imageUrl: upData.url });
+      if (!sent) return;
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Impossible d'envoyer cette photo.");
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
     }
-    setUploading(false);
-    if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
   // OPTION B : l'acheteur voit "Support Kimoxa", le vendeur voit le nom de sa boutique
@@ -171,7 +182,7 @@ export default function ConversationThreadClient({ id, initialThread, initialUse
             type="button"
             className="chat-composer-btn"
             onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
+            disabled={uploading || sending}
             aria-label="Joindre une photo"
             title="Joindre une photo"
           >
@@ -189,12 +200,12 @@ export default function ConversationThreadClient({ id, initialThread, initialUse
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="Écrire un message..."
-            disabled={sending}
+            disabled={sending || uploading}
           />
           <button
             type="submit"
             className="chat-composer-send"
-            disabled={sending || !text.trim()}
+            disabled={sending || uploading || !text.trim()}
             aria-label="Envoyer"
           >
             <SendIcon size={18} />

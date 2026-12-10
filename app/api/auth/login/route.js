@@ -4,6 +4,7 @@ import { compare } from "bcryptjs";
 import { signToken, AUTH_COOKIE_NAME } from "@/lib/auth";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { logger, generateRequestId } from "@/lib/logger";
+import { isEmailVerificationSatisfied } from "@/lib/preview-test-account-access.mjs";
 
 export async function POST(request) {
   const requestId = generateRequestId();
@@ -71,7 +72,8 @@ export async function POST(request) {
 
     // Récupérer l'utilisateur depuis la base de données
     const [user] = await sql`
-      SELECT id, email, full_name, password_hash, role, status, token_version, email_verified_at
+      SELECT id, email, full_name, password_hash, role, status, token_version, email_verified_at,
+             current_setting('neon.branch_id', true) AS database_branch_id
       FROM users
       WHERE email = ${cleanEmail}
     `;
@@ -146,6 +148,7 @@ export async function POST(request) {
     const response = NextResponse.json({
       success: true,
       emailVerified: Boolean(user.email_verified_at),
+      emailVerificationSatisfied: isEmailVerificationSatisfied(user),
       user: {
         id: user.id,
         email: user.email,

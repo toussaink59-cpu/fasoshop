@@ -11,7 +11,7 @@ import { PackageIcon, TruckIcon, CheckCircleIcon, MessageIcon, CreditCardIcon,
 
 const STATUS_LABELS = {
   preparation: "En préparation",
-  shipped: "Expédiée",
+  shipped: "Remise déclarée",
   delivered: "Livrée",
   cancelled: "Annulée",
 };
@@ -23,14 +23,21 @@ const StatusIcon = ({ status, size = 16 }) => {
   return null;
 };
 
-function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) {
+function OrdersContent({ initialUser, categories, initialOrders, initialOrdersError, confirmedId }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const paidId = searchParams.get("paid");
 
-  const [orders, setOrders] = useState(initialOrders);
+  const [orders, setOrders] = useState(Array.isArray(initialOrders) ? initialOrders : []);
   const [contactingKey, setContactingKey] = useState(null);
   const [confirmingKey, setConfirmingKey] = useState(null);
+  const [reportingKey, setReportingKey] = useState(null);
+  const [reportReason, setReportReason] = useState("");
+  const [reportSubmitting, setReportSubmitting] = useState(false);
+  const [returningKey, setReturningKey] = useState(null);
+  const [returnRequestType, setReturnRequestType] = useState("withdrawal");
+  const [returnReason, setReturnReason] = useState("");
+  const [returnSubmitting, setReturnSubmitting] = useState(false);
   const [payingKey, setPayingKey] = useState(null);
   const [error, setError] = useState("");
   const [orderFilter, setOrderFilter] = useState("all");
@@ -40,21 +47,20 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) 
     const key = `${orderId}-${shopId}`;
     setError("");
     setContactingKey(key);
-
-    const res = await fetch("/api/conversations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId, shopId }),
-    });
-    const data = await res.json();
-    setContactingKey(null);
-
-    if (!res.ok) {
-      setError(data.error || "Erreur lors de l'ouverture de la conversation.");
-      return;
+    try {
+      const res = await fetch("/api/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId, shopId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de l'ouverture de la conversation.");
+      router.push(`/messages/${data.conversationId}`);
+    } catch (err) {
+      setError(err.message || "Impossible d'ouvrir la conversation. Réessayez.");
+    } finally {
+      setContactingKey(null);
     }
-
-    router.push(`/messages/${data.conversationId}`);
   }
 
   async function handlePay(orderId) {
@@ -82,32 +88,83 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) 
     const key = `${orderId}-${shopId}`;
     setError("");
     setConfirmingKey(key);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/confirm-receipt`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shopId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de la confirmation.");
 
-    const res = await fetch(`/api/orders/${orderId}/confirm-receipt`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ shopId }),
-    });
-    const data = await res.json();
-    setConfirmingKey(null);
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                subOrders: o.subOrders.map((s) =>
+                  s.shopId === shopId ? { ...s, deliveryStatus: "delivered", autoReleaseAt: data.autoReleaseAt || s.autoReleaseAt } : s
+                ),
+              }
+            : o
+        )
+      );
+    } catch (err) {
+      setError(err.message || "Impossible de confirmer la réception. Réessayez.");
+    } finally {
+      setConfirmingKey(null);
+    }
+  }
 
-    if (!res.ok) {
-      setError(data.error || "Erreur lors de la confirmation.");
+  async function handleReportIssue(orderId, shopId) {
+    const reason = reportReason.trim();
+    if (reason.length < 10) {
+      setError("Décrivez le problème en au moins 10 caractères.");
       return;
     }
+    setError("");
+    setReportSubmitting(true);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/report-issue`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shopId, reason }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Impossible d'enregistrer le signalement.");
+      setOrders((prev) => prev.map((o) => o.id === orderId ? {
+        ...o,
+        dispute_open: true,
+        subOrders: o.subOrders.map((sub) => sub.shopId === shopId ? { ...sub, disputeOpen: true } : sub),
+      } : o));
+      setReportingKey(null);
+      setReportReason("");
+      setError("");
+    } catch (err) {
+      setError(err.message || "Impossible d'envoyer le signalement.");
+    } finally {
+      setReportSubmitting(false);
+    }
+  }
 
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              subOrders: o.subOrders.map((s) =>
-                s.shopId === shopId ? { ...s, deliveryStatus: "delivered" } : s
-              ),
-            }
-          : o
-      )
-    );
+  async function handleRequestReturn(orderId, shopId) {
+    const reason = returnReason.trim();
+    if (reason.length < 10) { setError("Précisez votre demande en au moins 10 caractères."); return; }
+    setError(""); setReturnSubmitting(true);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/return-request`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shopId, requestType: returnRequestType, reason }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Impossible d'envoyer la demande de retour.");
+      setOrders((prev) => prev.map((o) => o.id === orderId ? {
+        ...o, subOrders: o.subOrders.map((sub) => sub.shopId === shopId
+          ? { ...sub, returnRequestStatus: "submitted", returnRequestedAt: data.createdAt } : sub),
+      } : o));
+      setReturningKey(null); setReturnReason(""); setReturnRequestType("withdrawal");
+    } catch (err) { setError(err.message || "Impossible d'envoyer la demande. Réessayez."); }
+    finally { setReturnSubmitting(false); }
   }
 
   const hasStatus = (o, s) => o.subOrders.some((sub) => sub.deliveryStatus === s);
@@ -204,12 +261,13 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) 
 
         <div className="orders-header">
           <h1>Mes commandes</h1>
-          <span className="orders-count">{orders.length}</span>
+          <span className="orders-count">{initialOrdersError ? "—" : orders.length}</span>
         </div>
 
-        {error && <div className="error-box">{error}</div>}
+        {initialOrdersError && <div className="error-box" role="alert">{initialOrdersError}</div>}
+        {error && <div className="error-box" role="alert">{error}</div>}
 
-        {orders.length === 0 ? (
+        {!initialOrdersError && (orders.length === 0 ? (
           <EmptyState
               Icon={PackageIcon}
               title="Aucune commande pour l'instant"
@@ -343,6 +401,61 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) 
                               </button>
                             )}
                           </div>
+                          {["shipped", "delivered"].includes(sub.deliveryStatus) && (
+                            <div style={{ marginBottom: 10, padding: 10, borderRadius: 8, background: "var(--cream-50, #faf7f2)", fontSize: "0.82rem" }}>
+                              {sub.autoReleaseAt && <p style={{ margin: "0 0 6px" }}>Fin du délai de 72 heures : <strong>{new Date(sub.autoReleaseAt).toLocaleString("fr-FR")}</strong>.</p>}
+                              {sub.disputeOpen ? (
+                                <p style={{ margin: 0 }}>{sub.payoutStatus === "released" || sub.payoutStatus === "paid" ? "Le signalement a été transmis à l'administration. Le reversement avait déjà été libéré ; vos droits légaux restent applicables." : "Un signalement est en cours d'examen. Le reversement de cette boutique reste bloqué."}</p>
+                              ) : (
+                                <>
+                                  <p style={{ margin: "0 0 8px" }}>Vous pouvez signaler un problème. Le délai de 72 heures ne supprime pas vos droits légaux de réclamation et de garantie.</p>
+                                  {reportingKey === key ? (
+                                    <form onSubmit={(e) => { e.preventDefault(); handleReportIssue(order.id, sub.shopId); }}>
+                                      <textarea
+                                        required
+                                        minLength={10}
+                                        maxLength={1500}
+                                        rows={3}
+                                        value={reportReason}
+                                        onChange={(e) => setReportReason(e.target.value)}
+                                        placeholder="Décrivez le problème rencontré…"
+                                        style={{ width: "100%", marginBottom: 8 }}
+                                      />
+                                      <div style={{ display: "flex", gap: 8 }}>
+                                        <button className="btn btn-primary" type="submit" disabled={reportSubmitting}>{reportSubmitting ? "Envoi…" : "Envoyer le signalement"}</button>
+                                        <button className="btn btn-ghost" type="button" onClick={() => { setReportingKey(null); setReportReason(""); }}>Annuler</button>
+                                      </div>
+                                    </form>
+                                  ) : (
+                                    <button className="btn btn-ghost" type="button" onClick={() => { setReportingKey(key); setReportReason(""); }}>Signaler un problème</button>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          )}
+                          {sub.handoverNotifiedAt && (
+                            <div style={{ marginBottom: 10, padding: 10, borderRadius: 8, border: "1px solid var(--border, #e5e7eb)", fontSize: "0.82rem" }}>
+                              <p style={{ margin: "0 0 8px" }}>Notification de remise envoyée le <strong>{new Date(sub.handoverNotifiedAt).toLocaleString("fr-FR")}</strong>. Kimoxa utilise cette notification comme repère pour le délai opérationnel de 7 jours ouvrables. Si la remise effective a eu lieu plus tard ou si vous n'avez pas reçu le colis, précisez-le : vos droits légaux restent applicables.</p>
+                              {sub.returnRequestStatus ? (
+                                <p style={{ margin: 0 }}><strong>Demande enregistrée :</strong> {sub.returnRequestStatus === "under_review" ? "en cours d'examen" : sub.returnRequestStatus === "accepted" ? "acceptée, suivi administratif en cours" : "transmise à l'administration"}.</p>
+                              ) : returningKey === key ? (
+                                <form onSubmit={(e) => { e.preventDefault(); handleRequestReturn(order.id, sub.shopId); }}>
+                                  <label style={{ display: "block", marginBottom: 6, fontWeight: 600 }}>Type de demande</label>
+                                  <select value={returnRequestType} onChange={(e) => setReturnRequestType(e.target.value)} style={{ width: "100%", marginBottom: 8 }}>
+                                    <option value="withdrawal">Rétractation (changement d'avis)</option>
+                                    <option value="defect">Produit défectueux</option>
+                                    <option value="non_conformity">Produit non conforme à la commande</option>
+                                    <option value="other">Autre motif de retour</option>
+                                  </select>
+                                  <textarea required minLength={10} maxLength={1500} rows={3} value={returnReason} onChange={(e) => setReturnReason(e.target.value)} placeholder="Expliquez votre demande…" style={{ width: "100%", marginBottom: 8 }} />
+                                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                                    <button className="btn btn-primary" type="submit" disabled={returnSubmitting}>{returnSubmitting ? "Envoi…" : "Envoyer la demande"}</button>
+                                    <button className="btn btn-ghost" type="button" disabled={returnSubmitting} onClick={() => { setReturningKey(null); setReturnReason(""); }}>Annuler</button>
+                                  </div>
+                                </form>
+                              ) : <button className="btn btn-ghost" type="button" onClick={() => { setReturningKey(key); setReturnReason(""); }}>Demander une rétractation ou un retour</button>}
+                            </div>
+                          )}
                           <div style={{ display: "flex", gap: 12, fontSize: "0.85rem" }}>
                             <button
                               onClick={() => handleContact(order.id, sub.shopId)}
@@ -365,7 +478,7 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) 
               ))
             )}
           </>
-        )}
+        ))}
       </div>
       <BottomNav user={initialUser} />
     </div>

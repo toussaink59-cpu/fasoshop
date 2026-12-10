@@ -2,10 +2,12 @@
 import sql from "@/lib/db";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { validateUpdateAddress } from "@/lib/validation/address";
+import { sameOrigin } from "@/lib/csrf";
 
 // PATCH /api/addresses/[id] — mise à jour partielle avec validation militaire
 // body: { libelle?, adresseTexte?, phone?, parDefaut? }
 export async function PATCH(request, { params }) {
+  if (!sameOrigin(request)) return Response.json({ error: "Origine non autorisée." }, { status: 403 });
   const userId = request.headers.get("x-user-id");
   const userRole = request.headers.get("x-user-role");
   const { id } = await params;
@@ -83,6 +85,7 @@ export async function PATCH(request, { params }) {
 
 // DELETE /api/addresses/[id] — suppression avec audit log
 export async function DELETE(request, { params }) {
+  if (!sameOrigin(request)) return Response.json({ error: "Origine non autorisée." }, { status: 403 });
   const userId = request.headers.get("x-user-id");
   const userRole = request.headers.get("x-user-role");
   const { id } = await params;

@@ -33,6 +33,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPwd, setShowPwd] = useState(false);
 
@@ -43,6 +44,9 @@ export default function LoginPage() {
       setError(OAUTH_ERROR_MESSAGES[code]);
       // Nettoie l'URL pour éviter que le message ne réapparaisse après un
       // rafraîchissement manuel de la page par l'utilisateur.
+      window.history.replaceState({}, "", "/login");
+    } else if (params.get("password_changed") === "1") {
+      setNotice("Votre mot de passe a été modifié. Connectez-vous avec votre nouveau mot de passe.");
       window.history.replaceState({}, "", "/login");
     }
   }, []);
@@ -63,7 +67,8 @@ export default function LoginPage() {
         setLoading(false);
         return;
       }
-      if (data.emailVerified === false) {
+      const emailVerificationSatisfied = data.emailVerificationSatisfied ?? data.emailVerified;
+      if (emailVerificationSatisfied === false) {
         router.push("/verifier-email?statut=attente");
         return;
       }
@@ -120,6 +125,12 @@ export default function LoginPage() {
         }}>
           Vos boutiques préférées vous attendent
         </p>
+
+        {notice && (
+          <div style={{ padding: "10px 14px", background: "rgba(34,197,94,0.1)", border: "1px solid rgba(34,197,94,0.3)", borderRadius: 8, color: "#86efac", fontSize: "0.87rem", marginBottom: 20 }} role="status">
+            {notice}
+          </div>
+        )}
 
         {error && (
           <div style={{
