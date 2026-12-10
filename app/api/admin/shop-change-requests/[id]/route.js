@@ -31,16 +31,22 @@ export async function PATCH(request, { params }) {
   try {
     const result = await sql.begin(async (tx) => {
       const [requestRow] = await tx`
-        SELECT id, shop_id, vendor_id, change_type, new_value, status
+        SELECT id, shop_id, vendor_id, change_type, old_value, new_value, status
         FROM shop_change_requests WHERE id = ${requestId} FOR UPDATE
       `;
       if (!requestRow) return { error: "Demande introuvable.", status: 404 };
       if (requestRow.status !== "pending") return { error: "Cette demande a déjà été traitée.", status: 409 };
 
-      const [shop] = await tx`SELECT id FROM shops WHERE id = ${requestRow.shop_id} FOR UPDATE`;
+      const [shop] = await tx`SELECT id, city, mobile_money_number, COALESCE(mobile_money_provider, mobile_money_operator) AS mobile_money_operator FROM shops WHERE id = ${requestRow.shop_id} FOR UPDATE`;
       if (!shop) return { error: "Boutique introuvable.", status: 404 };
 
       if (action === "approve") {
+        if (requestRow.change_type === "city" && shop.city !== requestRow.old_value.city) {
+          return { error: "La ville a changé depuis la demande. Vérification manuelle nécessaire.", status: 409 };
+        }
+        if (requestRow.change_type === "mobile_money" && (shop.mobile_money_number !== requestRow.old_value.number || shop.mobile_money_operator !== requestRow.old_value.operator)) {
+          return { error: "Les coordonnées Mobile Money ont changé depuis la demande. Vérification manuelle nécessaire.", status: 409 };
+        }
         if (requestRow.change_type === "city") {
           await tx`UPDATE shops SET city = ${requestRow.new_value.city} WHERE id = ${shop.id}`;
         } else {

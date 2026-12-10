@@ -15,7 +15,7 @@ import AdminAnalytics from "@/app/components/AdminAnalytics";
 import {
   WalletIcon, ShoppingCartIcon, UserPlusIcon, CreditCardIcon,
   AlertTriangleIcon, PackageIcon, ClockIcon, StoreIcon, ShieldCheckIcon,
-  MessageIcon, UploadIcon, CheckCircleIcon, BadgeCheckIcon, ArrowRightIcon,
+  MessageIcon, UploadIcon, CheckCircleIcon, BadgeCheckIcon, ArrowRightIcon, LockIcon,
 } from "@/app/components/Icons";
 import "../../dashboard.css";
 
