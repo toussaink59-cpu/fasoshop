@@ -22,3 +22,20 @@ CREATE INDEX IF NOT EXISTS idx_order_return_requests_status_created
   ON order_return_requests(status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_order_return_requests_buyer_created
   ON order_return_requests(buyer_id, created_at DESC);
+
+-- Les commandes historiques (y compris les anciennes commandes COD) doivent
+-- conserver une date de notification de remise exploitable pour les droits acheteur.
+WITH first_handover AS (
+  SELECT DISTINCT ON (order_id, shop_id) order_id, shop_id, created_at
+  FROM order_status_history
+  WHERE to_status = 'shipped'
+  ORDER BY order_id, shop_id, created_at ASC
+)
+UPDATE shop_commission_ledger l
+SET handover_notified_at = COALESCE(l.handover_notified_at, h.created_at),
+    auto_release_at = COALESCE(l.auto_release_at, h.created_at + INTERVAL '72 hours')
+FROM first_handover h
+WHERE l.order_id = h.order_id
+  AND l.shop_id = h.shop_id
+  AND l.delivery_status IN ('shipped', 'delivered')
+  AND l.handover_notified_at IS NULL;

@@ -233,7 +233,6 @@ export async function PATCH(request, { params }) {
           WHERE order_id = ${orderId}
             AND shop_id = ${shop.id}
             AND delivery_status = 'shipped'
-            AND payout_status = 'held'
           RETURNING auto_release_at
         `;
         if (!timedLedger) throw new Error("Impossible d'enregistrer l'échéance de remise.");
