@@ -30,7 +30,9 @@ jobs:
 
   e2e-security:
     name: "Playwright Security Suite"
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04 évite les paquets système Chromium indisponibles sur
+    # l’image ubuntu-latest (26.04) observée le 10 décembre 2026.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
