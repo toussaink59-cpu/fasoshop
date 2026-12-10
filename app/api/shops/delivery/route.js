@@ -16,7 +16,7 @@ export async function GET(request) {
     }
 
     const rows = await sql`
-      SELECT id, name, delivery_fee, offers_delivery, offers_pickup, delivers_own_orders
+      SELECT id, name, delivery_fee, offers_delivery, offers_pickup
       FROM shops
       WHERE id = ANY(${ids}) AND status = 'active'
     `;

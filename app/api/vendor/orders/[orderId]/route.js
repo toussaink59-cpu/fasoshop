@@ -43,7 +43,7 @@ export async function PATCH(request, { params }) {
 
       // 2) Commande existe et non annulée
       const [order] = await tx`
-        SELECT id, status, payment_method, payment_status, promo_code FROM orders WHERE id = ${orderId} FOR UPDATE
+        SELECT id, status, payment_method, payment_status FROM orders WHERE id = ${orderId} FOR UPDATE
       `;
       if (!order) return { error: "Commande introuvable.", status: 404 };
       // Vérifier l'appartenance à la boutique AVANT tout accès aux détails de paiement
@@ -183,13 +183,7 @@ export async function PATCH(request, { params }) {
         await tx`UPDATE orders SET status = 'delivered' WHERE id = ${orderId}`;
       } else if (allCancelled) {
         await tx`UPDATE orders SET status = 'cancelled' WHERE id = ${orderId}`;
-        if (order.promo_code) {
-          await tx`
-            UPDATE promo_codes
-            SET used_count = GREATEST(used_count - 1, 0)
-            WHERE code = ${order.promo_code}
-          `;
-        }
+
       } else if (anyShipped && order.status === "paid") {
         await tx`UPDATE orders SET status = 'shipped' WHERE id = ${orderId}`;
       }

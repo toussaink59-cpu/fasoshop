@@ -168,7 +168,6 @@ export default function CartClient({ initialUser, categories }) {
           shopId: item.shopId,
           shopName: live?.name || item.shopName || "Boutique partenaire",
           offersDelivery: live ? Boolean(live.offers_delivery) : (item.offersDelivery ?? true),
-          deliversOwnOrders: live ? Boolean(live.delivers_own_orders) : false,
           offersPickup: live ? Boolean(live.offers_pickup) : (item.offersPickup ?? true),
           deliveryFee: live
             ? Number(live.delivery_fee) || 0
@@ -307,7 +306,7 @@ export default function CartClient({ initialUser, categories }) {
                 </div>
                 {shopDeliveryDetails.map((s) => (
                   <div key={s.key} style={{ display: "flex", justifyContent: "space-between", marginBottom: 2, color: "var(--ink-600)" }}>
-                    <span style={{ display: "flex", flexDirection: "column", gap: 2 }}><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><StoreIcon size={14} /> {s.shopName}</span><small style={{ color: "var(--ink-400)" }}>{s.deliversOwnOrders ? "Livraison assurée par le vendeur" : "Livraison assurée par Kimoxa"}</small></span>
+                    <span style={{ display: "flex", flexDirection: "column", gap: 2 }}><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><StoreIcon size={14} /> {s.shopName}</span><small style={{ color: "var(--ink-400)" }}>Livraison assurée par le vendeur</small></span>
                     <span style={{ fontWeight: 600, color: s.deliveryFee === 0 ? "var(--millet-600)" : "var(--ink-900)" }}>
                       {s.deliveryFee === 0 ? "Gratuite" : `${s.deliveryFee.toLocaleString("fr-FR")} FCFA`}
                     </span>

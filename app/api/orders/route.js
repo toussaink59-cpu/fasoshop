@@ -152,7 +152,7 @@ export async function POST(request) {
   // === Chargement des boutiques ===
   const shopIds = [...new Set(products.map((p) => p.shop_id))];
   const shops = await sql`
-    SELECT id, name, status, delivery_fee, offers_delivery, offers_pickup, delivers_own_orders
+    SELECT id, name, status, delivery_fee, offers_delivery, offers_pickup
     FROM shops
     WHERE id = ANY(${shopIds}::int[])
   `;
@@ -188,15 +188,9 @@ export async function POST(request) {
     }
   }
 
-  // Exécution de la livraison par boutique : aucun frais ne doit être
-  // attribué au vendeur si celui-ci ne réalise pas la livraison.
-  const shopsDelivering = shops.filter((shop) => Boolean(shop.delivers_own_orders)).length;
-  const shopsUsingPlatformDelivery = shops.length - shopsDelivering;
-  const fulfilledBy = deliveryMethod !== "delivery"
-    ? "vendor"
-    : shopsDelivering > 0 && shopsUsingPlatformDelivery > 0
-      ? "mixed"
-      : shopsUsingPlatformDelivery > 0 ? "kimoxa" : "vendor";
+  // Kimoxa est une marketplace : toute livraison à domicile est assurée par la boutique.
+  // Le retrait est effectué par l'acheteur et ne génère aucun frais de livraison.
+  const fulfilledBy = "vendor";
 
   // === Total final ===
   const subtotalProducts = items.reduce(
@@ -265,11 +259,10 @@ export async function POST(request) {
         const shopDeliveryFee = deliveryMethod === "delivery"
           ? Math.max(0, Math.round(Number(shop?.delivery_fee || 0)))
           : 0;
-        const vendorDelivers = deliveryMethod === "delivery" && Boolean(shop?.delivers_own_orders);
-        const vendorDeliveryFee = vendorDelivers ? shopDeliveryFee : 0;
+        const vendorDeliveryFee = shopDeliveryFee;
 
-        // La commission s'applique uniquement aux produits. La livraison est
-        // ajoutée au vendeur uniquement lorsqu'il livre lui-même.
+        // La commission s'applique uniquement aux produits. Les frais de livraison
+        // à domicile sont reversés à la boutique ; le retrait n'a aucun frais.
         const payoutAmount = shopSubtotal - commissionAmount + vendorDeliveryFee;
 
         await tx`
@@ -280,14 +273,6 @@ export async function POST(request) {
                   ${COMMISSION_RATE * 100}, ${payoutAmount}, 'held', ${vendorDeliveryFee})
         `;
 
-        // Si KIMOXA prend en charge la livraison, les frais sont isolés dans
-        // le ledger livreur et ne gonflent jamais le solde retirable du vendeur.
-        if (shopDeliveryFee > 0 && !vendorDelivers) {
-          await tx`
-            INSERT INTO courier_payouts (order_id, shop_id, amount, status)
-            VALUES (${newOrder.id}, ${Number(shopId)}, ${shopDeliveryFee}, 'due')
-          `;
-        }
       }
 
       return newOrder;
@@ -315,9 +300,6 @@ export async function POST(request) {
       error: err.message,
       duration_ms: Date.now() - startTime,
     });
-    if (err?.code === "promo_invalid") {
-      return NextResponse.json({ error: err.message }, { status: 409 });
-    }
     return NextResponse.json(
       { error: "Erreur lors de la commande" },
       { status: 500 }

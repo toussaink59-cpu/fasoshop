@@ -64,12 +64,6 @@ export default function VendorAccountPage() {
   const [offersPickup, setOffersPickup] = useState(true);
   const [deliverySaved, setDeliverySaved] = useState(false);
   const [deliveryError, setDeliveryError] = useState("");
-  const [deliversOwnOrders, setDeliversOwnOrders] = useState(false);
-  const [deliveryModeSaved, setDeliveryModeSaved] = useState(false);
-  const [deliveryModeError, setDeliveryModeError] = useState("");
-  const [deliveryModeSaving, setDeliveryModeSaving] = useState(false);
-  const [deliveryModeReadOnly, setDeliveryModeReadOnly] = useState(false);
-  const [deliveryModeReason, setDeliveryModeReason] = useState("");
 
   const [newOrdersCount, setNewOrdersCount] = useState(0);
   const [unreadMessages, setUnreadMessages] = useState(0);
@@ -104,18 +98,6 @@ export default function VendorAccountPage() {
           }).catch(() => setLoading(false));
       });
   }, [router]);
-
-  useEffect(() => {
-    fetch("/api/vendor/shop/delivery")
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Impossible de charger le mode de livraison.");
-        setDeliversOwnOrders(Boolean(data.enabled));
-        setDeliveryModeReadOnly(Boolean(data.readOnly));
-        setDeliveryModeReason(data.reason || "");
-      })
-      .catch((err) => setDeliveryModeError(err.message));
-  }, []);
 
   useEffect(() => {
     function loadUnread() {
@@ -177,31 +159,6 @@ export default function VendorAccountPage() {
       setShop(data.shop);
       setCitySaved(true);
       setTimeout(() => setCitySaved(false), 2500);
-    }
-  }
-
-  async function handleSaveDeliveryMode(e) {
-    e.preventDefault();
-    if (deliveryModeReadOnly) return;
-    setDeliveryModeError("");
-    setDeliveryModeSaved(false);
-    setDeliveryModeSaving(true);
-    try {
-      const res = await fetch("/api/vendor/shop/delivery", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: deliversOwnOrders }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Impossible de modifier le mode de livraison.");
-      setDeliversOwnOrders(Boolean(data.enabled));
-      setDeliveryModeReadOnly(Boolean(data.readOnly));
-      setDeliveryModeReason(data.reason || "");
-      setDeliveryModeSaved(true);
-    } catch (err) {
-      setDeliveryModeError(err.message || "Impossible de modifier le mode de livraison.");
-    } finally {
-      setDeliveryModeSaving(false);
     }
   }
 
@@ -324,38 +281,11 @@ export default function VendorAccountPage() {
                 <span className="vendor-setting-icon" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, borderRadius: 8, background: "var(--cream-100, #f5f0e8)" }}>
                   <TruckIcon size={24} style={{ color: "var(--gold-600)" }} />
                 </span>
-                <h3>Options de livraison</h3>
+                <h3>Livraison par votre boutique ou retrait gratuit</h3>
               </div>
               <p className="vendor-setting-desc">
-                Configurez les modes de réception proposés aux acheteurs et les frais correspondants.
+                Vous assurez vous-même la livraison à domicile. L'acheteur peut aussi retirer gratuitement sa commande à la boutique.
               </p>
-
-              <div className="vendor-setting-card" style={{ marginBottom: 16 }}>
-                <div className="vendor-setting-header">
-                  <TruckIcon size={22} style={{ color: "var(--gold-600)" }} />
-                  <h3>Qui assure la livraison ?</h3>
-                </div>
-                <p className="vendor-setting-desc">
-                  Ce choix détermine qui remet la commande à l’acheteur et à qui reviennent les frais de livraison.
-                </p>
-                {deliveryModeReadOnly && <div className="vendor-setting-hint" role="status">{deliveryModeReason || "Ce réglage est disponible après validation de votre boutique."}</div>}
-                {deliveryModeError && <div className="error-box">{deliveryModeError}</div>}
-                {deliveryModeSaved && <div className="success-box">Mode de livraison enregistré.</div>}
-                <form onSubmit={handleSaveDeliveryMode}>
-                  <label style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: 12, background: "var(--cream-50, #faf7f2)", borderRadius: 8, marginBottom: 10 }}>
-                    <input type="checkbox" checked={deliversOwnOrders} onChange={(e) => setDeliversOwnOrders(e.target.checked)} disabled={deliveryModeReadOnly} style={{ width: 18, height: 18, marginTop: 3, flexShrink: 0 }} />
-                    <span>
-                      <strong>Ma boutique assure elle-même la livraison</strong>
-                      <br />
-                      <small>Les frais de livraison des commandes à domicile me sont attribués.</small>
-                    </span>
-                  </label>
-                  {!deliversOwnOrders && <p className="vendor-setting-hint">Lorsque cette option est désactivée, la livraison est assurée par Kimoxa et les frais correspondants ne sont pas ajoutés à votre versement vendeur.</p>}
-                  <button type="submit" className="btn btn-primary" disabled={deliveryModeSaving || deliveryModeReadOnly}>
-                    {deliveryModeSaving ? "Enregistrement..." : "Enregistrer le mode de livraison"}
-                  </button>
-                </form>
-              </div>
 
               {deliveryError && <div className="error-box">{deliveryError}</div>}
               {deliverySaved && <div className="success-box">Options enregistrées.</div>}
@@ -373,7 +303,7 @@ export default function VendorAccountPage() {
                       <TruckIcon size={18} style={{ color: "var(--gold-600)" }} /> Livraison à domicile
                     </strong>
                     <div style={{ fontSize: "0.85rem", color: "var(--ink-500)", marginTop: 2 }}>
-                      Vous livrez vous-même les clients à leur adresse.
+                      Votre boutique remet la commande à l'adresse indiquée par l'acheteur.
                     </div>
                   </div>
                 </label>
@@ -392,7 +322,7 @@ export default function VendorAccountPage() {
                     />
                     <div style={{ fontSize: "0.78rem", color: "var(--ink-400)", marginTop: 4, display: "flex", alignItems: "flex-start", gap: 6 }}>
                       <LightbulbIcon size={14} style={{ flexShrink: 0, marginTop: 2, color: "#f59e0b" }} />
-                      <span>0 = livraison gratuite · 1 500 FCFA recommandé pour Ouaga · Ce montant va directement à vous (0% de commission Kimoxa)</span>
+                      <span>Vous pouvez ajuster ce tarif selon la distance et les conditions de livraison. Il est affiché à l'acheteur avant la commande.</span>
                     </div>
                   </div>
                 )}
@@ -409,7 +339,7 @@ export default function VendorAccountPage() {
                       <StoreIcon size={18} style={{ color: "var(--gold-600)" }} /> Retrait en boutique (toujours gratuit)
                     </strong>
                     <div style={{ fontSize: "0.85rem", color: "var(--ink-500)", marginTop: 2 }}>
-                      Le client vient chercher le colis chez vous — aucune frais à facturer.
+                      L'acheteur récupère sa commande directement à votre boutique. Le retrait est toujours gratuit.
                     </div>
                   </div>
                 </label>

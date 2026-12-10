@@ -185,12 +185,14 @@ export default async function InvoicePage({ params }) {
             <span>Sous-total produits</span>
             <span>{subtotalProducts.toLocaleString("fr-FR")} FCFA</span>
           </div>
-          <div className="invoice-totals-row">
-            <span style={{ display: "flex", alignItems: "center", gap: 6 }}><TruckIcon size={14} /> Livraison</span>
-            <span className={deliveryFee === 0 ? "delivery-free" : ""}>
-              {deliveryFee === 0 ? <span style={{ display: "flex", alignItems: "center", gap: 6 }}>Gratuite <PartyPopperIcon size={14} style={{ color: "var(--gold-600)" }} /></span> : `${deliveryFee.toLocaleString("fr-FR")} FCFA`}
-            </span>
-          </div>
+          {invoice.delivery_method !== "pickup" && (
+            <div className="invoice-totals-row">
+              <span style={{ display: "flex", alignItems: "center", gap: 6 }}><TruckIcon size={14} /> Livraison</span>
+              <span className={deliveryFee === 0 ? "delivery-free" : ""}>
+                {deliveryFee === 0 ? <span style={{ display: "flex", alignItems: "center", gap: 6 }}>Gratuite <PartyPopperIcon size={14} style={{ color: "var(--gold-600)" }} /></span> : `${deliveryFee.toLocaleString("fr-FR")} FCFA`}
+              </span>
+            </div>
+            )}
           <div className="invoice-totals-row invoice-totals-grand">
             <span>{paymentTotalLabel}</span>
             <span>{Number(invoice.total).toLocaleString("fr-FR")} FCFA</span>

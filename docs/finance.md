@@ -10,11 +10,11 @@
 | Acheteur (buyer) | Paie le total = produits + livraison |
 | Vendeur (vendor) | Reçoit le prix de ses produits MINUS commission 8 % |
 | Kimoxa (plateforme) | Encaisse la commission 8 % ; supporte les frais de paiement en ligne |
-| Livreur | Reçoit 100 % des frais de livraison quand il livre |
+| Vendeur | Assure la livraison à domicile et reçoit les frais de livraison facturés à l'acheteur |
 
 ## 2. Formule d'une commande
 
-**Exemple** : produits 10 000 F, livraison 1 000 F (livreur Kimoxa)
+**Exemple** : produits 10 000 F, livraison 1 000 F (livraison assurée par le vendeur)
 - Acheteur paie : 11 000 F
 - Commission Kimoxa : 800 F
 - Vendeur (séquestre) : 9 200 F
@@ -26,7 +26,7 @@
 |---|---|---|
 | R1 | Commission 8 % sur les PRODUITS uniquement (hors livraison) | Constante serveur `COMMISSION_RATE_PERCENT = 8` dans `app/api/orders/route.js` |
 | R2 | Les frais de paiement en ligne (CinetPay) sont supportés par KIMOXA, jamais déduits du vendeur | À respecter à l'activation CinetPay |
-| R3 | Frais de livraison : 100 % attribués à la personne qui livre, calculés par boutique | `shops.delivers_own_orders`, `courier_payouts.shop_id` et `orders.fulfilled_by` (résumé) |
+| R3 | Les frais de livraison à domicile sont attribués à la boutique ; le retrait acheteur est gratuit et n'ajoute aucun frais | `shop_commission_ledger.delivery_fee_amount` et `orders.delivery_method` |
 | R4 | Séquestre : l'argent du vendeur est `held` jusqu'à livraison, puis `released`, puis `paid` par l'admin | `shop_commission_ledger.payout_status` |
 | R5 | Le prix payé est figé à la commande (anti-arnaque) | `order_items.price_at_purchase` |
 | R6 | Un produit vendu ne peut JAMAIS être supprimé | DELETE stock/[id] → 409 + audit `delete_product_denied` |
@@ -45,6 +45,7 @@
 - La commande créée au checkout est un enregistrement temporaire en attente de paiement : le stock est réservé pendant 15 min pour éviter la survente, mais la commande n'est ni confirmée ni transmise au vendeur avant le webhook de succès du prestataire.
 - Une tentative `initiated`, une redirection, un retour navigateur ou un callback brut ne prouvent pas l'encaissement. Pour LigdiCash, seule la réponse de l'API `confirm`, appelée côté serveur avec le token enregistré à la création et après vérification de la référence et du montant, peut faire passer le paiement à `success`. Les fournisseurs à webhook signé doivent toujours faire vérifier la signature, la transaction et le montant.
 - En l'absence de tentative fournisseur active ou ambiguë, la commande expire après 15 min et le stock est restauré. Si une tentative fournisseur est `initiated`, le stock reste réservé jusqu'à un statut final confirmé : un statut LigdiCash `pending` n'est jamais assimilé à un échec.
+- Les frais de livraison Kimoxa/courier des anciennes commandes sont conservés uniquement pour l'historique ; aucune nouvelle commande ne crée de reversement livreur.
 - Les anciennes commandes COD sont conservées en lecture historique. Elles ne doivent pas être transformées rétroactivement en commandes payées ni être réintégrées au flux des nouvelles commandes.
 - L'environnement Production ne doit pas utiliser l'endpoint de simulation Sandbox. Les simulations ne sont autorisées qu'en local ou sur une Preview Vercel de test explicitement activée.
 - L'activation Production reste conditionnée à l'intégration réelle et à la vérification du prestataire de paiement et de ses clés/webhooks.
