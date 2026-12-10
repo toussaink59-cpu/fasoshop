@@ -7,7 +7,7 @@ export async function GET(request) {
   const userId = request.headers.get("x-user-id");
   const url = new URL(request.url);
   const days = Math.min(Math.max(parseInt(url.searchParams.get("days") || "7"), 1), 90);
-  const recognizedRevenueFilter = sql.unsafe(RECOGNIZED_LEDGER_REVENUE_SQL);
+  const recognizedRevenueFilter = sql.unsafe(RECOGNIZED_SCL_REVENUE_SQL);
 
   const [user] = await sql`SELECT role FROM users WHERE id = ${userId}`;
   if (!user || (user.role !== "vendor" && user.role !== "admin")) {
