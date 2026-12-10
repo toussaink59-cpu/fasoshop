@@ -435,7 +435,7 @@ function OrdersContent({ initialUser, categories, initialOrders, initialOrdersEr
                           )}
                           {sub.handoverNotifiedAt && (
                             <div style={{ marginBottom: 10, padding: 10, borderRadius: 8, border: "1px solid var(--border, #e5e7eb)", fontSize: "0.82rem" }}>
-                              <p style={{ margin: "0 0 8px" }}>Notification de remise envoyée le <strong>{new Date(sub.handoverNotifiedAt).toLocaleString("fr-FR")}</strong>. Le délai de rétractation applicable est de 7 jours ouvrables à compter de cette notification, sous réserve des exceptions prévues par la loi.</p>
+                              <p style={{ margin: "0 0 8px" }}>Notification de remise envoyée le <strong>{new Date(sub.handoverNotifiedAt).toLocaleString("fr-FR")}</strong>. Kimoxa utilise cette notification comme repère pour le délai opérationnel de 7 jours ouvrables. Si la remise effective a eu lieu plus tard ou si vous n'avez pas reçu le colis, précisez-le : vos droits légaux restent applicables.</p>
                               {sub.returnRequestStatus ? (
                                 <p style={{ margin: 0 }}><strong>Demande enregistrée :</strong> {sub.returnRequestStatus === "under_review" ? "en cours d'examen" : sub.returnRequestStatus === "accepted" ? "acceptée, suivi administratif en cours" : "transmise à l'administration"}.</p>
                               ) : returningKey === key ? (

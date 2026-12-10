@@ -50,7 +50,7 @@ export default function AdminReturnsPage() {
       <div className="dash-head"><div>
         <Link href="/admin/dashboard" style={{ color: "var(--text-muted)", textDecoration: "none", fontSize: "0.85rem" }}>← Retour au dashboard</Link>
         <h1 className="dash-title" style={{ marginTop: 8 }}>Demandes de rétractation et de retour</h1>
-        <p className="dash-sub">Examinez la date de notification de remise et les exceptions applicables. L'acceptation ne déclenche aucun remboursement automatique.</p>
+        <p className="dash-sub">Vérifiez la date de remise effective, la notification enregistrée et les exceptions légales. Une demande acceptée reste bloquée pour examen ; aucun remboursement automatique n'est déclenché.</p>
       </div></div>
       {error && <div className="error-box">{error}</div>}{message && <div className="success-box">{message}</div>}
       {loading ? <div className="skeleton" /> : requests.length === 0 ? (
@@ -74,7 +74,6 @@ export default function AdminReturnsPage() {
           <button className="btn btn-ghost" disabled={savingId === r.id} onClick={() => act(r.id, "under_review")}><ClockIcon size={16} /> Prendre en charge</button>
           <button className="btn btn-primary" disabled={savingId === r.id} onClick={() => act(r.id, "accept")}><CheckCircleIcon size={16} /> Accepter</button>
           <button className="btn btn-ghost" disabled={savingId === r.id} onClick={() => act(r.id, "reject")}><AlertTriangleIcon size={16} /> Refuser</button>
-          <button className="btn btn-ghost" disabled={savingId === r.id} onClick={() => act(r.id, "close")}>Clôturer</button>
         </div>
       </div></div>)}
     </div><AdminBottomNav />
