@@ -49,15 +49,23 @@ export default function VendorOrdersPage() {
   const [error, setError] = useState("");
   const [shopId, setShopId] = useState(null);
   const [contactingId, setContactingId] = useState(null);
+  const [updatingOrderId, setUpdatingOrderId] = useState(null);
   const [unreadCount, setUnreadCount] = useState(0);
   const [orderFilter, setOrderFilter] = useState("all");
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/vendor/orders");
-    if (res.status === 401 || res.status === 403) { router.push("/login"); return; }
-    const data = await res.json();
-    setItems(data.items || []);
-    setLoading(false);
+    try {
+      const res = await fetch("/api/vendor/orders");
+      if (res.status === 401 || res.status === 403) { router.push("/login"); return; }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Impossible de charger les commandes.");
+      setItems(data.items || []);
+      setError("");
+    } catch (err) {
+      setError(err.message || "Impossible de charger les commandes.");
+    } finally {
+      setLoading(false);
+    }
   }, [router]);
 
   useEffect(() => {
@@ -76,14 +84,21 @@ export default function VendorOrdersPage() {
 
   async function updateStatus(orderId, status, reason) {
     setError("");
-    const res = await fetch(`/api/vendor/orders/${orderId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status, reason }),
-    });
-    const data = await res.json();
-    if (!res.ok) { setError(data.error || "Erreur lors de la mise à jour."); return; }
-    load();
+    setUpdatingOrderId(orderId);
+    try {
+      const res = await fetch(`/api/vendor/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, reason }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de la mise à jour.");
+      await load();
+    } catch (err) {
+      setError(err.message || "Erreur lors de la mise à jour.");
+    } finally {
+      setUpdatingOrderId(null);
+    }
   }
 
   async function handleCancel(orderId) {
@@ -95,15 +110,20 @@ export default function VendorOrdersPage() {
     if (!shopId) return;
     setError("");
     setContactingId(orderId);
-    const res = await fetch("/api/conversations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId, shopId }),
-    });
-    const data = await res.json();
-    setContactingId(null);
-    if (!res.ok) { setError(data.error || "Erreur lors de l'ouverture de la conversation."); return; }
-    router.push(`/messages/${data.conversationId}`);
+    try {
+      const res = await fetch("/api/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId, shopId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de l'ouverture de la conversation.");
+      router.push(`/messages/${data.conversationId}`);
+    } catch (err) {
+      setError(err.message || "Erreur lors de l'ouverture de la conversation.");
+    } finally {
+      setContactingId(null);
+    }
   }
 
   // 1 carte = 1 commande (articles regroupés par n° de commande)
@@ -251,12 +271,16 @@ export default function VendorOrdersPage() {
                 <div className="oc-actions">
                   {o.delivery_status === "preparation" && (
                     <>
-                      <button className="btn btn-primary" onClick={() => updateStatus(o.order_id, "shipped", "vendor_ship")}>
+                      <button className="btn btn-primary" onClick={() => updateStatus(o.order_id, "shipped", "vendor_ship")} disabled={updatingOrderId === o.order_id}>
                         Marquer expédiée <ArrowRightIcon size={16} style={{ marginLeft: 4 }} />
                       </button>
-                      <button className="btn btn-ghost" onClick={() => handleCancel(o.order_id)}>
-                        <XCircleIcon size={16} style={{ marginRight: 4 }} /> Annuler (restock)
-                      </button>
+                      {o.payment_method === "cod" ? (
+                        <button className="btn btn-ghost" onClick={() => handleCancel(o.order_id)} disabled={updatingOrderId === o.order_id}>
+                          <XCircleIcon size={16} style={{ marginRight: 4 }} /> Annuler (restock)
+                        </button>
+                      ) : (
+                        <span className="oc-hint">Commande déjà payée : contactez le support pour toute demande d’annulation ou de remboursement.</span>
+                      )}
                     </>
                   )}
                   {o.delivery_status === "shipped" && (
