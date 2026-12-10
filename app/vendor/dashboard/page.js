@@ -212,7 +212,7 @@ export default function VendorDashboard() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erreur lors de la création du produit.");
-      setSuccess(\`Produit "\${data.product.name}" ajouté avec \${data.product.stock_quantity} en stock.\`);
+      setSuccess(`Produit "${data.product.name}" ajouté avec ${data.product.stock_quantity} en stock.`);
       setNewProduct({ name: "", sku: "", price: "", compareAtPrice: "", stockQuantity: "", categoryId: "", condition: "neuf", brand: "" });
       setSelectedParentCat("");
       setSelectedFiles([]); setPreviewUrls([]); setManualImageUrls([]); setImageUrlInput("");
