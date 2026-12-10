@@ -40,21 +40,20 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) 
     const key = `${orderId}-${shopId}`;
     setError("");
     setContactingKey(key);
-
-    const res = await fetch("/api/conversations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId, shopId }),
-    });
-    const data = await res.json();
-    setContactingKey(null);
-
-    if (!res.ok) {
-      setError(data.error || "Erreur lors de l'ouverture de la conversation.");
-      return;
+    try {
+      const res = await fetch("/api/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId, shopId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de l'ouverture de la conversation.");
+      router.push(`/messages/${data.conversationId}`);
+    } catch (err) {
+      setError(err.message || "Impossible d'ouvrir la conversation. Réessayez.");
+    } finally {
+      setContactingKey(null);
     }
-
-    router.push(`/messages/${data.conversationId}`);
   }
 
   async function handlePay(orderId) {
@@ -82,32 +81,32 @@ function OrdersContent({ initialUser, categories, initialOrders, confirmedId }) 
     const key = `${orderId}-${shopId}`;
     setError("");
     setConfirmingKey(key);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/confirm-receipt`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shopId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de la confirmation.");
 
-    const res = await fetch(`/api/orders/${orderId}/confirm-receipt`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ shopId }),
-    });
-    const data = await res.json();
-    setConfirmingKey(null);
-
-    if (!res.ok) {
-      setError(data.error || "Erreur lors de la confirmation.");
-      return;
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                subOrders: o.subOrders.map((s) =>
+                  s.shopId === shopId ? { ...s, deliveryStatus: "delivered" } : s
+                ),
+              }
+            : o
+        )
+      );
+    } catch (err) {
+      setError(err.message || "Impossible de confirmer la réception. Réessayez.");
+    } finally {
+      setConfirmingKey(null);
     }
-
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              subOrders: o.subOrders.map((s) =>
-                s.shopId === shopId ? { ...s, deliveryStatus: "delivered" } : s
-              ),
-            }
-          : o
-      )
-    );
   }
 
   const hasStatus = (o, s) => o.subOrders.some((sub) => sub.deliveryStatus === s);
