@@ -107,6 +107,7 @@ export default function AddressesClient({ initialUser, categories, initialAddres
   }
 
   async function handleSetDefault(id) {
+    if (busyActionId !== null) return;
     setError("");
     setSuccess("");
     setBusyActionId(id);
@@ -128,6 +129,7 @@ export default function AddressesClient({ initialUser, categories, initialAddres
   }
 
   async function handleDelete(id) {
+    if (busyActionId !== null) return;
     if (!window.confirm("Supprimer cette adresse ?")) return;
     setError("");
     setSuccess("");
@@ -256,12 +258,12 @@ export default function AddressesClient({ initialUser, categories, initialAddres
                   </div>
                   <div className="stock-adjust" style={{ flexWrap: "wrap", justifyContent: "flex-end" }}>
                     {!a.par_defaut && (
-                      <button className="btn btn-ghost" onClick={() => handleSetDefault(a.id)}>
-                        Définir par défaut
+                      <button className="btn btn-ghost" onClick={() => handleSetDefault(a.id)} disabled={busyActionId === a.id}>
+                        {busyActionId === a.id ? "Mise à jour..." : "Définir par défaut"}
                       </button>
                     )}
-                    <button className="btn btn-danger" onClick={() => handleDelete(a.id)}>
-                      Supprimer
+                    <button className="btn btn-danger" onClick={() => handleDelete(a.id)} disabled={busyActionId === a.id}>
+                      {busyActionId === a.id ? "Suppression..." : "Supprimer"}
                     </button>
                   </div>
                 </div>
