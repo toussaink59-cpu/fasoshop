@@ -9,9 +9,15 @@ import { inspectImage } from "@/lib/safeImage";
 // SÉCURITÉ : chaque fichier passe par le bouclier magic bytes avant
 // stockage — exécutables, HTML, SVG piégés, etc. sont rejetés.
 export async function POST(request) {
+  if (!sameOrigin(request)) return Response.json({ error: "Origine non autorisée." }, { status: 403 });
   const userId = request.headers.get("x-user-id");
   if (!userId) {
     return Response.json({ error: "Connexion requise." }, { status: 401 });
+  }
+
+  const key = `vendor-upload:${userId}:${clientKey(request)}`;
+  if (!(await rateLimit(key, { limit: 12, windowMs: 60_000 }))) {
+    return Response.json({ error: "Trop de photos envoyées. Réessayez dans une minute." }, { status: 429 });
   }
 
   try {
