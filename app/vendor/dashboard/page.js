@@ -524,7 +524,7 @@ export default function VendorDashboard() {
         </div>
 
         {/* ================= KYC ================= */}
-        {shop && shop.status === "pending" && !shop.id_document_type && (
+        {shop && shop.status === "pending" && (!shop.id_document_type || !shop.id_document_url) && (
           <div className="panel" style={{ marginBottom: 20, borderColor: "var(--warning)", background: "var(--warning-soft)" }}>
             <div className="panel-body">
               <h3 className="panel-title" style={{ marginBottom: 8 }}>
@@ -540,7 +540,7 @@ export default function VendorDashboard() {
           </div>
         )}
 
-        {shop && shop.status === "pending" && shop.id_document_type && (
+        {shop && shop.status === "pending" && shop.id_document_type && shop.id_document_url && (
           <div className="panel" style={{ marginBottom: 20, background: "var(--info-soft)", borderColor: "transparent" }}>
             <div className="panel-body" style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <ClockIcon size={18} style={{ color: "var(--info)", flexShrink: 0 }} />
