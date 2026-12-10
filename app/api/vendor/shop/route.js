@@ -82,9 +82,9 @@ export async function PATCH(request) {
       if (!validDocumentImage) {
         return NextResponse.json({ error: "Une nouvelle photo de la pièce au format JPEG est obligatoire." }, { status: 400 });
       }
-      fields.push(`id_document_number = ${idx++}`);
+      fields.push(`id_document_number = $${idx++}`);
       values.push(String(idDocumentNumber).trim());
-      fields.push(`status = ${idx++}`);
+      fields.push(`status = $${idx++}`);
       values.push("pending");
       fields.push(`rejection_reason = NULL`);
     }
