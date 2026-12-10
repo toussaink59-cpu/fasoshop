@@ -127,3 +127,12 @@ ne pas l'appliquer directement sur la branche Neon Production.
 La table `order_disputes` conserve les signalements de l'acheteur et leur suivi administratif. Un litige ouvert bloque la libération des fonds. Cette migration ne réalise aucun transfert Mobile Money automatique : elle prépare uniquement la disponibilité du solde dans l'espace vendeur après échéance et en l'absence de litige.
 
 À appliquer et tester sur une branche Neon isolée avant toute application en Production.
+
+
+## Migration 046 — demandes de modification boutique
+
+`046_shop_change_requests.sql` crée une file d'approbation pour les changements de ville et de destination Mobile Money. Les anciennes valeurs, nouvelles valeurs, motifs, décisions, administrateur et horodatages sont conservés pour audit. Un seul changement en attente est autorisé par boutique et par type.
+
+Le vendeur ne peut plus modifier directement une ville ou une destination Mobile Money déjà enregistrée ; la première saisie reste possible. Les demandes approuvées mettent à jour la boutique dans une transaction administrative. Aucune configuration de prestataire ni opération de reversement n'est modifiée.
+
+À appliquer et tester sur une branche Neon isolée avant toute application en Production.
