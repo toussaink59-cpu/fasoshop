@@ -21,7 +21,7 @@ export async function GET(request) {
     if (!rows[0]) return NextResponse.json({ revenue: null });
     const shopId = rows[0].id;
     const shopStatus = rows[0].status;
-    const recognizedRevenueFilter = sql.unsafe(RECOGNIZED_LEDGER_REVENUE_SQL);
+    const recognizedRevenueFilter = sql.unsafe(RECOGNIZED_SCL_REVENUE_SQL);
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
