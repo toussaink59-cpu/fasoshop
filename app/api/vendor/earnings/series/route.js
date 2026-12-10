@@ -1,5 +1,5 @@
 import sql from "@/lib/db";
-import { RECOGNIZED_LEDGER_REVENUE_SQL } from "@/lib/dashboard/revenue-rules.mjs";
+import { RECOGNIZED_SCL_REVENUE_SQL } from "@/lib/dashboard/revenue-rules.mjs";
 
 // GET /api/vendor/earnings/series?days=7
 // Retourne les ventes quotidiennes pour graphique
