@@ -32,10 +32,11 @@ async function login(request, email) {
 async function activeShopFor(email) {
   await withDatabase(async (db) => {
     const [u] = await db`SELECT id FROM users WHERE email = ${email}`;
+    // Le vendeur vient d'être créé pour ce test : une insertion simple suffit.
+    // Ne pas supposer que l'index unique de vendor_id existe sur toutes les bases CI.
     await db`
       INSERT INTO shops (vendor_id, name, status)
       VALUES (${u.id}, ${"Boutique session " + stamp}, 'active')
-      ON CONFLICT (vendor_id) DO UPDATE SET status = 'active'
     `;
   });
 }
