@@ -37,11 +37,12 @@ export default function CartClient({ initialUser, categories }) {
 
   
   async function applyPromo() {
-    if (!promoCode.trim()) return;
+    if (promoLoading || submitting) return;
+    if (!promoCode.trim()) { setPromoError("Saisissez un code promo."); setPromoData(null); return; }
     setPromoLoading(true);
     setPromoError("");
     try {
-      const items = cart.map(i => ({ product_id: i.productId, shop_id: i.shopId, quantity: i.quantity, unit_price: i.price }));
+      const items = cart.map(i => ({ product_id: i.productId, quantity: i.quantity }));
       const r = await fetch("/api/promos/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -120,11 +121,15 @@ export default function CartClient({ initialUser, categories }) {
   }, [initialUser?.id]);
 
   function changeQty(productId, qty) {
+    setPromoData(null);
+    setPromoError("");
     updateQuantity(productId, qty);
     setCart(getCart());
   }
 
   function removeItem(productId) {
+    setPromoData(null);
+    setPromoError("");
     updateQuantity(productId, 0);
     setCart(getCart());
   }
@@ -240,53 +245,56 @@ export default function CartClient({ initialUser, categories }) {
 
   async function handleCheckout(e) {
     e.preventDefault();
+    if (submitting) return;
     setError("");
-
-    const meRes = await fetch("/api/auth/me");
-    const me = await meRes.json();
-    if (!me.user) {
-      router.push("/login");
-      return;
-    }
-
-    if (deliveryMethod === "delivery") {
-      if (!shippingAddress.trim()) {
-        setError("Merci d'indiquer une adresse de livraison.");
-        return;
-      }
-      if (!canDeliver) {
-        setError(`${cannotDeliverShops.join(", ")} ne livre pas à domicile. Passez en retrait.`);
-        return;
-      }
-    }
-
-    if (!phone.trim()) {
-      setError("Merci d'indiquer un numéro de téléphone.");
-      return;
-    }
-
     setSubmitting(true);
-    const res = await fetch("/api/orders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        items: cart.map((i) => ({ productId: i.productId, quantity: i.quantity })),
-        shippingAddress: deliveryMethod === "delivery" ? shippingAddress : "",
-        phone,
-        paymentMethod,
-        deliveryMethod,
-      }),
-    });
-    const data = await res.json();
+    try {
+      const meRes = await fetch("/api/auth/me");
+      if (!meRes.ok) throw new Error("Impossible de vérifier votre connexion.");
+      const me = await meRes.json();
+      if (!me.user) {
+        router.push("/login");
+        return;
+      }
 
-    if (!res.ok) {
-      setError(data.error || "Erreur lors de la commande.");
+      if (deliveryMethod === "delivery") {
+        if (!shippingAddress.trim()) {
+          setError("Merci d'indiquer une adresse de livraison.");
+          return;
+        }
+        if (!canDeliver) {
+          setError(`${cannotDeliverShops.join(", ")} ne livre pas à domicile. Passez en retrait.`);
+          return;
+        }
+      }
+
+      if (!phone.trim()) {
+        setError("Merci d'indiquer un numéro de téléphone.");
+        return;
+      }
+
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: cart.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+          shippingAddress: deliveryMethod === "delivery" ? shippingAddress : "",
+          phone,
+          paymentMethod,
+          deliveryMethod,
+          promo_code: promoData?.promo_code || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de la commande.");
+
+      clearCart();
+      router.push(`/orders?confirmed=${data.order.id}&method=${paymentMethod}`);
+    } catch (err) {
+      setError(err.message || "Impossible de valider la commande. Réessayez.");
+    } finally {
       setSubmitting(false);
-      return;
     }
-
-    clearCart();
-    router.push(`/orders?confirmed=${data.order.id}&method=${paymentMethod}`);
   }
 
   return (
@@ -495,6 +503,35 @@ export default function CartClient({ initialUser, categories }) {
                 <div className="form-group">
                   <label htmlFor="phone">Numéro de téléphone</label>
                   <input id="phone" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Ex : 70 00 00 00" />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="promo-code">Code promo</label>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    <input
+                      id="promo-code"
+                      value={promoCode}
+                      onChange={(e) => {
+                        setPromoCode(e.target.value);
+                        setPromoData(null);
+                        setPromoError("");
+                      }}
+                      placeholder="Saisir un code"
+                      autoCapitalize="characters"
+                      disabled={promoLoading || submitting}
+                      style={{ flex: "1 1 160px", minWidth: 0 }}
+                    />
+                    <button type="button" className="btn btn-ghost" onClick={applyPromo} disabled={promoLoading || submitting || !promoCode.trim()}>
+                      {promoLoading ? "Vérification..." : "Appliquer"}
+                    </button>
+                    {promoData && (
+                      <button type="button" className="btn btn-ghost" onClick={() => { setPromoCode(""); setPromoData(null); setPromoError(""); }} disabled={submitting}>
+                        Retirer
+                      </button>
+                    )}
+                  </div>
+                  {promoError && <small role="alert" style={{ display: "block", color: "#b91c1c", marginTop: 6 }}>{promoError}</small>}
+                  {promoData && <small role="status" style={{ display: "block", color: "#166534", marginTop: 6 }}>Code {promoData.promo_code} appliqué : {Number(promoData.discount).toLocaleString("fr-FR")} FCFA de réduction.</small>}
                 </div>
 
                 <div style={{ background: "#faf7f2", border: "1px dashed var(--border)", borderRadius: 10, padding: "12px 14px", marginBottom: 16 }}>
