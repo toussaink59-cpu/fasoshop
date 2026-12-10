@@ -78,7 +78,7 @@ export default function FavorisClient({ initialUser, categories, initialProducts
               </div>
             ))}
           </div>
-        )}
+        ))}
       </div>
 
       <Footer />
