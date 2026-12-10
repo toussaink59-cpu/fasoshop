@@ -2,7 +2,7 @@
 import sql from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
-import { RECOGNIZED_LEDGER_REVENUE_SQL } from "@/lib/dashboard/revenue-rules.mjs";
+import { RECOGNIZED_SCL_REVENUE_SQL } from "@/lib/dashboard/revenue-rules.mjs";
 
 export async function GET(request) {
   try {
