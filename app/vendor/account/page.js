@@ -97,7 +97,7 @@ export default function VendorAccountPage() {
             if (d.shop) {
               setShop(d.shop);
               setMmNumber(d.shop.mobile_money_number || "");
-              setMmOperator(d.shop.mobile_money_operator || "orange_money");
+              setMmOperator(d.shop.mobile_money_operator || d.shop.mobile_money_provider || "orange_money");
               setResubmitDocType(d.shop.id_document_type || "cni");
               setResubmitDocNumber(d.shop.id_document_number || "");
               setCityInput(d.shop.city || "");
@@ -425,7 +425,7 @@ export default function VendorAccountPage() {
             {shop?.mobile_money_number ? (
               <>
                 <div className="vendor-readonly-value">
-                  <strong>{shop.mobile_money_operator === "moov_money" ? "Moov Money" : "Orange Money"}</strong>
+                  <strong>{(shop.mobile_money_operator || shop.mobile_money_provider) === "moov_money" ? "Moov Money" : "Orange Money"}</strong>
                   <div style={{ fontSize: "1.1rem", marginTop: 4 }}>{shop.mobile_money_number}</div>
                   <p className="vendor-setting-desc" style={{ marginBottom: 0 }}>Ces coordonnées sont verrouillées pour protéger vos reversements. Toute correction doit être approuvée par l'administration.</p>
                 </div>
@@ -437,7 +437,7 @@ export default function VendorAccountPage() {
                 {changeRequests.some((r) => r.change_type === "mobile_money" && r.status === "pending") ? (
                   <p className="cell-muted">Une demande de modification Mobile Money est déjà en attente.</p>
                 ) : (
-                  <button type="button" className="btn btn-ghost" onClick={() => { setMobileChangeOpen((v) => !v); setMobileRequestNumber(""); setMobileRequestOperator(shop.mobile_money_operator || "orange_money"); }}>
+                  <button type="button" className="btn btn-ghost" onClick={() => { setMobileChangeOpen((v) => !v); setMobileRequestNumber(""); setMobileRequestOperator(shop.mobile_money_operator || shop.mobile_money_provider || "orange_money"); }}>
                     Demander une modification
                   </button>
                 )}
