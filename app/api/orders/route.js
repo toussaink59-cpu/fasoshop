@@ -216,30 +216,50 @@ export async function POST(request) {
   // === Transaction atomique : commande + stock + ledger ===
   try {
     const result = await sql.begin(async (tx) => {
-      // Validation promo DANS la transaction (anti-race)
+      // Validation promo DANS la transaction (anti-race).
+      // Si le client a validé un code, une expiration ou un quota dépassé
+      // doit interrompre le checkout : ne jamais charger un total sans remise
+      // après avoir affiché un total réduit.
       if (promo_code && String(promo_code).trim()) {
+        const normalizedPromoCode = String(promo_code).trim().toUpperCase();
         const [promo] = await tx`
           SELECT * FROM promo_codes
-          WHERE code = ${String(promo_code).toUpperCase()}
+          WHERE code = ${normalizedPromoCode}
             AND active = true
             AND (expires_at IS NULL OR expires_at >= NOW())
             AND (max_uses IS NULL OR used_count < max_uses)
           FOR UPDATE
         `;
-        if (promo) {
-          const shopSubtotal = items.reduce((sum, it) => {
-            const pp = productsMap[Number(it.productId)];
-            return pp && Number(pp.shop_id) === Number(promo.shop_id) ? sum + Number(pp.price) * it.quantity : sum;
-          }, 0);
-          if (shopSubtotal >= (promo.min_amount || 0) && shopSubtotal > 0) {
-            promoDiscount = promo.discount_type === "percent"
-              ? Math.round(shopSubtotal * promo.discount_value / 100)
-              : Math.min(promo.discount_value, shopSubtotal);
-            validPromoCode = promo.code;
-            finalTotal = Math.max(0, grandTotal - promoDiscount);
-            await tx`UPDATE promo_codes SET used_count = used_count + 1 WHERE id = ${promo.id}`;
-          }
+
+        if (!promo) {
+          throw Object.assign(new Error("Ce code promo n'est plus valide. Vérifiez-le puis réessayez."), { code: "promo_invalid" });
         }
+
+        const shopSubtotal = items.reduce((sum, it) => {
+          const pp = productsMap[Number(it.productId)];
+          return pp && Number(pp.shop_id) === Number(promo.shop_id) ? sum + Number(pp.price) * it.quantity : sum;
+        }, 0);
+
+        if (shopSubtotal <= 0 || shopSubtotal < Number(promo.min_amount || 0)) {
+          throw Object.assign(new Error("Le panier ne remplit plus les conditions de ce code promo."), { code: "promo_invalid" });
+        }
+
+        const discountValue = Number(promo.discount_value);
+        if (
+          !Number.isFinite(discountValue) ||
+          discountValue <= 0 ||
+          !["percent", "fixed"].includes(promo.discount_type) ||
+          (promo.discount_type === "percent" && discountValue > 90)
+        ) {
+          throw Object.assign(new Error("Ce code promo est mal configuré. Contactez la boutique."), { code: "promo_invalid" });
+        }
+
+        promoDiscount = promo.discount_type === "percent"
+          ? Math.min(shopSubtotal, Math.round(shopSubtotal * discountValue / 100))
+          : Math.min(discountValue, shopSubtotal);
+        validPromoCode = promo.code;
+        finalTotal = Math.max(0, grandTotal - promoDiscount);
+        await tx`UPDATE promo_codes SET used_count = used_count + 1 WHERE id = ${promo.id}`;
       }
 
       // 1. Création commande
@@ -344,6 +364,9 @@ export async function POST(request) {
       error: err.message,
       duration_ms: Date.now() - startTime,
     });
+    if (err?.code === "promo_invalid") {
+      return NextResponse.json({ error: err.message }, { status: 409 });
+    }
     return NextResponse.json(
       { error: "Erreur lors de la commande" },
       { status: 500 }
