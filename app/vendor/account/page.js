@@ -64,6 +64,10 @@ export default function VendorAccountPage() {
   const [offersPickup, setOffersPickup] = useState(true);
   const [deliverySaved, setDeliverySaved] = useState(false);
   const [deliveryError, setDeliveryError] = useState("");
+  const [deliversOwnOrders, setDeliversOwnOrders] = useState(false);
+  const [deliveryModeSaved, setDeliveryModeSaved] = useState(false);
+  const [deliveryModeError, setDeliveryModeError] = useState("");
+  const [deliveryModeSaving, setDeliveryModeSaving] = useState(false);
 
   const [resubmitDocType, setResubmitDocType] = useState("cni");
   const [resubmitDocNumber, setResubmitDocNumber] = useState("");
@@ -102,6 +106,16 @@ export default function VendorAccountPage() {
           }).catch(() => setLoading(false));
       });
   }, [router]);
+
+  useEffect(() => {
+    fetch("/api/vendor/shop/delivery")
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Impossible de charger le mode de livraison.");
+        setDeliversOwnOrders(Boolean(data.enabled));
+      })
+      .catch((err) => setDeliveryModeError(err.message));
+  }, []);
 
   useEffect(() => {
     function loadUnread() {
@@ -184,6 +198,28 @@ export default function VendorAccountPage() {
       setShop(data.shop);
       setCitySaved(true);
       setTimeout(() => setCitySaved(false), 2500);
+    }
+  }
+
+  async function handleSaveDeliveryMode(e) {
+    e.preventDefault();
+    setDeliveryModeError("");
+    setDeliveryModeSaved(false);
+    setDeliveryModeSaving(true);
+    try {
+      const res = await fetch("/api/vendor/shop/delivery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: deliversOwnOrders }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Impossible de modifier le mode de livraison.");
+      setDeliversOwnOrders(Boolean(data.enabled));
+      setDeliveryModeSaved(true);
+    } catch (err) {
+      setDeliveryModeError(err.message || "Impossible de modifier le mode de livraison.");
+    } finally {
+      setDeliveryModeSaving(false);
     }
   }
 
@@ -337,9 +373,34 @@ export default function VendorAccountPage() {
                 <h3>Options de livraison</h3>
               </div>
               <p className="vendor-setting-desc">
-                Vous organisez vous-même la livraison. Kimoxa ne s'en occupe pas.
-                Le prix que vous fixez est ce que le client paie pour recevoir son colis.
+                Configurez les modes de réception proposés aux acheteurs et les frais correspondants.
               </p>
+
+              <div className="vendor-setting-card" style={{ marginBottom: 16 }}>
+                <div className="vendor-setting-header">
+                  <TruckIcon size={22} style={{ color: "var(--gold-600)" }} />
+                  <h3>Qui assure la livraison ?</h3>
+                </div>
+                <p className="vendor-setting-desc">
+                  Ce choix détermine qui remet la commande à l’acheteur et à qui reviennent les frais de livraison.
+                </p>
+                {deliveryModeError && <div className="error-box">{deliveryModeError}</div>}
+                {deliveryModeSaved && <div className="success-box">Mode de livraison enregistré.</div>}
+                <form onSubmit={handleSaveDeliveryMode}>
+                  <label style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: 12, background: "var(--cream-50, #faf7f2)", borderRadius: 8, marginBottom: 10 }}>
+                    <input type="checkbox" checked={deliversOwnOrders} onChange={(e) => setDeliversOwnOrders(e.target.checked)} style={{ width: 18, height: 18, marginTop: 3, flexShrink: 0 }} />
+                    <span>
+                      <strong>Ma boutique assure elle-même la livraison</strong>
+                      <br />
+                      <small>Les frais de livraison des commandes à domicile me sont attribués.</small>
+                    </span>
+                  </label>
+                  {!deliversOwnOrders && <p className="vendor-setting-hint">Lorsque cette option est désactivée, la livraison est assurée par Kimoxa et les frais correspondants ne sont pas ajoutés à votre versement vendeur.</p>}
+                  <button type="submit" className="btn btn-primary" disabled={deliveryModeSaving}>
+                    {deliveryModeSaving ? "Enregistrement..." : "Enregistrer le mode de livraison"}
+                  </button>
+                </form>
+              </div>
 
               {deliveryError && <div className="error-box">{deliveryError}</div>}
               {deliverySaved && <div className="success-box">Options enregistrées.</div>}
@@ -413,7 +474,7 @@ export default function VendorAccountPage() {
               <h3>Reversements Mobile Money</h3>
             </div>
             <p className="vendor-setting-desc">
-              Ce numéro recevra automatiquement votre part des ventes en ligne.
+              Ce numéro sert au traitement manuel de vos demandes de reversement après livraison et confirmation des ventes éligibles.
             </p>
             {mmError && <div className="error-box">{mmError}</div>}
             {mmSaved && <div className="success-box">Numéro enregistré avec succès.</div>}
