@@ -54,7 +54,7 @@ jobs:
       - name: Test sandbox secret is runtime-only
         run: node --test tests/sandbox-auth.test.mjs
       - name: Run financial, rate-limit and preview-account unit tests
-        run: node --test tests/payment-financial-guards.test.mjs tests/rate-limit-policy.test.mjs tests/preview-test-account-access.test.mjs tests/legal-document-acceptance.test.mjs
+        run: node --test tests/payment-financial-guards.test.mjs tests/rate-limit-policy.test.mjs tests/preview-test-account-access.test.mjs tests/legal-document-acceptance.test.mjs tests/return-request-rules.test.mjs
       - name: Install Playwright browsers
         run: npx playwright install chromium --with-deps
       - name: Run Playwright tests

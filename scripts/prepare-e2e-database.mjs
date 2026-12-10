@@ -7,6 +7,7 @@ const EXPECTED_BRANCH_ID = "br-plain-dawn-ab04q0h1";
 const LEGACY_MIGRATION_FILE = "041_email_verification.sql";
 const MIGRATION_FILE = "043_email_verification.sql";
 const LEGAL_MIGRATION_FILE = "047_legal_document_acceptances.sql";
+const RETURN_MIGRATION_FILE = "048_order_return_requests.sql";
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL absent : préparation E2E annulée.");
 
@@ -60,6 +61,31 @@ try {
       console.log("[e2e-db] Migration légale déjà enregistrée :", LEGAL_MIGRATION_FILE);
     }
   });
+
+  await db.begin(async (tx) => {
+    const applied = await tx.unsafe(
+      "SELECT filename FROM schema_migrations WHERE filename = $1",
+      [RETURN_MIGRATION_FILE]
+    );
+    if (applied.length === 0) {
+      const migrationSql = fs.readFileSync(
+        new URL("../migrations/" + RETURN_MIGRATION_FILE, import.meta.url),
+        "utf8"
+      );
+      await tx.unsafe(migrationSql);
+      await tx.unsafe("INSERT INTO schema_migrations (filename) VALUES ($1)", [RETURN_MIGRATION_FILE]);
+      console.log("[e2e-db] Migration retours appliquée :", RETURN_MIGRATION_FILE);
+    } else {
+      console.log("[e2e-db] Migration retours déjà enregistrée :", RETURN_MIGRATION_FILE);
+    }
+  });
+
+  const returnTable = await db.unsafe(
+    "SELECT to_regclass('public.order_return_requests') AS return_table"
+  );
+  if (!returnTable[0]?.return_table) {
+    throw new Error("Table des demandes de retour absente après préparation E2E.");
+  }
 
   const legalTable = await db.unsafe(
     "SELECT to_regclass('public.legal_document_acceptances') AS acceptance_table"
