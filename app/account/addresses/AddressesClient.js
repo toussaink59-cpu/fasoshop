@@ -217,7 +217,7 @@ export default function AddressesClient({ initialUser, categories, initialAddres
                   placeholder="Ex : Ouaga 2000, Cité Azimo, près de la pharmacie..."
                 />
               </div>
-              <button type="submit" className="btn btn-primary" style={{ marginTop: 10 }}>
+              <button type="submit" className="btn btn-primary" style={{ marginTop: 10 }} disabled={saving}>
                 Enregistrer l'adresse
               </button>
             </form>
@@ -239,6 +239,8 @@ export default function AddressesClient({ initialUser, categories, initialAddres
                     padding: 14,
                     marginBottom: 10,
                     display: "flex",
+                    flexWrap: "wrap",
+                    gap: 12,
                     justifyContent: "space-between",
                     alignItems: "flex-start",
                   }}
@@ -252,7 +254,7 @@ export default function AddressesClient({ initialUser, categories, initialAddres
                     <div style={{ fontSize: "0.9rem", color: "var(--ink-400)" }}>{a.adresse_texte}</div>
                     {a.phone && <div className="sku" style={{ marginTop: 4 }}>{a.phone}</div>}
                   </div>
-                  <div className="stock-adjust">
+                  <div className="stock-adjust" style={{ flexWrap: "wrap", justifyContent: "flex-end" }}>
                     {!a.par_defaut && (
                       <button className="btn btn-ghost" onClick={() => handleSetDefault(a.id)}>
                         Définir par défaut
