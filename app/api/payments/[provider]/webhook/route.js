@@ -741,17 +741,46 @@ export async function POST(request, { params }) {
           };
         }
 
+        // Un callback signé annonçant un succès avec un montant inutilisable
+        // doit rester bloqué en "initiated". Le fournisseur a pu débiter le
+        // client : autoriser une nouvelle tentative exposerait à un double débit.
+        const requireAmountReview = async (reason) => {
+          await tx`
+            UPDATE payments
+            SET
+              raw_response = ${JSON.stringify({
+                ...body,
+                kimoxa_manual_review_required: true,
+                review_reason: reason,
+              })}::jsonb,
+              updated_at = NOW()
+            WHERE id = ${payment.id}
+              AND status = 'initiated'
+          `;
+
+          await tx`
+            INSERT INTO security_audit_log
+              (user_id, action, resource_type, resource_id, ip_address)
+            VALUES
+              (${order.buyer_id}, 'payment_amount_manual_review', 'payment', ${payment.id}, ${providerName})
+          `.catch(() => {});
+
+          return {
+            type: "success_amount_review",
+            paymentId: payment.id,
+            orderId: payment.order_id,
+            reason,
+          };
+        };
+
         // ---------------------------------------------------
         // Montant obligatoire
         // ---------------------------------------------------
 
         if (!amountValid) {
-          console.error(
-            `[webhook/${providerName}] Montant absent ou illisible pour transaction ${transactionId}`,
-            {
-              raw: event.amount,
-            }
-          );
+          if (normalizedEventStatus === "success") {
+            return requireAmountReview("amount_missing_or_unreadable");
+          }
 
           await tx`
             UPDATE payments
@@ -759,16 +788,14 @@ export async function POST(request, { params }) {
               status = 'failed',
               raw_response = ${JSON.stringify({
                 ...body,
-                error:
-                  "amount_missing_or_unreadable",
+                error: "amount_missing_or_unreadable",
               })}::jsonb,
               updated_at = NOW()
             WHERE id = ${payment.id}
+              AND status = 'initiated'
           `;
 
-          return {
-            type: "invalid_amount",
-          };
+          return { type: "invalid_amount" };
         }
 
         // ---------------------------------------------------
@@ -778,15 +805,10 @@ export async function POST(request, { params }) {
         const expectedPaymentAmount =
           Number(payment.amount);
 
-        if (
-          !Number.isFinite(expectedPaymentAmount)
-        ) {
-          console.error(
-            `[webhook/${providerName}] Montant DB invalide pour transaction ${transactionId}`,
-            {
-              db_amount: payment.amount,
-            }
-          );
+        if (!Number.isFinite(expectedPaymentAmount)) {
+          if (normalizedEventStatus === "success") {
+            return requireAmountReview("invalid_database_amount");
+          }
 
           await tx`
             UPDATE payments
@@ -794,31 +816,20 @@ export async function POST(request, { params }) {
               status = 'failed',
               raw_response = ${JSON.stringify({
                 ...body,
-                error:
-                  "invalid_database_amount",
+                error: "invalid_database_amount",
               })}::jsonb,
               updated_at = NOW()
             WHERE id = ${payment.id}
+              AND status = 'initiated'
           `;
 
-          return {
-            type: "invalid_database_amount",
-          };
+          return { type: "invalid_database_amount" };
         }
 
-        if (
-          Math.abs(
-            eventAmount -
-              expectedPaymentAmount
-          ) > 1
-        ) {
-          console.error(
-            `[webhook/${providerName}] Montant incohérent pour transaction ${transactionId}`,
-            {
-              expected: expectedPaymentAmount,
-              received: eventAmount,
-            }
-          );
+        if (Math.abs(eventAmount - expectedPaymentAmount) > 1) {
+          if (normalizedEventStatus === "success") {
+            return requireAmountReview("amount_mismatch");
+          }
 
           await tx`
             UPDATE payments
@@ -830,11 +841,10 @@ export async function POST(request, { params }) {
               })}::jsonb,
               updated_at = NOW()
             WHERE id = ${payment.id}
+              AND status = 'initiated'
           `;
 
-          return {
-            type: "amount_mismatch",
-          };
+          return { type: "amount_mismatch" };
         }
 
         // ---------------------------------------------------
@@ -1067,6 +1077,27 @@ export async function POST(request, { params }) {
         },
         { status: 400 }
       );
+    }
+
+    if (paymentResult.type === "success_amount_review") {
+      logger.error("Successful payment callback requires manual amount review", {
+        route: "/api/payments/" + providerName + "/webhook",
+        method: "POST",
+        request_id: requestId,
+        provider: providerName,
+        transaction_id: transactionId,
+        order_id: paymentResult.orderId,
+        reason: paymentResult.reason,
+        duration_ms: Date.now() - startTime,
+      });
+
+      // ACK fournisseur : la tentative reste bloquée et aucun second paiement,
+      // activation vendeur, e-mail ou reversement ne sont déclenchés.
+      return Response.json({
+        received: true,
+        status: "success",
+        manualReviewRequired: true,
+      });
     }
 
     if (paymentResult.type === "success_manual_review") {
