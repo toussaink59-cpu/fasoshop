@@ -67,7 +67,8 @@ export default function LoginPage() {
         setLoading(false);
         return;
       }
-      if (data.emailVerified === false) {
+      const emailVerificationSatisfied = data.emailVerificationSatisfied ?? data.emailVerified;
+      if (emailVerificationSatisfied === false) {
         router.push("/verifier-email?statut=attente");
         return;
       }

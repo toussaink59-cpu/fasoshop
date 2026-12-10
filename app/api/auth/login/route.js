@@ -147,7 +147,8 @@ export async function POST(request) {
     // Créer la réponse avec cookie sécurisé (NextResponse = seul à avoir .cookies)
     const response = NextResponse.json({
       success: true,
-      emailVerified: isEmailVerificationSatisfied(user),
+      emailVerified: Boolean(user.email_verified_at),
+      emailVerificationSatisfied: isEmailVerificationSatisfied(user),
       user: {
         id: user.id,
         email: user.email,

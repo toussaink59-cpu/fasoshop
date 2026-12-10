@@ -25,7 +25,9 @@ test.describe("Vérification obligatoire de l'adresse e-mail", () => {
 
     const login = await request.post("/api/auth/login", { data: { email, password: "Test1234!" } });
     expect(login.status()).toBe(200);
-    expect((await login.json()).emailVerified).toBe(false);
+    const loginBody = await login.json();
+    expect(loginBody.emailVerified).toBe(false);
+    expect(loginBody.emailVerificationSatisfied).toBe(true);
 
     const me = await request.get("/api/auth/me");
     const meBody = await me.json();
