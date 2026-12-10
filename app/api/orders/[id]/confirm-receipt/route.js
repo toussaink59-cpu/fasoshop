@@ -7,12 +7,9 @@ import { requireBuyer } from "@/lib/authHelpers";
 import { sendOrderDeliveredEmail } from "@/lib/email/orders";
 
 // POST /api/orders/[id]/confirm-receipt
-// L'acheteur confirme la réception d'une sous-commande boutique :
-//   - livraison -> delivered (idempotent)
-//   - Mobile Money : les fonds passent à "released" après confirmation
-//     du paiement et de la livraison ; le retrait sera demandé manuellement
-//   - Espèces (COD) : la ligne passe en "cod_pending" pour traitement
-//     administratif (le vendeur a déjà encaissé)
+// L'acheteur confirme la réception. Pour Mobile Money, le solde reste held
+// jusqu'à l'échéance auto_release_at (72 h après la notification de remise).
+// Aucun transfert Mobile Money automatique n'est déclenché ici.
 export async function POST(request, { params }) {
   if (!sameOrigin(request)) return Response.json({ error: "Origine non autorisée." }, { status: 403 });
   let user;
@@ -63,36 +60,47 @@ export async function POST(request, { params }) {
         WHERE order_id = ${orderId} AND status = 'success'
         LIMIT 1
       `;
-      const shouldReleasePayout =
+      const paymentConfirmed =
         order.payment_method === "mobile_money"
         && order.payment_status === "paid"
         && Boolean(successfulPayment);
 
-      if (order.payment_method === "mobile_money" && !shouldReleasePayout) {
+      if (order.payment_method === "mobile_money" && !paymentConfirmed) {
         return { error: "Le paiement de cette commande n'est pas encore confirmé.", status: 409 };
+      }
+
+      const [ledgerBeforeConfirmation] = await tx`
+        SELECT auto_release_at, payout_status, delivery_status
+        FROM shop_commission_ledger
+        WHERE order_id = ${orderId} AND shop_id = ${shopId}
+        FOR UPDATE
+      `;
+      if (!ledgerBeforeConfirmation) return { error: "Sous-commande introuvable.", status: 404 };
+      if (order.payment_method === "mobile_money" && !ledgerBeforeConfirmation.auto_release_at) {
+        return { error: "L'échéance de remise n'est pas enregistrée. Contactez le support avant de confirmer.", status: 409 };
       }
 
       const [updated] = await tx`
         UPDATE shop_commission_ledger
         SET delivery_status = 'delivered',
-            payout_status = ${shouldReleasePayout ? "released" : "cod_pending"},
-            payout_released_at = ${shouldReleasePayout ? new Date() : null}
+            payout_status = ${order.payment_method === "mobile_money" ? "held" : "cod_pending"},
+            payout_released_at = NULL
         WHERE order_id = ${orderId}
           AND shop_id = ${shopId}
           AND delivery_status = 'shipped'
           AND payout_status = 'held'
-        RETURNING id, delivery_status, payout_status
+        RETURNING id, delivery_status, payout_status, auto_release_at
       `;
 
       // Idempotence : une confirmation deja enregistrée reussit en silence.
       if (!updated) {
         const [ledger] = await tx`
-          SELECT delivery_status, payout_status FROM shop_commission_ledger
+          SELECT delivery_status, payout_status, auto_release_at FROM shop_commission_ledger
           WHERE order_id = ${orderId} AND shop_id = ${shopId}
         `;
         if (!ledger) return { error: "Sous-commande introuvable.", status: 404 };
         if (ledger.delivery_status === "delivered") {
-          return { ok: true, alreadyProcessed: true, ledger };
+          return { ok: true, alreadyProcessed: true, ledger, autoReleaseAt: ledger.auto_release_at, payoutReleased: ledger.payout_status === "released" };
         }
         if (ledger.delivery_status === "preparation") {
           return { error: "Le vendeur n'a pas encore expédié la commande.", status: 400 };
@@ -120,7 +128,7 @@ export async function POST(request, { params }) {
                 ${request.headers.get("x-forwarded-for") || "unknown"})
       `.catch(() => {});
 
-      return { ok: true, ledger: updated, payoutReleased: shouldReleasePayout, buyerId: order.buyer_id };
+      return { ok: true, ledger: updated, payoutReleased: false, autoReleaseAt: updated.auto_release_at, buyerId: order.buyer_id };
     });
 
     if (result.error) {
@@ -158,9 +166,7 @@ export async function POST(request, { params }) {
           userId: vendorUser.id,
           type: "order_delivered",
           title: `Livraison confirmée #${orderId}`,
-          body: result.payoutReleased
-            ? "Le client a confirmé la réception. Vos fonds sont libérés ; vous pouvez demander un retrait depuis votre espace Revenus."
-            : "Réception confirmée pour une ancienne commande avec paiement à la livraison (historique COD).",
+          body: "Le client a confirmé la réception. Le solde reste bloqué jusqu'à la fin des 72 heures suivant la notification de remise, sous réserve d'absence de litige.",
           link: "/vendor/orders",
           data: { orderId: Number(orderId), shopId: Number(shopId) },
         });
@@ -173,6 +179,7 @@ export async function POST(request, { params }) {
       ok: true,
       alreadyProcessed: !!result.alreadyProcessed,
       payoutReleased: !!result.payoutReleased,
+      autoReleaseAt: result.autoReleaseAt || result.ledger?.auto_release_at || null,
     });
   } catch (err) {
     console.error("[confirm-receipt] Erreur :", err);
