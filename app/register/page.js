@@ -6,6 +6,7 @@ import Link from "next/link";
 import KimoxaLogo from "@/app/components/KimoxaLogo";
 import PageReturnLink from "@/app/components/PageReturnLink";
 import { COUNTRIES } from "@/lib/countries";
+import { getRequiredLegalDocuments } from "@/lib/legal/documents.mjs";
 import {
   ShoppingCartIcon, StoreIcon, LockIcon,
   ChevronRightIcon, UserIcon, MailIcon,
@@ -95,6 +96,7 @@ function RegisterForm() {
         body: JSON.stringify({
           firstName, lastName, email, password, confirmPassword, phone, role,
           dateOfBirth, nationalityCode, countryOfResidenceCode, agreeTerms,
+          acceptedDocuments: getRequiredLegalDocuments(role).map(({ key, version }) => ({ key, version })),
           shopName: role === "vendor" ? shopName : undefined,
           mainCategoryId: role === "vendor" && mainCategoryId ? Number(mainCategoryId) : undefined,
           city: role === "vendor" ? city : undefined,
@@ -288,7 +290,7 @@ function RegisterForm() {
             marginBottom: 20, fontSize: "0.85rem", color: "#a1a1aa", lineHeight: 1.5,
           }}>
             <input type="checkbox" checked={agreeTerms} onChange={(e) => setAgreeTerms(e.target.checked)} required style={{ accentColor: "#c9a961" }} />
-            <span>J'accepte les <Link href="/cgu" target="_blank" style={{ color: "#c9a961" }}>CGU</Link> et les <Link href="/cgv" target="_blank" style={{ color: "#c9a961" }}>CGV</Link> de Kimoxa *</span>
+            <span>J'ai lu et j'accepte les <Link href="/cgu" target="_blank" style={{ color: "#c9a961" }}>CGU</Link>, les <Link href="/cgv" target="_blank" style={{ color: "#c9a961" }}>CGV</Link> et la <Link href="/politique-confidentialite" target="_blank" style={{ color: "#c9a961" }}>politique de confidentialité</Link>{role === "vendor" && <> ainsi que les <Link href="/conditions-financieres-vendeur" target="_blank" style={{ color: "#c9a961" }}>conditions financières vendeur</Link></>} de Kimoxa. *</span>
           </label>
 
           <button type="submit" disabled={submitting} style={{
