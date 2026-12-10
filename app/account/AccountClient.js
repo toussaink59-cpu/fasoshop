@@ -118,6 +118,11 @@ export default function AccountClient({ initialUser, categories }) {
       if (!res.ok) throw new Error(data.error || "Erreur");
       setPwdMsg({ type: "success", text: data.message || "Mot de passe modifié." });
       setCurrentPwd(""); setNewPwd(""); setConfirmPwd("");
+      if (!isGoogleOnly) {
+        await fetch("/api/auth/logout", { method: "POST" });
+        router.push("/login?password_changed=1");
+        return;
+      }
     } catch (err) {
       setPwdMsg({ type: "error", text: err.message });
     } finally {
@@ -289,7 +294,7 @@ export default function AccountClient({ initialUser, categories }) {
                 </div>
 
                 <form onSubmit={saveProfile}>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 14 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 14, marginBottom: 14 }}>
                     <div>
                       <label htmlFor="p-firstname" style={labelStyle}>Prénom</label>
                       <input id="p-firstname" value={firstName} onChange={(e) => setFirstName(e.target.value)} style={inputStyle} />
@@ -310,7 +315,7 @@ export default function AccountClient({ initialUser, categories }) {
                     <input id="p-dob" type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} style={inputStyle} />
                   </div>
 
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 24 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 14, marginBottom: 24 }}>
                     <div>
                       <label htmlFor="p-nationality" style={labelStyle}>Nationalité</label>
                       <select id="p-nationality" value={nationality} onChange={(e) => setNationality(e.target.value)} style={inputStyle}>
@@ -445,7 +450,7 @@ export default function AccountClient({ initialUser, categories }) {
                     </div>
                   )}
 
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 20 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 14, marginBottom: 20 }}>
                     <div>
                       <label style={labelStyle}>Nouveau mot de passe</label>
                       <div style={{ position: "relative" }}>
