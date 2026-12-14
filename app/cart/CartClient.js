@@ -152,9 +152,9 @@ export default function CartClient({ initialUser, categories }) {
 
   const subtotal = cartTotal(cart);
 
-  const { deliveryFee, shopDeliveryDetails, canDeliver, cannotDeliverShops, isMultiShop } = useMemo(() => {
+  const { deliveryFee, shopDeliveryDetails, canDeliver, cannotDeliverShops, canPickup, cannotPickupShops, isMultiShop } = useMemo(() => {
     if (cart.length === 0) {
-      return { deliveryFee: 0, shopDeliveryDetails: [], canDeliver: true, cannotDeliverShops: [], isMultiShop: false };
+      return { deliveryFee: 0, shopDeliveryDetails: [], canDeliver: true, cannotDeliverShops: [], canPickup: true, cannotPickupShops: [], isMultiShop: false };
     }
 
     const byShop = {};
@@ -169,11 +169,7 @@ export default function CartClient({ initialUser, categories }) {
           shopName: live?.name || item.shopName || "Boutique partenaire",
           offersDelivery: live ? Boolean(live.offers_delivery) : (item.offersDelivery ?? true),
           offersPickup: live ? Boolean(live.offers_pickup) : (item.offersPickup ?? true),
-          deliveryFee: live
-            ? Number(live.delivery_fee) || 0
-            : item.deliveryFee != null
-              ? Number(item.deliveryFee)
-              : 1500,
+          deliveryFee: live ? Number(live.delivery_fee) || 0 : item.deliveryFee != null ? Number(item.deliveryFee) : 1500,
           subtotal: 0,
           items: [],
         };
@@ -183,31 +179,19 @@ export default function CartClient({ initialUser, categories }) {
     }
 
     const shops = Object.values(byShop);
-    const isMulti = shops.length > 1;
-
-    if (deliveryMethod === "pickup") {
-      return { deliveryFee: 0, shopDeliveryDetails: shops, canDeliver: true, cannotDeliverShops: [], isMultiShop: isMulti };
-    }
-
-    let total = 0;
-    const cannotDeliver = [];
-    for (const s of shops) {
-      if (!s.offersDelivery) {
-        cannotDeliver.push(s.shopName);
-      } else {
-        total += s.deliveryFee;
-      }
-    }
-
+    const cannotDeliver = shops.filter((shop) => !shop.offersDelivery).map((shop) => shop.shopName);
+    const cannotPickup = shops.filter((shop) => !shop.offersPickup).map((shop) => shop.shopName);
+    const totalDeliveryFee = shops.reduce((total, shop) => total + (shop.offersDelivery ? shop.deliveryFee : 0), 0);
     return {
-      deliveryFee: total,
+      deliveryFee: deliveryMethod === "delivery" ? totalDeliveryFee : 0,
       shopDeliveryDetails: shops,
       canDeliver: cannotDeliver.length === 0,
       cannotDeliverShops: cannotDeliver,
-      isMultiShop: isMulti,
+      canPickup: cannotPickup.length === 0,
+      cannotPickupShops: cannotPickup,
+      isMultiShop: shops.length > 1,
     };
   }, [cart, deliveryMethod, liveShops]);
-
   const grandTotal = subtotal + deliveryFee;
 
   async function handleCheckout(e) {
@@ -233,6 +217,11 @@ export default function CartClient({ initialUser, categories }) {
           setError(`${cannotDeliverShops.join(", ")} ne livre pas à domicile. Passez en retrait.`);
           return;
         }
+      }
+
+      if (deliveryMethod === "pickup" && !canPickup) {
+        setError(`Le retrait en boutique est indisponible pour : ${cannotPickupShops.join(", ")}.`);
+        return;
       }
 
       if (!phone.trim()) {
@@ -295,7 +284,14 @@ export default function CartClient({ initialUser, categories }) {
 
             {deliveryMethod === "delivery" && !canDeliver && (
               <div style={{ background: "#fef2f2", border: "1px solid #fca5a5", color: "#991b1b", padding: "10px 14px", borderRadius: "10px", fontSize: "0.85rem", marginBottom: "16px", display: "flex", alignItems: "center", gap: 8 }}>
-                <AlertTriangleIcon size={18} /> <strong>{cannotDeliverShops.join(", ")}</strong> ne propose{cannotDeliverShops.length > 1 ? "nt" : ""} pas la livraison à domicile. Passez en « Retrait en boutique ».
+                <AlertTriangleIcon size={18} /> <strong>{cannotDeliverShops.join(", ")}</strong> ne propose{cannotDeliverShops.length > 1 ? "nt" : ""} pas la livraison à domicile. {canPickup ? "Choisissez le retrait en boutique." : "Aucun mode de réception n’est possible pour toutes les boutiques."}
+              </div>
+            )}
+
+            {deliveryMethod === "pickup" && !canPickup && (
+              <div role="alert" style={{ background: "#fef2f2", border: "1px solid #fca5a5", color: "#991b1b", padding: "10px 14px", borderRadius: "10px", fontSize: "0.85rem", marginBottom: "16px", display: "flex", alignItems: "center", gap: 8 }}>
+                <AlertTriangleIcon size={18} />
+                <span>Le retrait en boutique est indisponible chez <strong>{cannotPickupShops.join(", ")}</strong>. {canDeliver ? "Choisissez la livraison à domicile." : "Aucun mode de réception n’est possible pour toutes les boutiques."}</span>
               </div>
             )}
 
@@ -430,13 +426,13 @@ export default function CartClient({ initialUser, categories }) {
                         <div className="payment-option-desc">Livraison à votre adresse selon le mode choisi par chaque boutique</div>
                       </div>
                     </label>
-                    <label className={`payment-option ${deliveryMethod === "pickup" ? "selected" : ""}`}>
-                      <input type="radio" name="deliveryMethod" value="pickup" checked={deliveryMethod === "pickup"} onChange={() => setDeliveryMethod("pickup")} />
+                    <label className={`payment-option ${deliveryMethod === "pickup" ? "selected" : ""}`} style={!canPickup ? { opacity: 0.55, cursor: "not-allowed" } : undefined}>
+                      <input type="radio" name="deliveryMethod" value="pickup" checked={deliveryMethod === "pickup"} disabled={!canPickup} onChange={() => setDeliveryMethod("pickup")} />
                       <div>
                         <div className="payment-option-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                           <StoreIcon size={18} /> Retrait en boutique
                         </div>
-                        <div className="payment-option-desc">Gratuit · vous récupérez votre commande chez le vendeur</div>
+                        <div className="payment-option-desc">{canPickup ? "Gratuit · vous récupérez votre commande chez le vendeur" : "Non proposé par au moins une boutique du panier"}</div>
                       </div>
                     </label>
                   </div>
@@ -506,7 +502,7 @@ export default function CartClient({ initialUser, categories }) {
                   </div>
                 </div>
 
-                <button type="submit" className="btn btn-primary cart-checkout-btn" disabled={submitting || (deliveryMethod === "delivery" && !canDeliver)}>
+                <button type="submit" className="btn btn-primary cart-checkout-btn" disabled={submitting || (deliveryMethod === "delivery" && !canDeliver) || (deliveryMethod === "pickup" && !canPickup)}>
                   {submitting ? "Validation..." : `Valider la commande (${grandTotal.toLocaleString("fr-FR")} FCFA)`}
                 </button>
               </form>
