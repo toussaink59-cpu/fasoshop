@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { getCart, updateQuantity, clearCart, cartTotal } from "@/lib/cart";
+import { getCart, saveCart, updateQuantity, clearCart, cartTotal } from "@/lib/cart";
 import SiteHeader from "@/app/components/SiteHeader";
 import BottomNav from "@/app/components/BottomNav";
 import {
@@ -18,6 +18,7 @@ export default function CartClient({ initialUser, categories }) {
   const router = useRouter();
 
   const [cart, setCart] = useState([]);
+  const [stockRefreshing, setStockRefreshing] = useState(true);
   const [liveShops, setLiveShops] = useState({});
 
   const [savedAddresses, setSavedAddresses] = useState([]);
@@ -33,7 +34,42 @@ export default function CartClient({ initialUser, categories }) {
 
   
   useEffect(() => {
-    setCart(getCart());
+    let active = true;
+    const savedCart = getCart();
+    setCart(savedCart);
+
+    if (savedCart.length === 0) {
+      setStockRefreshing(false);
+      return () => { active = false; };
+    }
+
+    setStockRefreshing(true);
+    Promise.all(savedCart.map(async (item) => {
+      try {
+        const response = await fetch(`/api/products/${encodeURIComponent(item.productId)}`, {
+          cache: "no-store",
+        });
+        if (!response.ok) return { ...item, stockCheckFailed: true };
+
+        const data = await response.json();
+        const stock = Number(data?.product?.stock_quantity);
+        if (!data?.product || !Number.isInteger(stock) || stock < 0) {
+          return { ...item, stockCheckFailed: true };
+        }
+
+        return { ...item, stockQuantity: stock, stockCheckFailed: false };
+      } catch {
+        return { ...item, stockCheckFailed: true };
+      }
+    })).then((refreshedCart) => {
+      if (!active) return;
+      saveCart(refreshedCart);
+      setCart(refreshedCart);
+    }).finally(() => {
+      if (active) setStockRefreshing(false);
+    });
+
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -94,6 +130,17 @@ export default function CartClient({ initialUser, categories }) {
   }, [initialUser?.id]);
 
   function changeQty(productId, qty) {
+    const item = getCart().find((entry) => String(entry.productId) === String(productId));
+    if (!item) return;
+    if (item.stockCheckFailed || !Number.isInteger(item.stockQuantity)) {
+      setError("Impossible de vérifier le stock de ce produit. Actualisez le panier avant de continuer.");
+      return;
+    }
+    if (qty > item.stockQuantity) {
+      setError(`Stock insuffisant pour "${item.name}" (${item.stockQuantity} disponibles).`);
+      return;
+    }
+    setError("");
     updateQuantity(productId, qty);
     setCart(getCart());
   }
@@ -193,10 +240,26 @@ export default function CartClient({ initialUser, categories }) {
     };
   }, [cart, deliveryMethod, liveShops]);
   const grandTotal = subtotal + deliveryFee;
+  const stockIssues = cart.filter((item) =>
+    item.stockCheckFailed ||
+    !Number.isInteger(item.stockQuantity) ||
+    item.stockQuantity < item.quantity
+  );
 
   async function handleCheckout(e) {
     e.preventDefault();
     if (submitting) return;
+    if (stockRefreshing) {
+      setError("Vérification du stock en cours. Réessayez dans un instant.");
+      return;
+    }
+    if (stockIssues.length > 0) {
+      const item = stockIssues[0];
+      setError(item.stockCheckFailed || !Number.isInteger(item.stockQuantity)
+        ? `Impossible de vérifier le stock de "${item.name}". Actualisez le panier.`
+        : `Stock insuffisant pour "${item.name}" : ${item.stockQuantity} disponible(s). Réduisez la quantité.`);
+      return;
+    }
     setError("");
     setSubmitting(true);
     try {
@@ -265,6 +328,14 @@ export default function CartClient({ initialUser, categories }) {
         </div>
 
         {error && <div className="error-box">{error}</div>}
+        {stockRefreshing && cart.length > 0 && (
+          <div role="status" className="info-box">Vérification du stock disponible...</div>
+        )}
+        {!stockRefreshing && stockIssues.length > 0 && (
+          <div role="alert" className="error-box">
+            Certaines quantités dépassent le stock disponible ou n'ont pas pu être vérifiées. Ajustez le panier avant de commander.
+          </div>
+        )}
 
         {cart.length === 0 ? (
           <div className="empty-state">
@@ -368,6 +439,17 @@ export default function CartClient({ initialUser, categories }) {
                           </div>
                         )}
                         <div className="cart-item-price">{item.price.toLocaleString("fr-FR")} FCFA</div>
+                        <small role="status" style={{ display: "block", marginTop: 4, color: item.stockCheckFailed || item.stockQuantity < item.quantity ? "#b91c1c" : "var(--ink-500)" }}>
+                          {stockRefreshing
+                            ? "Actualisation du stock..."
+                            : item.stockCheckFailed || !Number.isInteger(item.stockQuantity)
+                              ? "Stock non vérifié. Actualisez le panier."
+                              : item.stockQuantity === 0
+                                ? "Rupture de stock."
+                                : item.quantity > item.stockQuantity
+                                  ? `Stock disponible : ${item.stockQuantity}. Réduisez la quantité à ${item.stockQuantity}.`
+                                  : `${item.stockQuantity} en stock`}
+                        </small>
                         <div className="cart-item-actions">
                           <div className="qty-stepper" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                             {/* Audit KIMOXA - correctif UX-2 : à quantité 1, ce bouton
@@ -378,7 +460,7 @@ export default function CartClient({ initialUser, categories }) {
                             <button
                               onClick={() => changeQty(item.productId, item.quantity - 1)}
                               style={{ padding: "4px 8px" }}
-                              disabled={item.quantity <= 1}
+                              disabled={stockRefreshing || item.quantity <= 1}
                               aria-label={`Diminuer la quantité de ${item.name}`}
                             >
                               <MinusIcon size={14} />
@@ -387,6 +469,7 @@ export default function CartClient({ initialUser, categories }) {
                             <button
                               onClick={() => changeQty(item.productId, item.quantity + 1)}
                               style={{ padding: "4px 8px" }}
+                              disabled={stockRefreshing || item.stockCheckFailed || !Number.isInteger(item.stockQuantity) || item.quantity >= item.stockQuantity}
                               aria-label={`Augmenter la quantité de ${item.name}`}
                             >
                               <PlusIcon size={14} />
@@ -502,7 +585,7 @@ export default function CartClient({ initialUser, categories }) {
                   </div>
                 </div>
 
-                <button type="submit" className="btn btn-primary cart-checkout-btn" disabled={submitting || (deliveryMethod === "delivery" && !canDeliver) || (deliveryMethod === "pickup" && !canPickup)}>
+                <button type="submit" className="btn btn-primary cart-checkout-btn" disabled={submitting || stockRefreshing || stockIssues.length > 0 || (deliveryMethod === "delivery" && !canDeliver) || (deliveryMethod === "pickup" && !canPickup)}>
                   {submitting ? "Validation..." : `Valider la commande (${grandTotal.toLocaleString("fr-FR")} FCFA)`}
                 </button>
               </form>
