@@ -46,6 +46,18 @@ test("le panier actualise le stock et bloque une quantité supérieure au dispon
   ).toBeTruthy();
   const product = await productResponse.json();
 
+  // Vérifie d'abord que le produit créé par le helper est bien public et expose
+  // le stock attendu. Cela distingue un problème de fixture d'un problème UI.
+  const initialStockResponse = await request.get(
+    `${BASE_URL}/api/products/${encodeURIComponent(product.productId)}`
+  );
+  expect(
+    initialStockResponse.ok(),
+    `GET product detail failed (${initialStockResponse.status()}): ${await initialStockResponse.text()}`
+  ).toBeTruthy();
+  const initialStockData = await initialStockResponse.json();
+  expect(initialStockData?.product?.stock_quantity).toBe(4);
+
   const login = await page.request.post(`${BASE_URL}/api/auth/login`, {
     data: { email: buyerEmail, password: PASSWORD },
   });
@@ -67,13 +79,27 @@ test("le panier actualise le stock et bloque une quantité supérieure au dispon
     quantity: 5,
     stockQuantity: 99, // snapshot volontairement obsolète : le serveur doit le remplacer par 4.
   });
-  await page.reload();
 
+  // Attend explicitement la réponse du rafraîchissement déclenché au montage.
+  const browserStockResponsePromise = page.waitForResponse((response) =>
+    response.url().endsWith(`/api/products/${encodeURIComponent(product.productId)}`) &&
+    response.request().method() === "GET"
+  );
+  await page.reload();
+  const browserStockResponse = await browserStockResponsePromise;
+  expect(
+    browserStockResponse.ok(),
+    `Browser GET product detail failed (${browserStockResponse.status()}): ${await browserStockResponse.text()}`
+  ).toBeTruthy();
+  const browserStockData = await browserStockResponse.json();
+  expect(browserStockData?.product?.stock_quantity).toBe(4);
+
+  await expect(page.getByText(productName, { exact: true })).toBeVisible();
   const stockWarning = page.getByText(
     "Stock disponible : 4. Réduisez la quantité à 4.",
     { exact: true }
   );
-  await expect(stockWarning).toBeVisible();
+  await expect(stockWarning).toBeVisible({ timeout: 15_000 });
 
   const plus = page.getByRole("button", {
     name: `Augmenter la quantité de ${productName}`,
