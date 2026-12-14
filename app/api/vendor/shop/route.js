@@ -121,7 +121,7 @@ export async function PATCH(request) {
       if (!cleanedCity || cleanedCity.length > 80) {
         return NextResponse.json({ error: "Indiquez une ville valide (80 caractères maximum)." }, { status: 400 });
       }
-      fields.push(`city = ${idx++}`);
+      fields.push(`city = $${idx++}`);
       values.push(cleanedCity);
     }
 
@@ -174,7 +174,7 @@ export async function PATCH(request) {
 
       return tx.unsafe(
         `UPDATE shops SET ${fields.join(", ")}
-         WHERE id = ${idx}
+         WHERE id = $${idx}
          RETURNING *`,
         values
       );
