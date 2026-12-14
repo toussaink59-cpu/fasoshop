@@ -46,7 +46,7 @@ test("le panier actualise le stock et bloque une quantité supérieure au dispon
   ).toBeTruthy();
   const product = await productResponse.json();
 
-  // Vérifie que le helper crée un produit réellement accessible avec le stock attendu.
+  // Vérifie que le produit de test est public et expose bien 4 unités.
   const initialStockResponse = await request.get(
     `${BASE_URL}/api/products/${encodeURIComponent(product.productId)}`
   );
@@ -62,30 +62,31 @@ test("le panier actualise le stock et bloque une quantité supérieure au dispon
   });
   expect(login.ok(), `login failed: ${await login.text()}`).toBeTruthy();
 
-  const cartItem = {
-    productId: product.productId,
-    name: productName,
-    price: 2500,
-    shopId: product.shopId,
-    shopName: "Boutique de test",
-    offersDelivery: true,
-    offersPickup: true,
-    deliveryFee: 0,
-    image: null,
-    quantity: 5,
-    stockQuantity: 99, // snapshot volontairement obsolète : le serveur doit le remplacer par 4.
-  };
+  // Utilise le vrai parcours d'ajout : le format localStorage est donc celui
+  // effectivement produit par addToCart(product), pas une fixture reconstruite.
+  await page.goto(`${BASE_URL}/shop/${encodeURIComponent(product.productId)}`);
+  await expect(page.getByRole("heading", { name: productName, exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Ajouter au panier", exact: true }).click();
 
-  const appOrigin = new URL(BASE_URL).origin;
-  // Injecte le panier avant tout script de l'application sur /cart : le premier
-  // useEffect de CartClient doit donc lire exactement cette valeur.
-  await page.addInitScript(({ origin, item }) => {
-    if (window.location.origin === origin && window.location.pathname === "/cart") {
-      window.localStorage.setItem("fasoshop_cart", JSON.stringify([item]));
-    }
-  }, { origin: appOrigin, item: cartItem });
+  const seededCart = await page.evaluate(() => {
+    const cart = JSON.parse(localStorage.getItem("fasoshop_cart") || "[]");
+    return cart;
+  });
+  expect(seededCart).toHaveLength(1);
+  expect(String(seededCart[0].productId)).toBe(String(product.productId));
+
+  // Simule un ancien panier conservé avant une diminution du stock serveur.
+  await page.evaluate((productId) => {
+    const cart = JSON.parse(localStorage.getItem("fasoshop_cart") || "[]");
+    const item = cart.find((entry) => String(entry.productId) === String(productId));
+    if (!item) throw new Error("Le produit ajouté depuis la fiche est absent du panier local.");
+    item.quantity = 5;
+    item.stockQuantity = 99;
+    localStorage.setItem("fasoshop_cart", JSON.stringify(cart));
+  }, product.productId);
 
   const expectedProductPath = `/api/products/${String(product.productId)}`;
+  const appOrigin = new URL(BASE_URL).origin;
   const browserStockResponsePromise = page.waitForResponse((response) => {
     try {
       const url = new URL(response.url());
@@ -106,18 +107,6 @@ test("le panier actualise le stock et bloque une quantité supérieure au dispon
   ).toBeTruthy();
   await expect(page.getByRole("heading", { name: "Mon panier" })).toBeVisible();
 
-  const storedCart = await page.evaluate(() => ({
-    origin: window.location.origin,
-    pathname: window.location.pathname,
-    raw: window.localStorage.getItem("fasoshop_cart"),
-  }));
-  expect(
-    storedCart.raw || "",
-    `Panier absent après chargement. Origin=${storedCart.origin}, path=${storedCart.pathname}`
-  ).toContain(productName);
-
-  await expect(page.getByRole("link", { name: productName, exact: true })).toBeVisible();
-
   const browserStockResponse = await browserStockResponsePromise;
   expect(
     browserStockResponse.ok(),
@@ -125,6 +114,8 @@ test("le panier actualise le stock et bloque une quantité supérieure au dispon
   ).toBeTruthy();
   const browserStockData = await browserStockResponse.json();
   expect(browserStockData?.product?.stock_quantity).toBe(4);
+
+  await expect(page.getByRole("link", { name: productName, exact: true })).toBeVisible();
 
   const stockWarning = page.getByText(
     "Stock disponible : 4. Réduisez la quantité à 4.",
