@@ -62,8 +62,36 @@ test("checkout en ligne : COD refusé, commande masquée avant paiement puis vis
   ).toBeTruthy();
   const product = await productResponse.json();
 
-  // 1. Le paiement à la livraison est refusé côté serveur, pas seulement masqué dans l'UI.
+  // Buyer checkout must respect the pickup option configured by the shop owner.
+  await login(request, vendorEmail);
+  const disablePickup = await request.patch("/api/vendor/shop", {
+    headers: { Origin: BASE_URL },
+    data: { offersPickup: false },
+  });
+  expect(disablePickup.ok(), `disable pickup failed: ${await disablePickup.text()}`).toBeTruthy();
+
   await login(request, buyerEmail);
+  const unavailablePickup = await request.post("/api/orders", {
+    headers: { Origin: BASE_URL },
+    data: {
+      items: [{ productId: product.productId, quantity: 1 }],
+      phone: "+22670000000",
+      paymentMethod: "mobile_money",
+      deliveryMethod: "pickup",
+    },
+  });
+  expect(unavailablePickup.status()).toBe(400);
+  expect((await unavailablePickup.json()).error).toContain("ne propose pas le retrait en boutique");
+
+  await login(request, vendorEmail);
+  const enablePickup = await request.patch("/api/vendor/shop", {
+    headers: { Origin: BASE_URL },
+    data: { offersPickup: true },
+  });
+  expect(enablePickup.ok(), `enable pickup failed: ${await enablePickup.text()}`).toBeTruthy();
+  await login(request, buyerEmail);
+
+  // 1. Le paiement à la livraison est refusé côté serveur, pas seulement masqué dans l'UI.
   const codResponse = await request.post("/api/orders", {
     data: {
       items: [{ productId: product.productId, quantity: 1 }],
