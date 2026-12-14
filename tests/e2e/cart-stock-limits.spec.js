@@ -76,20 +76,22 @@ test("le panier actualise le stock et bloque une quantité supérieure au dispon
     stockQuantity: 99, // snapshot volontairement obsolète : le serveur doit le remplacer par 4.
   };
 
-  // Prépare le localStorage sur une page du même origin avant de monter CartClient.
-  // Ainsi, le premier useEffect du panier lit directement l'article de test.
-  await page.goto(`${BASE_URL}/`);
-  await page.evaluate((item) => {
-    localStorage.setItem("fasoshop_cart", JSON.stringify([item]));
-  }, cartItem);
+  const appOrigin = new URL(BASE_URL).origin;
+  // Injecte le panier avant tout script de l'application sur /cart : le premier
+  // useEffect de CartClient doit donc lire exactement cette valeur.
+  await page.addInitScript(({ origin, item }) => {
+    if (window.location.origin === origin && window.location.pathname === "/cart") {
+      window.localStorage.setItem("fasoshop_cart", JSON.stringify([item]));
+    }
+  }, { origin: appOrigin, item: cartItem });
 
   const expectedProductPath = `/api/products/${String(product.productId)}`;
   const browserStockResponsePromise = page.waitForResponse((response) => {
     try {
       const url = new URL(response.url());
-      const pathname = url.pathname.replace(/\/+$/, "");
       return (
-        pathname === expectedProductPath &&
+        url.origin === appOrigin &&
+        url.pathname.replace(/\/+$/, "") === expectedProductPath &&
         response.request().method() === "GET"
       );
     } catch {
@@ -103,7 +105,18 @@ test("le panier actualise le stock et bloque une quantité supérieure au dispon
     `Cart page failed (${cartPageResponse?.status() ?? "no response"}).`
   ).toBeTruthy();
   await expect(page.getByRole("heading", { name: "Mon panier" })).toBeVisible();
-  await expect(page.getByText(productName, { exact: true })).toBeVisible();
+
+  const storedCart = await page.evaluate(() => ({
+    origin: window.location.origin,
+    pathname: window.location.pathname,
+    raw: window.localStorage.getItem("fasoshop_cart"),
+  }));
+  expect(
+    storedCart.raw || "",
+    `Panier absent après chargement. Origin=${storedCart.origin}, path=${storedCart.pathname}`
+  ).toContain(productName);
+
+  await expect(page.getByRole("link", { name: productName, exact: true })).toBeVisible();
 
   const browserStockResponse = await browserStockResponsePromise;
   expect(
