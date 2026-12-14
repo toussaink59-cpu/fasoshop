@@ -168,6 +168,18 @@ export async function POST(request) {
     }
   }
 
+  // Enforce the selected reception method against every shop in the order.
+  if (deliveryMethod === "pickup") {
+    for (const s of shops) {
+      if (!s.offers_pickup) {
+        return NextResponse.json(
+          { error: `"${s.name}" ne propose pas le retrait en boutique. Choisissez la livraison à domicile.` },
+          { status: 400 }
+        );
+      }
+    }
+  }
+
   // Vérif : livraison à domicile vs options boutique
   if (deliveryMethod === "delivery") {
     for (const s of shops) {
