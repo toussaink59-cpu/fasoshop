@@ -91,7 +91,7 @@ export async function PATCH(request) {
           business_name = ${businessName},
           business_address = ${businessAddress},
           is_regulated_activity = ${isRegulatedActivity},
-          status = CASE WHEN ${isRegulatedActivity} THEN 'pending' ELSE status END,
+          status = 'pending',
           regulated_activity_details = ${regulatedActivityDetails},
           rccm_number = ${rccmNumber},
           ifu_number = ${ifuNumber},
