@@ -75,6 +75,26 @@ CREATE TABLE shops (
   delivery_fee NUMERIC(10,2) DEFAULT 0,
   offers_delivery BOOLEAN NOT NULL DEFAULT false,
   offers_pickup BOOLEAN NOT NULL DEFAULT true,
+  legal_entity_type VARCHAR(24),
+  activity_nature VARCHAR(24),
+  activity_description TEXT,
+  business_name VARCHAR(200),
+  business_address TEXT,
+  is_regulated_activity BOOLEAN NOT NULL DEFAULT FALSE,
+  regulated_activity_details TEXT,
+  rccm_number VARCHAR(100),
+  ifu_number VARCHAR(100),
+  professional_authorization_type VARCHAR(120),
+  professional_authorization_number VARCHAR(120),
+  professional_authorization_expires_at DATE,
+  identity_verification_status VARCHAR(24) NOT NULL DEFAULT 'not_started',
+  identity_profile_submitted_at TIMESTAMPTZ,
+  identity_reviewed_at TIMESTAMPTZ,
+  identity_reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  identity_review_note TEXT,
+  CONSTRAINT shops_legal_entity_type_check CHECK (legal_entity_type IS NULL OR legal_entity_type IN ('individual','company')),
+  CONSTRAINT shops_activity_nature_check CHECK (activity_nature IS NULL OR activity_nature IN ('non_professional','professional','to_review')),
+  CONSTRAINT shops_identity_verification_status_check CHECK (identity_verification_status IN ('not_started','pending','needs_information','verified','restricted','rejected','legacy_review')),
   CONSTRAINT shops_status_check CHECK (status IN ('pending','active','suspended','rejected')),
   CONSTRAINT shops_mobile_money_operator_check CHECK (mobile_money_operator IN ('orange_money','moov_money')),
   CONSTRAINT shops_mobile_money_provider_check CHECK (mobile_money_provider IN ('orange_money','moov_money')) -- [M001]
@@ -82,6 +102,30 @@ CREATE TABLE shops (
 CREATE INDEX idx_shops_offers_delivery ON shops(offers_delivery) WHERE offers_delivery = true;
 CREATE INDEX idx_shops_offers_pickup ON shops(offers_pickup) WHERE offers_pickup = true;
 CREATE UNIQUE INDEX idx_shops_vendor_unique ON shops(vendor_id);
+
+-- ---------- PRIVATE SELLER VERIFICATION DOCUMENTS ----------
+CREATE TABLE shop_verification_documents (
+  id BIGSERIAL PRIMARY KEY,
+  shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+  document_type VARCHAR(40) NOT NULL
+    CHECK (document_type IN ('identity','business_registration','tax_registration','activity_authorization','other')),
+  storage_path TEXT NOT NULL UNIQUE,
+  content_type VARCHAR(80) NOT NULL
+    CHECK (content_type IN ('image/jpeg','image/png','image/webp')),
+  size_bytes INTEGER NOT NULL CHECK (size_bytes BETWEEN 12 AND 5242880),
+  original_filename VARCHAR(180),
+  status VARCHAR(20) NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending','approved','rejected','superseded')),
+  uploaded_by INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at TIMESTAMPTZ,
+  review_note TEXT
+);
+CREATE INDEX idx_shop_verification_documents_shop_type_date
+  ON shop_verification_documents(shop_id, document_type, uploaded_at DESC);
+CREATE INDEX idx_shop_verification_documents_shop_status
+  ON shop_verification_documents(shop_id, status);
 
 -- ---------- PRODUCTS ----------
 CREATE TABLE products (
