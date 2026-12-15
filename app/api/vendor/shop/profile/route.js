@@ -28,7 +28,7 @@ export async function GET() {
       FROM shops WHERE vendor_id = ${user.id} LIMIT 1
     `;
     if (!shop) return NextResponse.json({ error: "Boutique introuvable." }, { status: 404 });
-    return NextResponse.json({ shop });
+    return NextResponse.json({ shop }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[vendor/shop/profile] load failed:", error?.message || error);
     return NextResponse.json({ error: "Impossible de charger le profil professionnel." }, { status: 500 });
