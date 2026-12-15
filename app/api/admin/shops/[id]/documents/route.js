@@ -7,7 +7,7 @@ export async function GET(request, { params }) {
   const { id } = await params;
   try {
     const [shop] = await sql`
-      SELECT id, id_document_type, id_document_number, id_document_url
+      SELECT id, id_document_url
       FROM shops WHERE id = ${id}
     `;
     if (!shop) return Response.json({ error: "Boutique introuvable." }, { status: 404 });
@@ -18,21 +18,20 @@ export async function GET(request, { params }) {
       WHERE shop_id = ${id}
       ORDER BY uploaded_at DESC
     `;
-    if (documents.length === 0 && shop.id_document_url) {
-      return Response.json({
-        documents: [{
-          id: "legacy",
-          document_type: "identity",
-          content_type: "image/jpeg",
-          size_bytes: null,
-          status: "legacy",
-          uploaded_at: null,
-          reviewed_at: null,
-          review_note: null
-        }]
+    const hasNewIdentityDocument = documents.some((document) => document.document_type === "identity");
+    if (!hasNewIdentityDocument && shop.id_document_url) {
+      documents.unshift({
+        id: "legacy",
+        document_type: "identity",
+        content_type: "image/jpeg",
+        size_bytes: null,
+        status: "legacy",
+        uploaded_at: null,
+        reviewed_at: null,
+        review_note: null
       });
     }
-    return Response.json({ documents });
+    return Response.json({ documents }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[admin/shop/documents] list failed:", error?.message || error);
     return Response.json({ error: "Impossible de charger les justificatifs." }, { status: 500 });
