@@ -10,6 +10,7 @@ import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { inspectImage } from "@/lib/safeImage";
 
 const DOCUMENT_TYPES = new Set(["identity", "business_registration", "tax_registration", "activity_authorization", "other"]);
+const IDENTITY_TYPES = new Set(["cni", "passeport", "permis"]);
 const PRIVATE_TOKEN = () => process.env.PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN;
 
 export async function GET() {
@@ -50,13 +51,14 @@ export async function POST(request) {
     const file = form.get("file");
     const documentType = String(form.get("documentType") || "");
     const documentNumber = String(form.get("documentNumber") || "").trim();
+    const identityType = String(form.get("identityType") || "");
     if (!DOCUMENT_TYPES.has(documentType)) {
       return NextResponse.json({ error: "Type de justificatif invalide." }, { status: 400 });
     }
     if (!file || typeof file.size !== "number") {
       return NextResponse.json({ error: "Sélectionnez un fichier image." }, { status: 400 });
     }
-    if (documentType === "identity" && (!documentNumber || documentNumber.length > 100)) {
+    if (documentType === "identity" && (!documentNumber || documentNumber.length > 100 || !IDENTITY_TYPES.has(identityType))) {
       return NextResponse.json({ error: "Le numéro de la pièce d'identité est requis." }, { status: 400 });
     }
 
@@ -84,7 +86,7 @@ export async function POST(request) {
         `;
         await tx`
           UPDATE shops
-          SET id_document_type = 'identity',
+          SET id_document_type = ${identityType},
               id_document_number = ${documentNumber},
               id_document_url = ${"private:" + blob.pathname},
               identity_verification_status = 'pending',
