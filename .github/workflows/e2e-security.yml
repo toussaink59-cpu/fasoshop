@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, fix/kimoxa-buyer-vendor-audit-followup]
   pull_request:
-    branches: [main]
+    branches: [main, fix/kimoxa-buyer-vendor-audit-followup]
 
 env:
   ALLOW_TEST_HELPERS: "1"
