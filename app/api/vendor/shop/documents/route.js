@@ -1,0 +1,116 @@
+export const runtime = "nodejs";
+
+import { randomUUID } from "node:crypto";
+import { put } from "@vercel/blob";
+import { NextResponse } from "next/server";
+import sql from "@/lib/db";
+import { getCurrentUser } from "@/lib/session";
+import { sameOrigin } from "@/lib/csrf";
+import { rateLimit, clientKey } from "@/lib/rate-limit";
+import { inspectImage } from "@/lib/safeImage";
+
+const DOCUMENT_TYPES = new Set(["identity", "business_registration", "tax_registration", "activity_authorization", "other"]);
+const PRIVATE_TOKEN = () => process.env.PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN;
+
+export async function GET() {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "vendor") return NextResponse.json({ error: "Accès non autorisé." }, { status: 401 });
+  try {
+    const rows = await sql`
+      SELECT d.id, d.document_type, d.content_type, d.size_bytes, d.status,
+             d.uploaded_at, d.reviewed_at, d.review_note
+      FROM shop_verification_documents d
+      JOIN shops s ON s.id = d.shop_id
+      WHERE s.vendor_id = ${user.id}
+      ORDER BY d.uploaded_at DESC
+    `;
+    return NextResponse.json({ documents: rows });
+  } catch (error) {
+    console.error("[vendor/shop/documents] list failed:", error?.message || error);
+    return NextResponse.json({ error: "Impossible de charger les justificatifs." }, { status: 500 });
+  }
+}
+
+export async function POST(request) {
+  if (!sameOrigin(request)) return NextResponse.json({ error: "Origine non autorisée." }, { status: 403 });
+  const user = await getCurrentUser();
+  if (!user || user.role !== "vendor") return NextResponse.json({ error: "Accès non autorisé." }, { status: 401 });
+  const allowed = await rateLimit(`vendor-documents:${user.id}:${clientKey(request)}`, { limit: 6, windowMs: 60_000 });
+  if (!allowed) return NextResponse.json({ error: "Trop de justificatifs envoyés. Réessayez dans une minute." }, { status: 429 });
+
+  const token = PRIVATE_TOKEN();
+  if (!token) {
+    return NextResponse.json({
+      error: "Le stockage privé des justificatifs n'est pas encore configuré. Aucun document n'a été envoyé."
+    }, { status: 503 });
+  }
+
+  try {
+    const form = await request.formData();
+    const file = form.get("file");
+    const documentType = String(form.get("documentType") || "");
+    const documentNumber = String(form.get("documentNumber") || "").trim();
+    if (!DOCUMENT_TYPES.has(documentType)) {
+      return NextResponse.json({ error: "Type de justificatif invalide." }, { status: 400 });
+    }
+    if (!file || typeof file.size !== "number") {
+      return NextResponse.json({ error: "Sélectionnez un fichier image." }, { status: 400 });
+    }
+    if (documentType === "identity" && (!documentNumber || documentNumber.length > 100)) {
+      return NextResponse.json({ error: "Le numéro de la pièce d'identité est requis." }, { status: 400 });
+    }
+
+    const inspection = await inspectImage(file);
+    if (!inspection.ok) return NextResponse.json({ error: inspection.error }, { status: 400 });
+
+    const [shop] = await sql`SELECT id FROM shops WHERE vendor_id = ${user.id} LIMIT 1`;
+    if (!shop) return NextResponse.json({ error: "Boutique introuvable." }, { status: 404 });
+
+    const path = `shops/${shop.id}/verification/${documentType}/${randomUUID()}.${inspection.ext}`;
+    const blob = await put(path, file, {
+      access: "private",
+      contentType: inspection.type,
+      token,
+      addRandomSuffix: false,
+      cacheControlMaxAge: 60,
+    });
+
+    const inserted = await sql.begin(async (tx) => {
+      if (documentType === "identity") {
+        await tx`
+          UPDATE shop_verification_documents
+          SET status = 'superseded'
+          WHERE shop_id = ${shop.id} AND document_type = 'identity' AND status IN ('pending', 'approved')
+        `;
+        await tx`
+          UPDATE shops
+          SET id_document_type = 'identity',
+              id_document_number = ${documentNumber},
+              id_document_url = ${"private:" + blob.pathname},
+              identity_verification_status = 'pending',
+              identity_profile_submitted_at = NOW(),
+              identity_reviewed_at = NULL,
+              identity_reviewed_by = NULL,
+              identity_review_note = NULL,
+              status = CASE WHEN status = 'rejected' THEN 'pending' ELSE status END,
+              rejection_reason = NULL
+          WHERE id = ${shop.id}
+        `;
+      }
+      const [doc] = await tx`
+        INSERT INTO shop_verification_documents
+          (shop_id, document_type, storage_path, content_type, size_bytes, original_filename, uploaded_by)
+        VALUES
+          (${shop.id}, ${documentType}, ${blob.pathname}, ${inspection.type}, ${file.size},
+           ${String(file.name || "document").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 180)}, ${user.id})
+        RETURNING id, document_type, content_type, size_bytes, status, uploaded_at
+      `;
+      return doc;
+    });
+
+    return NextResponse.json({ document: inserted }, { status: 201 });
+  } catch (error) {
+    console.error("[vendor/shop/documents] upload failed:", error?.message || error);
+    return NextResponse.json({ error: "Impossible d'enregistrer ce justificatif." }, { status: 500 });
+  }
+}
