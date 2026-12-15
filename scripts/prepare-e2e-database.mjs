@@ -10,6 +10,7 @@ const LEGAL_MIGRATION_FILE = "047_legal_document_acceptances.sql";
 const RETURN_MIGRATION_FILE = "048_order_return_requests.sql";
 const EXPIRATION_EMAIL_MIGRATION_FILE = "049_order_payment_expiration_emails.sql";
 const SHOP_PRIVACY_MIGRATION_FILE = "050_vendor_profiles_private_documents.sql";
+const ORDER_CGV_MIGRATION_FILE = "051_order_cgv_acceptance.sql";
 const BOOTSTRAP_MIGRATION_FILE = "000_bootstrap_missing_tables.sql";
 const PAYOUT_MIGRATION_FILE = "039_server_authoritative_manual_payouts.sql";
 const HANDOVER_MIGRATION_FILE = "045_handover_confirmation_window.sql";
@@ -224,6 +225,36 @@ try {
       console.log("[e2e-db] Migration profil vendeur / pièces privées déjà enregistrée.");
     }
   });
+
+  // Preuve d'acceptation des CGV à la création de commande.
+  // La garde d'identité de branche Neon CI a déjà été vérifiée ci-dessus.
+  await db.begin(async (tx) => {
+    const applied = await tx.unsafe(
+      "SELECT filename FROM schema_migrations WHERE filename = $1",
+      [ORDER_CGV_MIGRATION_FILE]
+    );
+    if (applied.length === 0) {
+      const migrationSql = fs.readFileSync(
+        new URL("../migrations/" + ORDER_CGV_MIGRATION_FILE, import.meta.url),
+        "utf8"
+      );
+      await tx.unsafe(migrationSql);
+      await tx.unsafe(
+        "INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT (filename) DO NOTHING",
+        [ORDER_CGV_MIGRATION_FILE]
+      );
+      console.log("[e2e-db] Migration acceptation CGV appliquée :", ORDER_CGV_MIGRATION_FILE);
+    } else {
+      console.log("[e2e-db] Migration acceptation CGV déjà enregistrée.");
+    }
+  });
+
+  const orderCgvColumns = await db.unsafe(
+    "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'orders' AND column_name IN ('cgv_accepted_version', 'cgv_accepted_at', 'cgv_acceptance_method')"
+  );
+  if (orderCgvColumns.length !== 3) {
+    throw new Error("Colonnes de preuve d'acceptation CGV absentes après préparation E2E.");
+  }
 
   const privateDocumentsTable = await db.unsafe(
     "SELECT to_regclass('public.shop_verification_documents') AS documents_table"
