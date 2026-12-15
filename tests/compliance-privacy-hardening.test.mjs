@@ -41,6 +41,7 @@ test("les justificatifs professionnels acceptent le PDF privé mais pas les piè
   const ui = read("../app/components/VendorComplianceProfile.js");
   const migration = read("../migrations/054_shop_verification_private_pdf.sql");
   const prepare = read("../scripts/prepare-e2e-database.mjs");
+  const adminFile = read("../app/api/admin/shops/[id]/documents/[documentId]/route.js");
 
   assert.match(validator, /signature === "%PDF-"/);
   assert.match(upload, /allowPdf: documentType !== "identity"/);
@@ -48,6 +49,8 @@ test("les justificatifs professionnels acceptent le PDF privé mais pas les piè
   assert.match(ui, /application\/pdf/);
   assert.match(migration, /application\/pdf/);
   assert.match(prepare, /054_shop_verification_private_pdf\.sql/);
+  assert.match(adminFile, /actualContentType/);
+  assert.match(adminFile, /Content-Disposition.*attachment/);
 });
 
 test("les nouvelles images de conversation sont privées et liées au participant", () => {
