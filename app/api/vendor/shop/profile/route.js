@@ -25,7 +25,6 @@ export async function GET() {
         rccm_number, ifu_number, professional_authorization_type,
         professional_authorization_number, professional_authorization_expires_at,
         identity_verification_status, identity_profile_submitted_at,
-        public_seller_information_acknowledged,
         public_seller_information_acknowledged
       FROM shops WHERE vendor_id = ${user.id} LIMIT 1
     `;
@@ -120,7 +119,8 @@ export async function PATCH(request) {
         business_name, business_address, is_regulated_activity, regulated_activity_details,
         rccm_number, ifu_number, professional_authorization_type,
         professional_authorization_number, professional_authorization_expires_at,
-        identity_verification_status, identity_profile_submitted_at
+        identity_verification_status, identity_profile_submitted_at,
+        public_seller_information_acknowledged
     `;
     if (!shop) return NextResponse.json({ error: "Boutique introuvable." }, { status: 404 });
     return NextResponse.json({ shop });
