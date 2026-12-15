@@ -257,6 +257,37 @@ try {
     throw new Error("Colonnes de preuve d'acceptation CGV absentes après préparation E2E.");
   }
 
+  // Prise de connaissance de l'affichage des informations vendeur.
+  // Cette migration reste limitée à la branche Neon CI par la garde d'identité
+  // exécutée au début du script.
+  await db.begin(async (tx) => {
+    const applied = await tx.unsafe(
+      "SELECT filename FROM schema_migrations WHERE filename = $1",
+      [PUBLIC_SELLER_INFO_MIGRATION_FILE]
+    );
+    if (applied.length === 0) {
+      const migrationSql = fs.readFileSync(
+        new URL("../migrations/" + PUBLIC_SELLER_INFO_MIGRATION_FILE, import.meta.url),
+        "utf8"
+      );
+      await tx.unsafe(migrationSql);
+      await tx.unsafe(
+        "INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT (filename) DO NOTHING",
+        [PUBLIC_SELLER_INFO_MIGRATION_FILE]
+      );
+      console.log("[e2e-db] Migration prise de connaissance vendeur appliquée :", PUBLIC_SELLER_INFO_MIGRATION_FILE);
+    } else {
+      console.log("[e2e-db] Migration prise de connaissance vendeur déjà enregistrée.");
+    }
+  });
+
+  const sellerAcknowledgementColumns = await db.unsafe(
+    "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'shops' AND column_name IN ('public_seller_information_acknowledged', 'public_seller_information_acknowledged_at')"
+  );
+  if (sellerAcknowledgementColumns.length !== 2) {
+    throw new Error("Colonnes de prise de connaissance vendeur absentes après préparation E2E.");
+  }
+
   const privateDocumentsTable = await db.unsafe(
     "SELECT to_regclass('public.shop_verification_documents') AS documents_table"
   );
