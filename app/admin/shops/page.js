@@ -31,8 +31,8 @@ function DocumentModal({ shop, onClose, onApprove, onReject, isBusy }) {
         </div>
 
         <div className="doc-modal-body">
-          {shop.id_document_url ? (
-            <img src={shop.id_document_url} alt={`Pièce d'identité de ${shop.vendor_name}`} className="doc-modal-image" />
+          {shop.has_identity_document ? (
+            <img src={shop.has_identity_document} alt={`Pièce d'identité de ${shop.vendor_name}`} className="doc-modal-image" />
           ) : (
             <div className="doc-modal-no-image">
               <span style={{ display: "flex", justifyContent: "center", color: "var(--ink-400)" }}><UploadIcon size={48} /></span>
@@ -46,6 +46,15 @@ function DocumentModal({ shop, onClose, onApprove, onReject, isBusy }) {
             <div className="doc-modal-info-row"><span className="doc-modal-label">Email</span><span>{shop.vendor_email}</span></div>
             <div className="doc-modal-info-row"><span className="doc-modal-label">Téléphone</span><span>{shop.vendor_phone || "—"}</span></div>
             <div className="doc-modal-info-row"><span className="doc-modal-label">Ville</span><span>{shop.city || "—"}</span></div>
+            <div className="doc-modal-info-row"><span className="doc-modal-label">Titulaire</span><span>{shop.seller_legal_type === "company" ? "Entreprise / personne morale" : shop.seller_legal_type === "individual" ? "Personne physique" : "Non renseigné"}</span></div>
+            <div className="doc-modal-info-row"><span className="doc-modal-label">Activité déclarée</span><span>{shop.seller_activity_status === "professional" ? "Professionnelle" : shop.seller_activity_status === "non_professional" ? "Non professionnelle" : "Non renseignée"}</span></div>
+            {shop.seller_legal_type === "company" && (
+              <>
+                <div className="doc-modal-info-row"><span className="doc-modal-label">Dénomination</span><span>{shop.business_legal_name || "—"}</span></div>
+                <div className="doc-modal-info-row"><span className="doc-modal-label">Adresse de l'entreprise</span><span>{shop.business_address || "—"}</span></div>
+              </>
+            )}
+            <div className="doc-modal-info-row"><span className="doc-modal-label">Activité réglementée déclarée</span><span>{shop.regulated_activity ? "Oui — justificatif à examiner si requis" : "Non déclarée"}</span></div>
             <div className="doc-modal-info-row"><span className="doc-modal-label">Type de pièce</span><strong>{DOC_LABELS[shop.id_document_type] || shop.id_document_type || "—"}</strong></div>
             <div className="doc-modal-info-row"><span className="doc-modal-label">Numéro</span><strong style={{ fontFamily: "var(--font-mono)" }}>{shop.id_document_number || "—"}</strong></div>
           </div>
@@ -56,7 +65,7 @@ function DocumentModal({ shop, onClose, onApprove, onReject, isBusy }) {
           <button className="btn btn-danger" onClick={() => onReject(shop.id)} disabled={isBusy || shop.status === "rejected"} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
             <XCircleIcon size={16} /> Rejeter
           </button>
-          <button className="btn btn-primary" onClick={() => onApprove(shop.id)} disabled={isBusy || shop.status === "active" || !shop.id_document_url} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <button className="btn btn-primary" onClick={() => onApprove(shop.id)} disabled={isBusy || shop.status === "active" || !shop.has_identity_document} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
             <CheckCircleIcon size={16} /> Valider la boutique
           </button>
         </div>
@@ -228,9 +237,9 @@ export default function AdminShopsPage() {
                 <div className="admin-shop-card" key={s.id}>
                   <div className="admin-shop-main">
                     <button className="admin-shop-doc-thumb" onClick={() => setInspectingShop(s)}
-                      title="Voir la pièce en grand" disabled={!s.id_document_url}>
-                      {s.id_document_url ? (
-                        <img src={s.id_document_url} alt={`Pièce ${s.id_document_type}`} />
+                      title="Voir la pièce en grand" disabled={!s.has_identity_document}>
+                      {s.has_identity_document ? (
+                        <img src={`/api/admin/shops/${s.id}/identity-document`} alt={`Pièce ${s.id_document_type}`} />
                       ) : (
                         <div className="admin-shop-doc-empty">
                           <span style={{ display: "flex", justifyContent: "center", color: "var(--ink-400)" }}><UploadIcon size={32} /></span>
@@ -251,6 +260,13 @@ export default function AdminShopsPage() {
                         <UserIcon size={14} /> {s.vendor_name} · {s.vendor_email}
                       </div>
                       {s.city && <div className="admin-shop-meta" style={{ display: "flex", alignItems: "center", gap: 6 }}><MapPinIcon size={14} /> {s.city}</div>}
+                      <div className="admin-shop-meta" style={{ fontSize: "0.78rem" }}>
+                        {s.seller_legal_type === "company" ? "Entreprise" : s.seller_legal_type === "individual" ? "Personne physique" : "Forme non déclarée"}
+                        {" · "}
+                        {s.seller_activity_status === "professional" ? "Activité professionnelle" : s.seller_activity_status === "non_professional" ? "Activité non professionnelle" : "Activité non déclarée"}
+                        {s.regulated_activity ? " · Activité réglementée déclarée" : ""}
+                      </div>
+                      {s.business_legal_name && <div className="admin-shop-meta" style={{ fontSize: "0.78rem" }}>{s.business_legal_name} · {s.business_address}</div>}
                       <div className="admin-shop-doc-line">
                         {s.id_document_type ? (
                           <><strong>{DOC_LABELS[s.id_document_type] || s.id_document_type}</strong>{" n° "}<code>{s.id_document_number}</code></>
@@ -269,12 +285,12 @@ export default function AdminShopsPage() {
                   </div>
 
                   <div className="admin-shop-actions">
-                    <button className="btn btn-ghost" onClick={() => setInspectingShop(s)} disabled={!s.id_document_url} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      <SearchIcon size={14} /> {s.id_document_url ? "Voir la pièce" : "Pas de pièce"}
+                    <button className="btn btn-ghost" onClick={() => setInspectingShop(s)} disabled={!s.has_identity_document} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <SearchIcon size={14} /> {s.has_identity_document ? "Voir la pièce" : "Pas de pièce"}
                     </button>
                     {s.status === "pending" && (
                       <>
-                        <button className="btn btn-primary" disabled={updatingShopId === s.id || !s.id_document_url} onClick={() => handleApprove(s.id)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <button className="btn btn-primary" disabled={updatingShopId === s.id || !s.has_identity_document} onClick={() => handleApprove(s.id)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                           {updatingShopId === s.id ? "..." : <><CheckCircleIcon size={14} /> Valider</>}
                         </button>
                         <button className="btn btn-danger" disabled={updatingShopId === s.id} onClick={() => { setRejectingShop(s); setRejectReason(""); }} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -293,7 +309,7 @@ export default function AdminShopsPage() {
                       </button>
                     )}
                     {s.status === "rejected" && (
-                      <button className="btn btn-primary" disabled={updatingShopId === s.id || !s.id_document_url} onClick={() => handleApprove(s.id)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <button className="btn btn-primary" disabled={updatingShopId === s.id || !s.has_identity_document} onClick={() => handleApprove(s.id)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                         <RotateCcwIcon size={14} /> Réactiver
                       </button>
                     )}
