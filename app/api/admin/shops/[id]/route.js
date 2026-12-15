@@ -32,17 +32,50 @@ export async function PATCH(request, { params }) {
       );
     }
 
+    if (status === "active") {
+      const [eligibility] = await sql`
+        SELECT (
+          s.id_document_url IS NOT NULL OR EXISTS (
+            SELECT 1 FROM shop_verification_documents d
+            WHERE d.shop_id = s.id AND d.document_type = 'identity'
+              AND d.status IN ('pending', 'approved')
+          )
+        ) AS has_identity_document
+        FROM shops s WHERE s.id = ${id}
+      `;
+      if (!eligibility?.has_identity_document) {
+        return Response.json({ error: "Aucune pièce d'identité n'a été transmise. Examinez le dossier avant d'activer la boutique." }, { status: 409 });
+      }
+    }
+
     const [shop] = await sql`
       UPDATE shops
       SET status = ${status},
           rejection_reason = ${status === "rejected" ? rejectionReason.trim() : null},
-          verified_at = CASE WHEN ${status} IN ('active', 'rejected') THEN NOW()::timestamp ELSE verified_at END
+          verified_at = CASE WHEN ${status} IN ('active', 'rejected') THEN NOW()::timestamp ELSE verified_at END,
+          identity_verification_status = CASE
+            WHEN ${status} = 'active' THEN 'verified'
+            WHEN ${status} = 'rejected' THEN 'rejected'
+            ELSE identity_verification_status
+          END,
+          identity_reviewed_at = CASE WHEN ${status} IN ('active', 'rejected') THEN NOW() ELSE identity_reviewed_at END,
+          identity_review_note = CASE WHEN ${status} = 'rejected' THEN ${rejectionReason?.trim() || null} ELSE NULL END
       WHERE id = ${id}
       RETURNING id, name, status, vendor_id, rejection_reason
     `;
 
     if (!shop) {
       return Response.json({ error: "Boutique introuvable." }, { status: 404 });
+    }
+
+    if (status === "active" || status === "rejected") {
+      await sql`
+        UPDATE shop_verification_documents
+        SET status = ${status === "active" ? "approved" : "rejected"},
+            reviewed_at = NOW(),
+            review_note = ${status === "rejected" ? rejectionReason.trim() : null}
+        WHERE shop_id = ${shop.id} AND document_type = 'identity' AND status = 'pending'
+      `;
     }
 
  // Notifier le vendeur avec templates HTML professionnels
