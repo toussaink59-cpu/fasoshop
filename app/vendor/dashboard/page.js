@@ -533,8 +533,8 @@ export default function VendorDashboard() {
               <ClockIcon size={18} style={{ color: "var(--info)", flexShrink: 0 }} />
               <span style={{ fontSize: "0.9rem" }}>
                 <strong>Boutique en attente de vérification.</strong> Notre équipe contrôle votre
-                {DOC_LABELS[shop.id_document_type] || shop.id_document_type} n° {shop.id_document_number}
-                — validation sous 24h.
+                {DOC_LABELS[shop.id_document_type] || shop.id_document_type} n° ••••{String(shop.id_document_number || "").slice(-4)}.
+                Nous vous informerons dès que le contrôle sera terminé.
               </span>
             </div>
           </div>
