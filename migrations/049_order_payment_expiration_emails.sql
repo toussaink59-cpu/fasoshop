@@ -5,6 +5,7 @@
 UPDATE orders
 SET expires_at = created_at AT TIME ZONE 'UTC' + INTERVAL '24 hours'
 WHERE status = 'pending'
+  AND payment_method = 'mobile_money'
   AND payment_status <> 'paid'
   AND (
     expires_at IS NULL
