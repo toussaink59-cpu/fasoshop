@@ -62,7 +62,7 @@ const LegendDot = ({ color }) => (
   <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: "50%", background: color, marginRight: 6, verticalAlign: "middle" }} />
 );
 
-export default function VendorAnalytics() {
+export default function VendorAnalytics({ pendingOrders = 0 }) {
   const [earnings, setEarnings] = useState(null);
   const [series, setSeries] = useState([]);
   const [items, setItems] = useState([]);
@@ -96,6 +96,7 @@ export default function VendorAnalytics() {
 
   const kpis = [
     { Icon: ShoppingCartIcon, label: "Commandes reçues", value: fmt(totalOrders) },
+    ...(Number(pendingOrders) > 0 ? [{ Icon: ClockIcon, label: "En attente de paiement", value: fmt(pendingOrders) }] : []),
     { Icon: CheckCircleIcon, label: "Livrées", value: fmt(countDel) },
     { Icon: TruckIcon, label: "En livraison", value: fmt(countShip) },
     { Icon: WalletIcon, label: "Chiffre d'affaires", value: `${fmt(totalGross)} FCFA` },
