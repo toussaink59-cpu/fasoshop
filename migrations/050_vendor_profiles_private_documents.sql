@@ -63,5 +63,14 @@ CREATE INDEX IF NOT EXISTS idx_shop_verification_documents_shop_type_date
 CREATE INDEX IF NOT EXISTS idx_shop_verification_documents_shop_status
   ON shop_verification_documents(shop_id, status);
 
+-- Les boutiques déjà existantes avec une pièce historique doivent être
+-- examinées dans le nouveau workflow sans supprimer leur document.
+UPDATE shops
+SET identity_verification_status = CASE
+  WHEN id_document_url IS NOT NULL THEN 'legacy_review'
+  ELSE 'not_started'
+END
+WHERE identity_verification_status = 'not_started';
+
 -- Les anciens identifiants et data URLs restent présents pour compatibilité.
 -- Les nouvelles soumissions utilisent shop_verification_documents et le Blob privé.
