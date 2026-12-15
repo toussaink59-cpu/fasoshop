@@ -86,17 +86,29 @@ test("les informations publiques vendeur ne sont visibles qu'après prise de con
   assert.match(prepare, /052_public_seller_information_acknowledgement\.sql/);
 });
 
-test("les quatre documents juridiques sont des brouillons 0.3 mais la version d'acceptation reste 0.2", () => {
+test("les brouillons juridiques 0.3 restent internes et les pages publiques demeurent en 0.2", () => {
+  for (const path of [
+    "../docs/legal/drafts/CGU-0.3.md",
+    "../docs/legal/drafts/CGV-0.3.md",
+    "../docs/legal/drafts/Politique-confidentialite-0.3.md",
+    "../docs/legal/drafts/Conditions-financieres-vendeur-0.3.md",
+    "../docs/legal/drafts/Mentions-legales-0.3.md",
+  ]) {
+    const draft = read(path);
+    assert.match(draft, /BROUILLON INTERNE/);
+    assert.match(draft, /0\.3/);
+    assert.match(draft, /NON PUBLIÉ/);
+  }
+
   for (const path of [
     "../app/cgu/page.js",
     "../app/cgv/page.js",
     "../app/politique-confidentialite/page.js",
     "../app/conditions-financieres-vendeur/page.js",
   ]) {
-    const page = read(path);
-    assert.match(page, /Révision de travail 0\.3/);
-    assert.match(page, /Non publiée/);
-    assert.match(page, /version 0\.2/);
+    const publicPage = read(path);
+    assert.match(publicPage, /Version de travail 0\.2/);
+    assert.doesNotMatch(publicPage, /Révision de travail 0\.3/);
   }
 
   const versions = read("../lib/legal/documents.mjs");
