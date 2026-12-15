@@ -11,7 +11,7 @@ import { inspectImage } from "@/lib/safeImage";
 
 const DOCUMENT_TYPES = new Set(["identity", "business_registration", "tax_registration", "activity_authorization", "other"]);
 const IDENTITY_TYPES = new Set(["cni", "passeport", "permis"]);
-const PRIVATE_TOKEN = () => process.env.PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN;
+const PRIVATE_TOKEN = () => process.env.PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN;
 
 export async function GET() {
   const user = await getCurrentUser();
