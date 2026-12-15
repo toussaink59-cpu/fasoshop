@@ -276,7 +276,7 @@ export default function VendorComplianceProfile({ initialShop, onShopUpdated }) 
 
       <h4 style={{ marginBottom: 6 }}>Transmettre un justificatif</h4>
       <p className="vendor-setting-hint">
-        N'envoyez que les pièces pertinentes à votre statut ou à l'activité déclarée. Les fichiers acceptés sont JPG, PNG ou WEBP, 5 Mo maximum.
+        N'envoyez que les pièces pertinentes à votre statut ou à l'activité déclarée. Pièce d'identité : JPG, PNG ou WEBP. Justificatifs professionnels : JPG, PNG, WEBP ou PDF. 5 Mo maximum.
       </p>
       <form onSubmit={uploadDocument} style={{ display: "grid", gap: 12 }}>
         <div className="vendor-form-row">
@@ -309,7 +309,7 @@ export default function VendorComplianceProfile({ initialShop, onShopUpdated }) 
         )}
         <div>
           <label htmlFor="vendor-verification-file">Fichier justificatif</label>
-          <input ref={fileInputRef} id="vendor-verification-file" type="file" accept="image/jpeg,image/png,image/webp" required onChange={(e) => setFile(e.target.files?.[0] || null)} style={inputStyle} />
+          <input ref={fileInputRef} id="vendor-verification-file" type="file" accept={documentType === "identity" ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"} required onChange={(e) => setFile(e.target.files?.[0] || null)} style={inputStyle} />
           {file && <p className="vendor-setting-hint">{file.name} · {(file.size / 1024 / 1024).toFixed(2)} Mo</p>}
         </div>
         <button type="submit" className="btn btn-primary" disabled={uploading || loading}>
