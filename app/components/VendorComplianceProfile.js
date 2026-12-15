@@ -36,7 +36,7 @@ function profileFromShop(shop = {}) {
   };
 }
 
-export default function VendorComplianceProfile({ initialShop }) {
+export default function VendorComplianceProfile({ initialShop, onShopUpdated }) {
   const [form, setForm] = useState(() => profileFromShop(initialShop));
   const [documents, setDocuments] = useState([]);
   const [documentType, setDocumentType] = useState("identity");
@@ -100,6 +100,8 @@ export default function VendorComplianceProfile({ initialShop }) {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Impossible d'enregistrer le profil.");
+      const refreshed = await fetch("/api/vendor/shop", { cache: "no-store" }).then((result) => result.json());
+      if (refreshed.shop && onShopUpdated) onShopUpdated(refreshed.shop);
       setSuccess("Votre profil professionnel a été enregistré.");
     } catch (err) {
       setError(err.message || "Une erreur est survenue.");
@@ -137,6 +139,8 @@ export default function VendorComplianceProfile({ initialShop }) {
       const documentsResponse = await fetch("/api/vendor/shop/documents", { cache: "no-store" });
       const documentsData = await documentsResponse.json();
       if (documentsResponse.ok) setDocuments(documentsData.documents || []);
+      const refreshedShop = await fetch("/api/vendor/shop", { cache: "no-store" }).then((result) => result.json());
+      if (refreshedShop.shop && onShopUpdated) onShopUpdated(refreshedShop.shop);
       setSuccess("Justificatif transmis dans l'espace privé. Il reste à vérifier par Kimoxa.");
     } catch (err) {
       setError(err.message || "Une erreur est survenue.");
