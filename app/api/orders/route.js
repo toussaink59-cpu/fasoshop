@@ -225,7 +225,7 @@ export async function POST(request) {
                             total, subtotal, delivery_fee, status, delivery_method, fulfilled_by, promo_code, promo_discount, expires_at)
         VALUES (${user.id}, ${shippingAddress || ""}, ${cleanPhone}, ${paymentMethod},
                 ${finalTotal}, ${subtotalProducts}, ${deliveryFee}, 'pending', ${deliveryMethod}, ${fulfilledBy}, NULL, 0,
-                NOW() + INTERVAL '15 minutes')
+                NOW() + INTERVAL '24 hours')
         RETURNING id, total, subtotal, delivery_fee, status, expires_at
       `;
 

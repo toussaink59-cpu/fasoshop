@@ -118,6 +118,11 @@ test("checkout en ligne : COD refusé, commande masquée avant paiement puis vis
   const order = (await orderResponse.json()).order;
   expect(order?.id).toBeTruthy();
   expect(order.status).toBe("pending");
+  const expiresAt = new Date(order.expires_at).getTime();
+  const paymentWindowMs = expiresAt - Date.now();
+  expect(Number.isFinite(expiresAt)).toBe(true);
+  expect(paymentWindowMs).toBeGreaterThan(23 * 60 * 60 * 1000);
+  expect(paymentWindowMs).toBeLessThan(25 * 60 * 60 * 1000);
 
   // 3. Le vendeur ne voit pas la commande et ne peut pas l'expédier avant paiement.
   await login(request, vendorEmail);

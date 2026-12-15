@@ -136,3 +136,20 @@ La table `order_disputes` conserve les signalements de l'acheteur et leur suivi 
 Le vendeur ne peut plus modifier directement une ville ou une destination Mobile Money déjà enregistrée ; la première saisie reste possible. Les demandes approuvées mettent à jour la boutique dans une transaction administrative. Aucune configuration de prestataire ni opération de reversement n'est modifiée.
 
 À appliquer et tester sur une branche Neon isolée avant toute application en Production.
+
+
+## Migration 049 — annulation des commandes sans paiement après 24 heures
+
+La fenêtre de paiement des nouvelles commandes est de 24 heures à compter
+de leur création. Les anciennes commandes encore en attente et non payées
+sont réalignées sur cette échéance, sans toucher aux commandes déjà payées
+ou à un statut opérationnel différent.
+
+La migration crée une outbox transactionnelle pour les e-mails d'annulation.
+Une commande ne crée qu'une seule notification e-mail ; les échecs d'envoi
+sont réessayés. Les tentatives de paiement encore "initiated" restent en
+attente de confirmation/réconciliation du fournisseur et ne sont pas annulées
+tant que leur issue n'est pas connue.
+
+Le Cron protégé par CRON_SECRET s'exécute toutes les 15 minutes. La règle
+s'applique donc dès l'échéance de 24 heures au prochain passage du Cron.

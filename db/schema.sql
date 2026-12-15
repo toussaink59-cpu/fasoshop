@@ -529,6 +529,26 @@ CREATE INDEX idx_osh_order
 CREATE INDEX idx_osh_shop
   ON order_status_history(shop_id, created_at DESC);
 
+-- ---------- OUTBOX EMAILS — EXPIRATION DE PAIEMENT COMMANDE ----------
+CREATE TABLE order_payment_expiration_emails (
+  id SERIAL PRIMARY KEY,
+  order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
+  recipient_email TEXT NOT NULL,
+  recipient_name TEXT,
+  order_total NUMERIC NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  sent_at TIMESTAMPTZ,
+  attempt_count INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  locked_until TIMESTAMPTZ,
+  last_error TEXT,
+  resend_message_id TEXT
+);
+CREATE INDEX idx_order_payment_expiration_email_pending
+  ON order_payment_expiration_emails(next_attempt_at, created_at, id)
+  WHERE sent_at IS NULL;
+
+
 -- ---------- ORDER DISPUTES ----------
 CREATE TABLE order_disputes (
   id SERIAL PRIMARY KEY,

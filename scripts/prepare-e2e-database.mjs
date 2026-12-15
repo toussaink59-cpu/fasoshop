@@ -8,6 +8,7 @@ const LEGACY_MIGRATION_FILE = "041_email_verification.sql";
 const MIGRATION_FILE = "043_email_verification.sql";
 const LEGAL_MIGRATION_FILE = "047_legal_document_acceptances.sql";
 const RETURN_MIGRATION_FILE = "048_order_return_requests.sql";
+const EXPIRATION_EMAIL_MIGRATION_FILE = "049_order_payment_expiration_emails.sql";
 const BOOTSTRAP_MIGRATION_FILE = "000_bootstrap_missing_tables.sql";
 const PAYOUT_MIGRATION_FILE = "039_server_authoritative_manual_payouts.sql";
 const url = process.env.DATABASE_URL;
@@ -134,6 +135,31 @@ try {
       console.log("[e2e-db] Migration retours déjà enregistrée :", RETURN_MIGRATION_FILE);
     }
   });
+
+  await db.begin(async (tx) => {
+    const applied = await tx.unsafe(
+      "SELECT filename FROM schema_migrations WHERE filename = $1",
+      [EXPIRATION_EMAIL_MIGRATION_FILE]
+    );
+    if (applied.length === 0) {
+      const migrationSql = fs.readFileSync(
+        new URL("../migrations/" + EXPIRATION_EMAIL_MIGRATION_FILE, import.meta.url),
+        "utf8"
+      );
+      await tx.unsafe(migrationSql);
+      await tx.unsafe("INSERT INTO schema_migrations (filename) VALUES ($1)", [EXPIRATION_EMAIL_MIGRATION_FILE]);
+      console.log("[e2e-db] Migration expiration commande appliquée :", EXPIRATION_EMAIL_MIGRATION_FILE);
+    } else {
+      console.log("[e2e-db] Migration expiration commande déjà enregistrée.");
+    }
+  });
+
+  const expirationEmailTable = await db.unsafe(
+    "SELECT to_regclass('public.order_payment_expiration_emails') AS outbox_table"
+  );
+  if (!expirationEmailTable[0]?.outbox_table) {
+    throw new Error("Outbox d'e-mails d'expiration absente après préparation E2E.");
+  }
 
   const returnTable = await db.unsafe(
     "SELECT to_regclass('public.order_return_requests') AS return_table"

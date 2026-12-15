@@ -1,10 +1,6 @@
 {
   "crons": [
     {
-      "path": "/api/cron/expire-orders",
-      "schedule": "0 2 * * *"
-    },
-    {
       "path": "/api/cron/abandoned-carts",
       "schedule": "0 14 * * *"
     },
@@ -23,6 +19,12 @@
     "auto-release-after-72-hours": {
       "schedule": "*/15 * * * *",
       "path": "/api/cron/auto-confirm",
+      "requestMethod": "GET",
+      "jitter": 15
+    },
+    "expire-unpaid-orders": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/cron/expire-orders",
       "requestMethod": "GET",
       "jitter": 15
     }
