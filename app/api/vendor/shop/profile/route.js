@@ -63,6 +63,7 @@ export async function PATCH(request) {
     const authorizationExpiresAt = body.professionalAuthorizationExpiresAt
       ? String(body.professionalAuthorizationExpiresAt)
       : null;
+    const isRegulatedActivity = body.isRegulatedActivity === true;
 
     if (!activityDescription || activityDescription.length < 10) {
       return NextResponse.json({ error: "Décrivez votre activité en au moins 10 caractères." }, { status: 400 });
@@ -73,8 +74,13 @@ export async function PATCH(request) {
     if (body.isRegulatedActivity === true && (!regulatedActivityDetails || regulatedActivityDetails.length < 5)) {
       return NextResponse.json({ error: "Précisez l'activité réglementée ou l'autorisation concernée." }, { status: 400 });
     }
-    if (authorizationExpiresAt && !/^\d{4}-\d{2}-\d{2}$/.test(authorizationExpiresAt)) {
-      return NextResponse.json({ error: "Date d'expiration invalide." }, { status: 400 });
+    if (authorizationExpiresAt) {
+      const parsedDate = new Date(`${authorizationExpiresAt}T00:00:00.000Z`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(authorizationExpiresAt) ||
+          Number.isNaN(parsedDate.getTime()) ||
+          parsedDate.toISOString().slice(0, 10) !== authorizationExpiresAt) {
+        return NextResponse.json({ error: "Date d'expiration invalide." }, { status: 400 });
+      }
     }
 
     const [shop] = await sql`
@@ -84,7 +90,8 @@ export async function PATCH(request) {
           activity_description = ${activityDescription},
           business_name = ${businessName},
           business_address = ${businessAddress},
-          is_regulated_activity = ${body.isRegulatedActivity === true},
+          is_regulated_activity = ${isRegulatedActivity},
+          status = CASE WHEN ${isRegulatedActivity} THEN 'pending' ELSE status END,
           regulated_activity_details = ${regulatedActivityDetails},
           rccm_number = ${rccmNumber},
           ifu_number = ${ifuNumber},
