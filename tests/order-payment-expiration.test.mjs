@@ -44,7 +44,7 @@ test("une commande payée ou déjà traitée n'expire jamais", () => {
     { status: "cancelled", paymentStatus: "pending" },
   ]) {
     assert.equal(isOrderPaymentExpirationDue({
-    paymentMethod: "mobile_money",
+      paymentMethod: "mobile_money",
       ...input,
       createdAt,
       expiresAt: new Date(now.getTime() - 1).toISOString(),
@@ -56,7 +56,7 @@ test("une commande payée ou déjà traitée n'expire jamais", () => {
 test("une tentative de paiement initiée ou réussie bloque l'expiration", () => {
   for (const paymentStatus of ["initiated", "success"]) {
     assert.equal(isOrderPaymentExpirationDue({
-    paymentMethod: "mobile_money",
+      paymentMethod: "mobile_money",
       status: "pending",
       paymentStatus: "pending",
       createdAt,

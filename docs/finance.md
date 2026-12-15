@@ -32,7 +32,7 @@
 | R6 | Un produit vendu ne peut JAMAIS être supprimé | DELETE stock/[id] → 409 + audit `delete_product_denied` |
 | R7 | Toute action financière ou sensible est tracée | `security_audit_log` + `payout_attempts` (idempotence) |
 | R8 | 1 vendeur = 1 boutique | Migration 003 (index unique) |
-| R9 | Commande Mobile Money pending > 24 h sans paiement confirmé ni tentative fournisseur active ou ambiguë = annulée + stock restauré | Migration 002 + `cancelExpiredOrders.js` |
+| R9 | Commande Mobile Money pending > 24 h sans paiement confirmé ni tentative fournisseur active ou ambiguë = annulée + stock restauré | Migration 049 + schedule Vercel `expire-unpaid-orders` |
 
 | R10 | Toutes les nouvelles commandes et réservations doivent être payées en ligne avant confirmation/transmission vendeur | `payment_method = 'mobile_money'`, `payments.status = 'success'`, migration 040 |
 | R11 | Aucun vendeur ne voit ni ne prépare une commande avant confirmation du prestataire | `app/api/vendor/orders/route.js` + dispatch vendeur post-webhook |
@@ -103,6 +103,7 @@
 | 2026-08-11 | 1 vendeur = 1 boutique | migrations/003 |
 | 2026-08-11 | Suspensions temps réel + IDOR clos + audit log | Commits sécurité |
 | 2026-12-08 | Taux de commission officiel : 8 % sur les produits uniquement | Code serveur et PR de cohérence |
+| 2026-12-15 | Expiration des nouvelles commandes Mobile Money après 24 h ; commandes COD historiques exclues | migration 049 + Vercel Schedules |
 
 ## 10. Définition du chiffre d'affaires dans les tableaux de bord
 

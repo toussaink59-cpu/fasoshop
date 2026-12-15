@@ -1,6 +1,7 @@
 -- Migration 049 — annulation des commandes impayées après 24 heures.
 -- Cette migration ne touche ni aux commandes payées, ni aux commandes déjà traitées.
--- Les commandes pending historiques sont réalignées sur created_at + 24 h.
+-- Seules les commandes Mobile Money pending sont réalignées sur created_at + 24 h.
+-- Les anciennes commandes COD restent hors de cette expiration.
 
 UPDATE orders
 SET expires_at = created_at AT TIME ZONE 'UTC' + INTERVAL '24 hours'
