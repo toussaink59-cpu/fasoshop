@@ -44,3 +44,56 @@ test("les champs facultatifs sont normalisés et bornés", () => {
   assert.equal(normalizeOptionalText(42), null);
   assert.equal(normalizeOptionalText("x".repeat(200), 12), "x".repeat(12));
 });
+
+
+import { readFileSync } from "node:fs";
+
+test("les nouveaux uploads de conversation utilisent un magasin privé et un verrou d'activation", () => {
+  const route = readFileSync(new URL("../app/api/conversations/[id]/upload/route.js", import.meta.url), "utf8");
+  assert.match(route, /isPrivateMediaEnabled\(\)/);
+  assert.match(route, /access: "private"/);
+  assert.match(route, /image_path/);
+  assert.doesNotMatch(route, /access: "public"/);
+});
+
+test("les nouveaux justificatifs vendeurs ne passent plus par une Data URL", () => {
+  const route = readFileSync(new URL("../app/api/vendor/shop/identity-document/route.js", import.meta.url), "utf8");
+  const shopApi = readFileSync(new URL("../app/api/vendor/shop/route.js", import.meta.url), "utf8");
+  assert.match(route, /isPrivateMediaEnabled\(\)/);
+  assert.match(route, /access: "private"/);
+  assert.match(route, /id_document_path/);
+  assert.match(route, /id_document_url = NULL/);
+  assert.doesNotMatch(route, /access: "public"/);
+  assert.match(shopApi, /has_identity_document/);
+  assert.doesNotMatch(shopApi, /SELECT \* FROM shops/);
+});
+
+test("les justificatifs ne sont servis qu'après vérification du rôle administrateur", () => {
+  const route = readFileSync(new URL("../app/api/admin/shops/[id]/identity-document/route.js", import.meta.url), "utf8");
+  assert.match(route, /adminGuard\(request\)/);
+  assert.match(route, /get\(shop\.id_document_path, \{ access: "private"/);
+  assert.match(route, /Cache-Control/);
+  assert.match(route, /private, no-store/);
+});
+
+test("les pièces privées de conversation sont réservées aux participants", () => {
+  const route = readFileSync(new URL("../app/api/conversations/[id]/attachments/[messageId]/route.js", import.meta.url), "utf8");
+  assert.match(route, /getConversationAccess\(conversationId, userId\)/);
+  assert.match(route, /conversation_id = \$\{conversationId\}/);
+  assert.match(route, /get\(message\.image_path, \{ access: "private"/);
+  assert.match(route, /private, no-store/);
+});
+
+test("les API de messages n'acceptent plus de nouvelle URL d'image publique", () => {
+  const route = readFileSync(new URL("../app/api/conversations/[id]/messages/route.js", import.meta.url), "utf8");
+  assert.match(route, /hasOwnProperty\.call\(payload, "imageUrl"\)/);
+  assert.match(route, /dépôt privé de la conversation/);
+});
+
+test("la migration 050 est additive et prévoit les nouveaux champs", () => {
+  const migration = readFileSync(new URL("../migrations/050_private_media_vendor_profile.sql", import.meta.url), "utf8");
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS id_document_path/);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS seller_legal_type/);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS seller_activity_status/);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS image_path/);
+});
