@@ -117,5 +117,6 @@ test("le parcours vendeur n'exige pas de RCCM ou IFU générique à toutes les i
   const registerPage = readFileSync(new URL("../app/register/page.js", import.meta.url), "utf8");
   assert.doesNotMatch(registerPage, /RCCM\s*\*/);
   assert.doesNotMatch(registerPage, /IFU\s*\*/);
-  assert.match(registerPage, /justificatifs professionnels ne sont demandés qu'au vendeur concerné/);
+  assert.match(registerPage, /Des justificatifs complémentaires pourront être demandés/);
+  assert.doesNotMatch(registerPage, /Vous n'avez pas à préparer les dossiers des futurs vendeurs/);
 });
