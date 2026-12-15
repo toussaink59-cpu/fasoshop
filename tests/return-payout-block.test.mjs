@@ -59,3 +59,9 @@ test("l'écran admin des versements n'offre pas de versement sur une vente avec 
   assert.match(page, /!p\.return_blocked/);
   assert.match(page, /Versement suspendu/);
 });
+
+test("les totaux restent calculables si la migration 039 n'est pas appliquée", () => {
+  const src = read("lib/queries/earnings.js");
+  assert.match(src, /information_schema\.columns/);
+  assert.match(src, /migration 039 absente/);
+});
