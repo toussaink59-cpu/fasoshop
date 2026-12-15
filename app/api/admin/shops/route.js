@@ -27,6 +27,7 @@ export async function GET(request) {
            s.professional_authorization_type, s.professional_authorization_number,
            s.professional_authorization_expires_at, s.identity_verification_status,
            s.identity_profile_submitted_at, s.identity_reviewed_at, s.identity_review_note,
+           s.public_seller_information_acknowledged, s.public_seller_information_acknowledged_at,
            u.full_name AS vendor_name, u.email AS vendor_email, u.phone AS vendor_phone,
            COUNT(p.id) AS product_count,
            COALESCE(SUM(p.stock_quantity), 0) AS total_stock
@@ -41,6 +42,7 @@ export async function GET(request) {
              s.professional_authorization_type, s.professional_authorization_number,
              s.professional_authorization_expires_at, s.identity_verification_status,
              s.identity_profile_submitted_at, s.identity_reviewed_at, s.identity_review_note,
+             s.public_seller_information_acknowledged, s.public_seller_information_acknowledged_at,
              u.full_name, u.email, u.phone
     ORDER BY
       CASE s.status WHEN 'pending' THEN 0 WHEN 'rejected' THEN 1 WHEN 'active' THEN 2 ELSE 3 END,
