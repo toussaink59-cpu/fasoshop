@@ -72,6 +72,33 @@ export default function ShopClient({ shop, products, initialUser, categories }) 
           </div>
         </div>
 
+        <section aria-label="Informations légales du vendeur" style={{ background: "#fff", border: "1px solid var(--border, #e5e5e5)", borderRadius: 12, padding: 16, marginBottom: 20 }}>
+          <h2 style={{ fontSize: "1rem", margin: "0 0 10px", color: "var(--ink-900)" }}>Informations du vendeur</h2>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "8px 18px", fontSize: "0.88rem" }}>
+            {shop.vendor_display_name && <div><strong>Vendeur :</strong> {shop.vendor_display_name}</div>}
+            {shop.business_name && <div><strong>Nom commercial / raison sociale :</strong> {shop.business_name}</div>}
+            {shop.legal_entity_type && <div><strong>Titulaire :</strong> {shop.legal_entity_type === "company" ? "Personne morale" : "Personne physique"}</div>}
+            {shop.activity_nature && shop.activity_nature !== "to_review" && (
+              <div><strong>Nature de l'activité :</strong> {shop.activity_nature === "professional" ? "Professionnelle" : "Non professionnelle"}</div>
+            )}
+            {shop.business_address && <div><strong>Adresse de l'activité :</strong> {shop.business_address}</div>}
+            {!shop.business_address && shop.city && <div><strong>Localisation :</strong> {shop.city}</div>}
+            {shop.rccm_number && <div><strong>RCCM :</strong> {shop.rccm_number}</div>}
+            {shop.ifu_number && <div><strong>IFU :</strong> {shop.ifu_number}</div>}
+            {shop.professional_authorization_type && (
+              <div><strong>Autorisation :</strong> {shop.professional_authorization_type}
+                {shop.professional_authorization_number ? ` — n° ${shop.professional_authorization_number}` : ""}
+              </div>
+            )}
+          </div>
+          {!shop.vendor_display_name && !shop.business_name && !shop.business_address &&
+            !shop.rccm_number && !shop.ifu_number && !shop.professional_authorization_type && (
+              <p style={{ fontSize: "0.82rem", color: "var(--ink-500)", margin: "8px 0 0" }}>
+                Les informations professionnelles de cette boutique sont en cours de complément auprès du vendeur.
+              </p>
+            )}
+        </section>
+
         {/* ===== Produits de la boutique ===== */}
         <h2 style={{ fontSize: "1.05rem", marginBottom: 12, color: "var(--ink-900)" }}>
            Produits de la boutique ({products.length})
