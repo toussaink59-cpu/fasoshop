@@ -66,6 +66,9 @@ jobs:
       - name: Test sandbox secret is runtime-only
         run: node --test tests/sandbox-auth.test.mjs
 
+      - name: Test Preview test-account access guard
+        run: node --test tests/preview-test-account-access.test.mjs
+
       - name: Run financial guard and rate-limit policy unit tests
         run: node --test tests/payment-financial-guards.test.mjs tests/rate-limit-policy.test.mjs
 
