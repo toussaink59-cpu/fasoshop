@@ -316,7 +316,7 @@ export default function VendorAccountPage() {
                 <h3>Vérification en cours</h3>
               </div>
               <p className="vendor-setting-desc">
-                Notre équipe vérifie votre pièce : <strong>{DOC_LABELS[shop.id_document_type]} n° ••••{String(shop.id_document_number || "").slice(-4)}</strong>
+                Notre équipe vérifie votre pièce : <strong>{DOC_LABELS[shop.id_document_type]} n° ••••{String(shop.id_document_number_suffix || "").slice(-4)}</strong>
               </p>
               <p className="vendor-setting-hint">
                 Vous pourrez publier des produits dès validation.
