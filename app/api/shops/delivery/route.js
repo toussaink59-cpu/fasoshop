@@ -16,12 +16,19 @@ export async function GET(request) {
     }
 
     const rows = await sql`
-      SELECT id, name, delivery_fee, offers_delivery, offers_pickup
-      FROM shops
-      WHERE id = ANY(${ids}) AND status = 'active'
+      SELECT s.id, s.name, s.delivery_fee, s.offers_delivery, s.offers_pickup,
+             u.full_name AS vendor_display_name,
+             s.legal_entity_type, s.activity_nature,
+             s.business_name, s.business_address,
+             s.city, s.rccm_number, s.ifu_number,
+             s.professional_authorization_type,
+             s.professional_authorization_number
+      FROM shops s
+      JOIN users u ON u.id = s.vendor_id
+      WHERE s.id = ANY(${ids}) AND s.status = 'active'
     `;
 
-    return NextResponse.json({ shops: rows });
+    return NextResponse.json({ shops: rows }, { headers: { "Cache-Control": "public, max-age=60" } });
   } catch (err) {
     console.error("[shops/delivery] GET error:", err);
     return NextResponse.json({ shops: [] });
