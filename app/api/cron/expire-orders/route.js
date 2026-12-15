@@ -1,5 +1,8 @@
 import { isValidCronAuth } from "@/lib/cronAuth";
-import { cancelExpiredOrders } from "@/lib/queries/cancelExpiredOrders";
+import {
+  cancelExpiredOrders,
+  dispatchPendingExpirationEmails,
+} from "@/lib/queries/cancelExpiredOrders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,18 +16,27 @@ async function runExpiration(request) {
     return Response.json({ error: "Non autorise." }, { status: 401 });
   }
 
-  const result = await cancelExpiredOrders();
-  if (result.error) {
+  try {
+    const cancellation = await cancelExpiredOrders();
+    if (cancellation.error) {
+      return Response.json({ error: "Erreur serveur." }, { status: 500 });
+    }
+
+    // L'envoi réseau est réservé au Cron : les routes checkout, paiement et
+    // espace vendeur ne bloquent que sur l'annulation transactionnelle.
+    const emailStats = await dispatchPendingExpirationEmails();
+
+    return Response.json({
+      ok: true,
+      expiredCount: cancellation.cancelledCount,
+      emailAttempts: emailStats.attempted,
+      emailsSent: emailStats.sent,
+      emailsFailed: emailStats.failed,
+    });
+  } catch (error) {
+    console.error("[cron/expire-orders]", error);
     return Response.json({ error: "Erreur serveur." }, { status: 500 });
   }
-
-  return Response.json({
-    ok: true,
-    expiredCount: result.cancelledCount,
-    emailAttempts: result.emailAttempted,
-    emailsSent: result.emailSent,
-    emailsFailed: result.emailFailed,
-  });
 }
 
 export async function GET(request) {
