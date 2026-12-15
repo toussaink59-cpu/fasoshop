@@ -58,5 +58,5 @@ export async function GET(request) {
     shops,
     statusCounts,
     pagination: buildPaginationMeta(page, limit, Number(count)),
-  });
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }
