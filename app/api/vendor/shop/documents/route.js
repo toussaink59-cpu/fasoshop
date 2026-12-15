@@ -7,7 +7,7 @@ import sql from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { sameOrigin } from "@/lib/csrf";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
-import { inspectImage } from "@/lib/safeImage";
+import { inspectVerificationDocument } from "@/lib/safeImage";
 
 const DOCUMENT_TYPES = new Set(["identity", "business_registration", "tax_registration", "activity_authorization", "other"]);
 const IDENTITY_TYPES = new Set(["cni", "passeport", "permis"]);
@@ -64,7 +64,7 @@ export async function POST(request) {
       return NextResponse.json({ error: "Le numéro de la pièce d'identité est requis." }, { status: 400 });
     }
 
-    const inspection = await inspectImage(file);
+    const inspection = await inspectVerificationDocument(file, { allowPdf: documentType !== "identity" });
     if (!inspection.ok) return NextResponse.json({ error: inspection.error }, { status: 400 });
 
     const [shop] = await sql`SELECT id FROM shops WHERE vendor_id = ${user.id} LIMIT 1`;
