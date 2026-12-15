@@ -51,7 +51,7 @@ export async function GET(request, { params }) {
       });
     }
 
-    const token = process.env.PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN;
+    const token = process.env.PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN;
     if (!token) return Response.json({ error: "Stockage privé non configuré." }, { status: 503 });
     const result = await get(pathname, { access: "private", token, useCache: false });
     if (!result || result.statusCode !== 200) return new Response("Not found", { status: 404 });
