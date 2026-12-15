@@ -709,7 +709,7 @@ export default function VendorDashboard() {
         {/* ================= ANALYTIQUE ================= */}
         <div className="dash-section">
           <div className="dash-section-label">Analytique</div>
-          <VendorAnalytics />
+          <VendorAnalytics pendingOrders={Number(cockpitData?.orders?.pending || 0)} />
           <VendorInsights />
         </div>
 
