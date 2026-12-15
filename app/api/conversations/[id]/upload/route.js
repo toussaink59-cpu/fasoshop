@@ -23,7 +23,7 @@ export async function POST(request, { params }) {
   const access = await getConversationAccess(conversationId, userId);
   if (!access) return Response.json({ error: "Accès non autorisé." }, { status: 403 });
 
-  const token = process.env.PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN;
+  const token = process.env.PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN;
   if (!token) {
     return Response.json({
       error: "Le stockage privé des conversations n'est pas encore configuré. Aucun fichier n'a été envoyé."
