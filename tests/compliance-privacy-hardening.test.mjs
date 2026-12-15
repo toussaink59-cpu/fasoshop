@@ -66,6 +66,26 @@ test("le checkout exige l'acceptation des CGV et enregistre sa version", () => {
   assert.match(prepare, /cgv_accepted_at/);
 });
 
+test("les informations publiques vendeur ne sont visibles qu'après prise de connaissance", () => {
+  const profileApi = read("../app/api/vendor/shop/profile/route.js");
+  const profileUi = read("../app/components/VendorComplianceProfile.js");
+  const shopApi = read("../app/api/shops/delivery/route.js");
+  const shopPage = read("../lib/queries/shopPublic.js");
+  const adminApi = read("../app/api/admin/shops/[id]/route.js");
+  const migration = read("../migrations/052_public_seller_information_acknowledgement.sql");
+  const prepare = read("../scripts/prepare-e2e-database.mjs");
+
+  assert.match(profileApi, /publicSellerInformationAcknowledged !== true/);
+  assert.match(profileApi, /public_seller_information_acknowledged_at = NOW\(\)/);
+  assert.match(profileUi, /vendor-public-information-ack/);
+  assert.match(profileUi, /type="checkbox"/);
+  assert.match(shopApi, /CASE WHEN s\.public_seller_information_acknowledged THEN u\.full_name END/);
+  assert.match(shopPage, /CASE WHEN s\.public_seller_information_acknowledged THEN s\.business_address END/);
+  assert.match(adminApi, /public_seller_information_acknowledged/);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS public_seller_information_acknowledged/);
+  assert.match(prepare, /052_public_seller_information_acknowledgement\.sql/);
+});
+
 test("les quatre documents juridiques sont des brouillons 0.3 mais la version d'acceptation reste 0.2", () => {
   for (const path of [
     "../app/cgu/page.js",
