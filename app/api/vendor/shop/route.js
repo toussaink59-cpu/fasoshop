@@ -160,8 +160,19 @@ export async function PATCH(request) {
 
       return tx.unsafe(
         `UPDATE shops SET ${fields.join(", ")}
-         WHERE id = $${idx}
-         RETURNING *`,
+         WHERE id = ${idx}
+         RETURNING id, vendor_id, name, description, status, created_at,
+           mobile_money_number, mobile_money_operator, id_document_type,
+           id_document_number, rejection_reason, verified_at, city,
+           main_category_id, mobile_money_provider, delivers_own_orders,
+           delivery_fee, offers_delivery, offers_pickup,
+           legal_entity_type, activity_nature, activity_description,
+           business_name, business_address, is_regulated_activity,
+           regulated_activity_details, rccm_number, ifu_number,
+           professional_authorization_type, professional_authorization_number,
+           professional_authorization_expires_at, identity_verification_status,
+           identity_profile_submitted_at, identity_reviewed_at, identity_review_note,
+           (id_document_url IS NOT NULL) AS has_id_document`,
         values
       );
     });
