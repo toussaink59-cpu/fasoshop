@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { getCart, saveCart, updateQuantity, clearCart, cartTotal } from "@/lib/cart";
+import { LEGAL_DOCUMENT_VERSIONS } from "@/lib/legal/documents.mjs";
 import SiteHeader from "@/app/components/SiteHeader";
 import BottomNav from "@/app/components/BottomNav";
 import {
@@ -29,6 +30,7 @@ export default function CartClient({ initialUser, categories }) {
   const paymentMethod = "mobile_money";
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [cgvAccepted, setCgvAccepted] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locError, setLocError] = useState("");
 
@@ -249,6 +251,10 @@ export default function CartClient({ initialUser, categories }) {
   async function handleCheckout(e) {
     e.preventDefault();
     if (submitting) return;
+    if (!cgvAccepted) {
+      setError("Vous devez lire et accepter les conditions générales de vente avant de confirmer la commande.");
+      return;
+    }
     if (stockRefreshing) {
       setError("Vérification du stock en cours. Réessayez dans un instant.");
       return;
@@ -301,6 +307,8 @@ export default function CartClient({ initialUser, categories }) {
           phone,
           paymentMethod,
           deliveryMethod,
+          acceptCgv: cgvAccepted,
+          cgvVersion: LEGAL_DOCUMENT_VERSIONS.cgv,
         }),
       });
       const data = await res.json();
@@ -571,6 +579,24 @@ export default function CartClient({ initialUser, categories }) {
                   </div>
                 </div>
 
+                <div className="form-group" style={{ border: "1px solid var(--border)", borderRadius: 10, padding: "12px 14px" }}>
+                  <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer", fontWeight: 500 }}>
+                    <input
+                      type="checkbox"
+                      required
+                      checked={cgvAccepted}
+                      onChange={(event) => setCgvAccepted(event.target.checked)}
+                      style={{ marginTop: 4 }}
+                    />
+                    <span>
+                      J'ai lu et j'accepte les <Link href="/cgv" target="_blank" className="text-link" style={{ textDecoration: "underline" }}>Conditions générales de vente</Link> en vigueur au moment de ma commande.
+                      <span style={{ display: "block", marginTop: 4, color: "var(--ink-500)", fontSize: "0.8rem", fontWeight: 400 }}>
+                        Consultez également les <Link href="/cgu" target="_blank" style={{ textDecoration: "underline" }}>CGU</Link> et la <Link href="/politique-confidentialite" target="_blank" style={{ textDecoration: "underline" }}>politique de confidentialité</Link>.
+                      </span>
+                    </span>
+                  </label>
+                </div>
+
                 <div className="form-group">
                   <label>Mode de paiement</label>
                   <div className="payment-option selected" aria-label="Paiement en ligne obligatoire">
@@ -585,7 +611,7 @@ export default function CartClient({ initialUser, categories }) {
                   </div>
                 </div>
 
-                <button type="submit" className="btn btn-primary cart-checkout-btn" disabled={submitting || stockRefreshing || stockIssues.length > 0 || (deliveryMethod === "delivery" && !canDeliver) || (deliveryMethod === "pickup" && !canPickup)}>
+                <button type="submit" className="btn btn-primary cart-checkout-btn" disabled={submitting || !cgvAccepted || stockRefreshing || stockIssues.length > 0 || (deliveryMethod === "delivery" && !canDeliver) || (deliveryMethod === "pickup" && !canPickup)}>
                   {submitting ? "Validation..." : `Valider la commande (${grandTotal.toLocaleString("fr-FR")} FCFA)`}
                 </button>
               </form>
