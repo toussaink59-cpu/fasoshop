@@ -14,8 +14,22 @@ export async function GET() {
 
     const rows = await sql`
       SELECT s.id, s.vendor_id, s.name, s.description, s.status, s.created_at,
-        s.mobile_money_number, s.mobile_money_operator, s.id_document_type,
-        s.id_document_number, s.rejection_reason, s.verified_at, s.city,
+        s.mobile_money_number, s.mobile_money_operator,
+        COALESCE(
+          (SELECT d.document_subtype FROM shop_verification_documents d
+           WHERE d.shop_id = s.id AND d.document_type = 'identity'
+             AND d.status IN ('pending', 'approved')
+           ORDER BY d.uploaded_at DESC LIMIT 1),
+          s.id_document_type
+        ) AS id_document_type,
+        COALESCE(
+          (SELECT RIGHT(COALESCE(d.document_reference, ''), 4) FROM shop_verification_documents d
+           WHERE d.shop_id = s.id AND d.document_type = 'identity'
+             AND d.status IN ('pending', 'approved')
+           ORDER BY d.uploaded_at DESC LIMIT 1),
+          RIGHT(COALESCE(s.id_document_number, ''), 4)
+        ) AS id_document_number_suffix,
+        s.rejection_reason, s.verified_at, s.city,
         s.main_category_id, s.mobile_money_provider, s.delivers_own_orders,
         s.delivery_fee, s.offers_delivery, s.offers_pickup,
         s.legal_entity_type, s.activity_nature, s.activity_description,
