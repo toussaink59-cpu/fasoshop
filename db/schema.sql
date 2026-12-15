@@ -116,6 +116,8 @@ CREATE TABLE shop_verification_documents (
   shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
   document_type VARCHAR(40) NOT NULL
     CHECK (document_type IN ('identity','business_registration','tax_registration','activity_authorization','other')),
+  document_subtype VARCHAR(40),
+  document_reference VARCHAR(100),
   storage_path TEXT NOT NULL UNIQUE,
   content_type VARCHAR(80) NOT NULL
     CHECK (content_type IN ('image/jpeg','image/png','image/webp')),
