@@ -199,12 +199,25 @@ CREATE TABLE orders (
   released_at TIMESTAMPTZ,
   auto_release_at TIMESTAMPTZ,
   dispute_open BOOLEAN DEFAULT false,
+  cgv_accepted_version VARCHAR(20),
+  cgv_accepted_at TIMESTAMPTZ,
+  cgv_acceptance_method VARCHAR(40),
+  CONSTRAINT orders_cgv_acceptance_complete_check CHECK (
+    (cgv_accepted_version IS NULL AND cgv_accepted_at IS NULL AND cgv_acceptance_method IS NULL)
+    OR
+    (cgv_accepted_version IS NOT NULL AND cgv_accepted_at IS NOT NULL
+      AND cgv_acceptance_method = 'checkout_checkbox')
+  ),
   CONSTRAINT orders_status_check CHECK (status IN ('pending','paid','shipped','delivered','cancelled'))
 );
 
 -- Le trigger cible uniquement les nouvelles commandes et les changements
 -- explicites du moyen de paiement. Les commandes COD historiques peuvent
 -- continuer à être mises à jour pour leur traitement sans convertir l'historique.
+CREATE INDEX idx_orders_cgv_acceptance_version
+  ON orders(cgv_accepted_version, cgv_accepted_at)
+  WHERE cgv_accepted_version IS NOT NULL;
+
 CREATE OR REPLACE FUNCTION enforce_orders_online_payment_method()
 RETURNS TRIGGER
 LANGUAGE plpgsql
