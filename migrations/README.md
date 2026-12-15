@@ -163,3 +163,11 @@ La migration est additive. Les anciennes colonnes `id_document_type`, `id_docume
 Les nouvelles pièces doivent être téléversées vers un store Vercel Blob **privé**. Le store public des images produits ne doit jamais être utilisé pour des pièces d'identité ou des images de conversation. L'application lit le token privé depuis `PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN` ou, à défaut, depuis `BLOB_READ_WRITE_TOKEN` qui est relié au store privé `fasoshop-image`. Sans token privé disponible dans l'environnement, l'API refuse l'upload avec une réponse 503.
 
 La préparation CI applique cette migration uniquement après avoir confirmé l'identifiant de la branche Neon dédiée aux tests `br-plain-dawn-ab04q0h1`. Ne pas appliquer directement à Production sans revue, sauvegarde, validation de la branche de test et autorisation explicite.
+
+## Migration 051 — preuve d'acceptation des CGV au checkout
+
+`051_order_cgv_acceptance.sql` ajoute à `orders` la version des CGV acceptée, l'horodatage et le mode d'acceptation. L'API de création de commande exige une case explicitement cochée et une version identique à celle configurée côté serveur dans `lib/legal/documents.mjs`. Les trois valeurs sont enregistrées dans la même transaction que la commande.
+
+Les commandes historiques gardent les trois champs à NULL : aucune acceptation rétroactive n'est inventée. La preuve n'atteste que l'acceptation de la version transmise au checkout ; elle ne certifie pas à elle seule la validité juridique du texte ni l'exécution d'un paiement.
+
+La préparation CI applique cette migration uniquement sur la branche Neon dédiée `br-plain-dawn-ab04q0h1`, après contrôle de son identifiant. Ne pas l'appliquer directement sur Production sans validation, sauvegarde et autorisation explicite.
