@@ -9,6 +9,7 @@ const MIGRATION_FILE = "043_email_verification.sql";
 const LEGAL_MIGRATION_FILE = "047_legal_document_acceptances.sql";
 const RETURN_MIGRATION_FILE = "048_order_return_requests.sql";
 const EXPIRATION_EMAIL_MIGRATION_FILE = "049_order_payment_expiration_emails.sql";
+const PRIVATE_MEDIA_MIGRATION_FILE = "050_private_media_vendor_profile.sql";
 const BOOTSTRAP_MIGRATION_FILE = "000_bootstrap_missing_tables.sql";
 const PAYOUT_MIGRATION_FILE = "039_server_authoritative_manual_payouts.sql";
 const HANDOVER_MIGRATION_FILE = "045_handover_confirmation_window.sql";
@@ -200,6 +201,37 @@ try {
       console.log("[e2e-db] Migration expiration commande déjà enregistrée.");
     }
   });
+
+  // Migration 050 : profils vendeurs et chemins Blob privés.
+  // Ce script a déjà vérifié plus haut que la cible est exclusivement
+  // la branche Neon ci-tests br-plain-dawn-ab04q0h1.
+  await db.begin(async (tx) => {
+    const applied = await tx.unsafe(
+      "SELECT filename FROM schema_migrations WHERE filename = $1",
+      [PRIVATE_MEDIA_MIGRATION_FILE]
+    );
+    if (applied.length === 0) {
+      const migrationSql = fs.readFileSync(
+        new URL("../migrations/" + PRIVATE_MEDIA_MIGRATION_FILE, import.meta.url),
+        "utf8"
+      );
+      await tx.unsafe(migrationSql);
+      await tx.unsafe(
+        "INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT (filename) DO NOTHING",
+        [PRIVATE_MEDIA_MIGRATION_FILE]
+      );
+      console.log("[e2e-db] Migration profils vendeurs/médias privés appliquée :", PRIVATE_MEDIA_MIGRATION_FILE);
+    } else {
+      console.log("[e2e-db] Migration profils vendeurs/médias privés déjà enregistrée.");
+    }
+  });
+
+  const privateMediaColumns = await db.unsafe(
+    "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public' AND ((table_name = 'shops' AND column_name IN ('id_document_path', 'seller_legal_type', 'seller_activity_status')) OR (table_name = 'messages' AND column_name = 'image_path'))"
+  );
+  if (privateMediaColumns.length !== 4) {
+    throw new Error("Schéma migration 050 incomplet après préparation E2E.");
+  }
 
   const handoverColumns = await db.unsafe(
     "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'shop_commission_ledger' AND column_name IN ('handover_notified_at', 'auto_release_at', 'issue_reported_at')"
