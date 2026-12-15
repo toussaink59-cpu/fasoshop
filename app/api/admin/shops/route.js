@@ -13,8 +13,21 @@ export async function GET(request) {
   const { page, limit, offset } = parsePagination(request);
 
   const shops = await sql`
-    SELECT s.id, s.name, s.status, s.id_document_type,
-           RIGHT(COALESCE(s.id_document_number, ''), 4) AS id_document_number_suffix,
+    SELECT s.id, s.name, s.status,
+           COALESCE(
+             (SELECT d.document_subtype FROM shop_verification_documents d
+              WHERE d.shop_id = s.id AND d.document_type = 'identity'
+                AND d.status IN ('pending', 'approved')
+              ORDER BY d.uploaded_at DESC LIMIT 1),
+             s.id_document_type
+           ) AS id_document_type,
+           COALESCE(
+             (SELECT RIGHT(COALESCE(d.document_reference, ''), 4) FROM shop_verification_documents d
+              WHERE d.shop_id = s.id AND d.document_type = 'identity'
+                AND d.status IN ('pending', 'approved')
+              ORDER BY d.uploaded_at DESC LIMIT 1),
+             RIGHT(COALESCE(s.id_document_number, ''), 4)
+           ) AS id_document_number_suffix,
            (s.id_document_url IS NOT NULL OR EXISTS (
              SELECT 1 FROM shop_verification_documents d
              WHERE d.shop_id = s.id AND d.document_type = 'identity'
