@@ -95,8 +95,9 @@ export default function ConversationThreadClient({ id, initialThread, initialUse
       const upRes = await fetch(`/api/conversations/${id}/upload`, { method: "POST", body: fd });
       const upData = await upRes.json();
       if (!upRes.ok) throw new Error(upData.error || "Upload échoué");
-      const sent = await sendMessage({ body: "", imageUrl: upData.url });
-      if (!sent) return;
+      // Le point de terminaison d'upload crée déjà le message et conserve
+      // uniquement un chemin Blob privé. Aucun lien public n'est envoyé au navigateur.
+      await loadMessages();
     } catch (err) {
       setError(err.message || "Impossible d'envoyer cette photo.");
     } finally {
@@ -164,8 +165,10 @@ export default function ConversationThreadClient({ id, initialThread, initialUse
                   key={m.id}
                   className={`chat-bubble ${mine ? "chat-bubble-mine" : "chat-bubble-theirs"}`}
                 >
-                  {m.image_url ? (
-                    <img src={m.image_url} alt="Photo partagée" className="chat-bubble-img" />
+                  {m.has_private_image ? (
+                    <img src={`/api/conversations/${id}/attachments/${m.id}`} alt="Photo partagée" className="chat-bubble-img" />
+                  ) : m.image_url ? (
+                    <img src={m.image_url} alt="Ancienne photo partagée" className="chat-bubble-img" />
                   ) : null}
                   {m.body && <p>{m.body}</p>}
                   <span className="chat-bubble-time">{formatTime(m.created_at)}</span>
