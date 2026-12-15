@@ -13,8 +13,10 @@ export async function GET(request, { params }) {
     let pathname = null;
     let contentType = "application/octet-stream";
     let legacyDataUrl = null;
+    let isLegacyDocument = false;
 
     if (documentId === "legacy") {
+      isLegacyDocument = true;
       const [shop] = await sql`SELECT id_document_url FROM shops WHERE id = ${id}`;
       if (!shop?.id_document_url) return new Response("Not found", { status: 404 });
       if (shop.id_document_url.startsWith("data:image/")) {
@@ -55,10 +57,18 @@ export async function GET(request, { params }) {
     if (!token) return Response.json({ error: "Stockage privé non configuré." }, { status: 503 });
     const result = await get(pathname, { access: "private", token, useCache: false });
     if (!result || result.statusCode !== 200) return new Response("Not found", { status: 404 });
+    const actualContentType = result.blob.contentType;
+    const allowedContentTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+    if (!allowedContentTypes.includes(actualContentType)) {
+      return new Response("Type de justificatif non autorisé.", { status: 415 });
+    }
+    if (!isLegacyDocument && actualContentType !== contentType) {
+      return new Response("Le type du fichier ne correspond pas à ses métadonnées.", { status: 415 });
+    }
     return new Response(result.stream, {
       headers: {
-        "Content-Type": contentType,
-        "Content-Disposition": "inline",
+        "Content-Type": actualContentType,
+        "Content-Disposition": actualContentType === "application/pdf" ? "attachment" : "inline",
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "default-src 'none'; sandbox",
