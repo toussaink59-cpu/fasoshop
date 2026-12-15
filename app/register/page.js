@@ -4,12 +4,11 @@ import { Suspense, useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import KimoxaLogo from "@/app/components/KimoxaLogo";
-import PageReturnLink from "@/app/components/PageReturnLink";
 import { COUNTRIES } from "@/lib/countries";
 import { getRequiredLegalDocuments } from "@/lib/legal/documents.mjs";
+import "./register.css";
 import {
-  ShoppingCartIcon, StoreIcon, LockIcon,
-  ChevronRightIcon, UserIcon, MailIcon,
+  ShoppingCartIcon, StoreIcon, LockIcon, ChevronRightIcon,
 } from "@/app/components/Icons";
 
 function getPasswordStrength(pwd) {
@@ -24,7 +23,6 @@ function getPasswordStrength(pwd) {
 }
 
 const STRENGTH_LABELS = ["", "Faible", "Moyen", "Bon", "Excellent"];
-const STRENGTH_COLORS = ["", "#dc2626", "#f59e0b", "#16a34a", "#059669"];
 
 function RegisterForm() {
   const router = useRouter();
@@ -381,7 +379,7 @@ function RegisterForm() {
 
 export default function RegisterPage() {
   return (
-    <Suspense fallback={<div style={{ minHeight: "100vh", background: "#0a0a0a", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>Chargement...</div>}>
+    <Suspense fallback={<div className="register-loading">Préparation de votre espace…</div>}>
       <RegisterForm />
     </Suspense>
   );
