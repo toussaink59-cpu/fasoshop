@@ -35,6 +35,21 @@ test("les nouveaux justificatifs vendeurs sont stockés dans le Blob privé", ()
   assert.doesNotMatch(route, /return NextResponse\.json\(\{[^}]*url:\s*blob\.url/s);
 });
 
+test("les justificatifs professionnels acceptent le PDF privé mais pas les pièces d'identité", () => {
+  const validator = read("../lib/safeImage.js");
+  const upload = read("../app/api/vendor/shop/documents/route.js");
+  const ui = read("../app/components/VendorComplianceProfile.js");
+  const migration = read("../migrations/054_shop_verification_private_pdf.sql");
+  const prepare = read("../scripts/prepare-e2e-database.mjs");
+
+  assert.match(validator, /signature === "%PDF-"/);
+  assert.match(upload, /allowPdf: documentType !== "identity"/);
+  assert.match(ui, /documentType === "identity" \? "image\/jpeg,image\/png,image\/webp"/);
+  assert.match(ui, /application\/pdf/);
+  assert.match(migration, /application\/pdf/);
+  assert.match(prepare, /054_shop_verification_private_pdf\.sql/);
+});
+
 test("les nouvelles images de conversation sont privées et liées au participant", () => {
   const upload = read("../app/api/conversations/[id]/upload/route.js");
   const messages = read("../app/api/conversations/[id]/messages/route.js");
