@@ -320,6 +320,28 @@ try {
     throw new Error("Colonnes de métadonnées des justificatifs absentes après préparation E2E.");
   }
 
+  // Autoriser les PDF dans le registre de justificatifs privés.
+  await db.begin(async (tx) => {
+    const applied = await tx.unsafe(
+      "SELECT filename FROM schema_migrations WHERE filename = $1",
+      [SHOP_DOCUMENT_PDF_MIGRATION_FILE]
+    );
+    if (applied.length === 0) {
+      const migrationSql = fs.readFileSync(
+        new URL("../migrations/" + SHOP_DOCUMENT_PDF_MIGRATION_FILE, import.meta.url),
+        "utf8"
+      );
+      await tx.unsafe(migrationSql);
+      await tx.unsafe(
+        "INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT (filename) DO NOTHING",
+        [SHOP_DOCUMENT_PDF_MIGRATION_FILE]
+      );
+      console.log("[e2e-db] Migration PDF justificatifs privés appliquée :", SHOP_DOCUMENT_PDF_MIGRATION_FILE);
+    } else {
+      console.log("[e2e-db] Migration PDF justificatifs privés déjà enregistrée.");
+    }
+  });
+
   const privateDocumentsTable = await db.unsafe(
     "SELECT to_regclass('public.shop_verification_documents') AS documents_table"
   );
