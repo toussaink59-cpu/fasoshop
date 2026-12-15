@@ -120,7 +120,7 @@ CREATE TABLE shop_verification_documents (
   document_reference VARCHAR(100),
   storage_path TEXT NOT NULL UNIQUE,
   content_type VARCHAR(80) NOT NULL
-    CHECK (content_type IN ('image/jpeg','image/png','image/webp')),
+    CHECK (content_type IN ('image/jpeg','image/png','image/webp','application/pdf')),
   size_bytes INTEGER NOT NULL CHECK (size_bytes BETWEEN 12 AND 5242880),
   original_filename VARCHAR(180),
   status VARCHAR(20) NOT NULL DEFAULT 'pending'
