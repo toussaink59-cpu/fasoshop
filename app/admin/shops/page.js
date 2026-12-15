@@ -32,7 +32,7 @@ function DocumentModal({ shop, onClose, onApprove, onReject, isBusy }) {
 
         <div className="doc-modal-body">
           {shop.has_identity_document ? (
-            <img src={shop.has_identity_document} alt={`Pièce d'identité de ${shop.vendor_name}`} className="doc-modal-image" />
+            <img src={`/api/admin/shops/${shop.id}/identity-document`} alt={`Pièce d'identité de ${shop.vendor_name}`} className="doc-modal-image" />
           ) : (
             <div className="doc-modal-no-image">
               <span style={{ display: "flex", justifyContent: "center", color: "var(--ink-400)" }}><UploadIcon size={48} /></span>
