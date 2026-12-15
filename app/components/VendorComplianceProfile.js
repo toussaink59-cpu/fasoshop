@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const DOCUMENT_LABELS = {
   identity: "Pièce d'identité",
@@ -16,7 +16,6 @@ const DOCUMENT_STATUS = {
   superseded: "Remplacé",
   legacy: "Ancien dossier",
 };
-const CONTROL_STYLE = { width: "100%", marginTop: 5 };
 
 function profileFromShop(shop = {}) {
   return {
@@ -44,6 +43,7 @@ export default function VendorComplianceProfile({ initialShop }) {
   const [identityType, setIdentityType] = useState("cni");
   const [documentNumber, setDocumentNumber] = useState(initialShop?.id_document_number || "");
   const [file, setFile] = useState(null);
+  const fileInputRef = useRef(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -66,19 +66,22 @@ export default function VendorComplianceProfile({ initialShop }) {
     legacy_review: "Ancien dossier à examiner",
   }[identityStatus] || "Statut à vérifier"), [identityStatus]);
 
-  async function loadDocuments() {
-    try {
-      const response = await fetch("/api/vendor/shop/documents", { cache: "no-store" });
-      const data = await response.json();
-      if (response.ok) setDocuments(data.documents || []);
-    } catch {
-      setDocuments([]);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => { loadDocuments(); }, []);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/vendor/shop/documents", { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Impossible de charger les justificatifs.");
+        if (active) setDocuments(data.documents || []);
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError.message || "Impossible de charger les justificatifs.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   function update(field, value) {
     setForm((previous) => ({ ...previous, [field]: value }));
@@ -130,8 +133,10 @@ export default function VendorComplianceProfile({ initialShop }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Impossible d'envoyer le justificatif.");
       setFile(null);
-      event.currentTarget.reset();
-      await loadDocuments();
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      const documentsResponse = await fetch("/api/vendor/shop/documents", { cache: "no-store" });
+      const documentsData = await documentsResponse.json();
+      if (documentsResponse.ok) setDocuments(documentsData.documents || []);
       setSuccess("Justificatif transmis dans l'espace privé. Il reste à vérifier par Kimoxa.");
     } catch (err) {
       setError(err.message || "Une erreur est survenue.");
@@ -284,7 +289,7 @@ export default function VendorComplianceProfile({ initialShop }) {
         )}
         <div>
           <label htmlFor="vendor-verification-file">Fichier justificatif</label>
-          <input id="vendor-verification-file" type="file" accept="image/jpeg,image/png,image/webp" required onChange={(e) => setFile(e.target.files?.[0] || null)} style={inputStyle} />
+          <input ref={fileInputRef} id="vendor-verification-file" type="file" accept="image/jpeg,image/png,image/webp" required onChange={(e) => setFile(e.target.files?.[0] || null)} style={inputStyle} />
           {file && <p className="vendor-setting-hint">{file.name} · {(file.size / 1024 / 1024).toFixed(2)} Mo</p>}
         </div>
         <button type="submit" className="btn btn-primary" disabled={uploading || loading}>
