@@ -85,7 +85,13 @@ test("les anciennes pièces historiques restent visibles après un nouveau dép�
   assert.match(adminList, /id: "legacy"/);
   assert.match(adminFile, /documentId === "legacy"/);
   assert.match(adminUi, /DOC_LABELS\[doc\.identity_type\]/);
+  assert.match(adminUi, /doc\.document_reference_suffix/);
   assert.match(vendorShop, /document_reference/);
+  const metadataMigration = read("../migrations/053_shop_verification_document_metadata.sql");
+  const prepare = read("../scripts/prepare-e2e-database.mjs");
+  assert.match(metadataMigration, /ADD COLUMN IF NOT EXISTS document_subtype/);
+  assert.match(metadataMigration, /ADD COLUMN IF NOT EXISTS document_reference/);
+  assert.match(prepare, /053_shop_verification_document_metadata\.sql/);
 });
 
 test("les informations publiques vendeur ne sont visibles qu'après prise de connaissance", () => {
