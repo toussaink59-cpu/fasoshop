@@ -15,6 +15,26 @@ function clean(value, max, field) {
   return valueClean || null;
 }
 
+export async function GET() {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "vendor") return NextResponse.json({ error: "Accès non autorisé." }, { status: 401 });
+  try {
+    const [shop] = await sql`
+      SELECT id, name, legal_entity_type, activity_nature, activity_description,
+        business_name, business_address, is_regulated_activity, regulated_activity_details,
+        rccm_number, ifu_number, professional_authorization_type,
+        professional_authorization_number, professional_authorization_expires_at,
+        identity_verification_status, identity_profile_submitted_at
+      FROM shops WHERE vendor_id = ${user.id} LIMIT 1
+    `;
+    if (!shop) return NextResponse.json({ error: "Boutique introuvable." }, { status: 404 });
+    return NextResponse.json({ shop });
+  } catch (error) {
+    console.error("[vendor/shop/profile] load failed:", error?.message || error);
+    return NextResponse.json({ error: "Impossible de charger le profil professionnel." }, { status: 500 });
+  }
+}
+
 export async function PATCH(request) {
   if (!sameOrigin(request)) return NextResponse.json({ error: "Origine non autorisée." }, { status: 403 });
   const user = await getCurrentUser();
