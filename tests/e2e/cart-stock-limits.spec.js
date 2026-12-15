@@ -98,7 +98,10 @@ test("le panier actualise le stock et bloque une quantité supérieure au dispon
     } catch {
       return false;
     }
-  }, { timeout: 15_000 });
+  // La requête part après hydratation de /cart ; au premier accès, `next dev`
+  // compile d'abord la route (~10 s mesurés en local, davantage sur un runner CI).
+  // Le délai laisse passer cette compilation sans modifier ce que le test vérifie.
+  }, { timeout: 60_000 });
 
   const cartPageResponse = await page.goto(`${BASE_URL}/cart`);
   expect(
@@ -136,7 +139,9 @@ test("le panier actualise le stock et bloque une quantité supérieure au dispon
 
   await minus.click();
   await expect(page.locator(".qty-stepper span[aria-live='polite']")).toHaveText("4");
-  await expect(stockWarning).toHaveText("4 en stock");
+  // Le message de stock est le même élément <small role="status"> : son texte change,
+  // d'où un locator sur le rôle plutôt que sur l'ancien texte.
+  await expect(page.locator("small[role='status']").filter({ hasText: "en stock" })).toHaveText("4 en stock");
   await expect(plus).toBeDisabled();
   await expect(checkout).toBeEnabled();
 });

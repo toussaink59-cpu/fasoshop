@@ -56,6 +56,11 @@ export async function GET(request) {
         AND ${recognizedRevenueFilter}
         AND scl.delivery_status <> 'cancelled'
         AND COALESCE(o.dispute_open, FALSE) = FALSE
+        AND NOT EXISTS (
+          SELECT 1 FROM order_return_requests rr
+          WHERE rr.order_id = scl.order_id AND rr.shop_id = scl.shop_id
+            AND rr.status IN ('submitted', 'under_review', 'accepted')
+        )
         AND EXISTS (
           SELECT 1 FROM payments p
           WHERE p.order_id = o.id AND p.status = 'success'

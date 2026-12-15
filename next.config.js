@@ -1,6 +1,13 @@
 const { withSentryConfig } = require("@sentry/nextjs");
 
+const { PHASE_DEVELOPMENT_SERVER } = require("next/constants");
+
 const isDev = process.env.NODE_ENV === "development";
+// Vrai uniquement pour `next dev`, quel que soit NODE_ENV. Les E2E lancent
+// `next dev` avec NODE_ENV=test : sans cela, la CSP interdit l'eval utilisé par
+// le runtime de développement, le bundle client ne s'exécute pas et la page ne
+// s'hydrate jamais (les boutons React restent inertes). Jamais vrai en build/start.
+let isDevServer = false;
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -31,7 +38,7 @@ const nextConfig = {
       "'self'",
       "'unsafe-inline'", // necessaire pour Next.js inline scripts (hydration)
       // unsafe-eval RETIRE en production (securite) - garde en dev pour HMR
-      ...(isDev ? ["'unsafe-eval'"] : []),
+      ...(isDev || isDevServer ? ["'unsafe-eval'"] : []),
       "https://*.sentry-cdn.com",
       "https://*.ingest.sentry.io",
       "https://plausible.io", // Plausible analytics (debloque)
@@ -87,4 +94,7 @@ const sentryOptions = {
   webpack: { treeshake: { removeDebugLogging: true } },
 };
 
-module.exports = withSentryConfig(nextConfig, sentryOptions);
+module.exports = (phase) => {
+  isDevServer = phase === PHASE_DEVELOPMENT_SERVER;
+  return withSentryConfig(nextConfig, sentryOptions);
+};
