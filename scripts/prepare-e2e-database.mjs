@@ -9,6 +9,7 @@ const MIGRATION_FILE = "043_email_verification.sql";
 const LEGAL_MIGRATION_FILE = "047_legal_document_acceptances.sql";
 const RETURN_MIGRATION_FILE = "048_order_return_requests.sql";
 const EXPIRATION_EMAIL_MIGRATION_FILE = "049_order_payment_expiration_emails.sql";
+const SHOP_PRIVACY_MIGRATION_FILE = "050_vendor_profiles_private_documents.sql";
 const BOOTSTRAP_MIGRATION_FILE = "000_bootstrap_missing_tables.sql";
 const PAYOUT_MIGRATION_FILE = "039_server_authoritative_manual_payouts.sql";
 const HANDOVER_MIGRATION_FILE = "045_handover_confirmation_window.sql";
@@ -200,6 +201,36 @@ try {
       console.log("[e2e-db] Migration expiration commande déjà enregistrée.");
     }
   });
+
+  // Profils vendeurs et justificatifs privés : la garde d'identité ci-dessus
+  // limite cette migration à la branche Neon CI dédiée, jamais à Production.
+  await db.begin(async (tx) => {
+    const applied = await tx.unsafe(
+      "SELECT filename FROM schema_migrations WHERE filename = $1",
+      [SHOP_PRIVACY_MIGRATION_FILE]
+    );
+    if (applied.length === 0) {
+      const migrationSql = fs.readFileSync(
+        new URL("../migrations/" + SHOP_PRIVACY_MIGRATION_FILE, import.meta.url),
+        "utf8"
+      );
+      await tx.unsafe(migrationSql);
+      await tx.unsafe(
+        "INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT (filename) DO NOTHING",
+        [SHOP_PRIVACY_MIGRATION_FILE]
+      );
+      console.log("[e2e-db] Migration profil vendeur / pièces privées appliquée :", SHOP_PRIVACY_MIGRATION_FILE);
+    } else {
+      console.log("[e2e-db] Migration profil vendeur / pièces privées déjà enregistrée.");
+    }
+  });
+
+  const privateDocumentsTable = await db.unsafe(
+    "SELECT to_regclass('public.shop_verification_documents') AS documents_table"
+  );
+  if (!privateDocumentsTable[0]?.documents_table) {
+    throw new Error("Table des justificatifs privés absente après préparation E2E.");
+  }
 
   const handoverColumns = await db.unsafe(
     "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'shop_commission_ledger' AND column_name IN ('handover_notified_at', 'auto_release_at', 'issue_reported_at')"
