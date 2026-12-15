@@ -18,7 +18,9 @@ export async function GET() {
   if (!user || user.role !== "vendor") return NextResponse.json({ error: "Accès non autorisé." }, { status: 401 });
   try {
     const rows = await sql`
-      SELECT d.id, d.document_type, d.content_type, d.size_bytes, d.status,
+      SELECT d.id, d.document_type, d.document_subtype,
+             RIGHT(COALESCE(d.document_reference, ''), 4) AS document_reference_suffix,
+             d.content_type, d.size_bytes, d.status,
              d.uploaded_at, d.reviewed_at, d.review_note
       FROM shop_verification_documents d
       JOIN shops s ON s.id = d.shop_id
@@ -98,10 +100,7 @@ export async function POST(request) {
         `;
         await tx`
           UPDATE shops
-          SET id_document_type = ${identityType},
-              id_document_number = ${documentNumber},
-              id_document_url = ${"private:" + blob.pathname},
-              identity_verification_status = 'pending',
+          SET identity_verification_status = 'pending',
               identity_profile_submitted_at = NOW(),
               identity_reviewed_at = NULL,
               identity_reviewed_by = NULL,
@@ -113,11 +112,17 @@ export async function POST(request) {
       }
       const [doc] = await tx`
         INSERT INTO shop_verification_documents
-          (shop_id, document_type, storage_path, content_type, size_bytes, original_filename, uploaded_by)
+          (shop_id, document_type, document_subtype, document_reference,
+           storage_path, content_type, size_bytes, original_filename, uploaded_by)
         VALUES
-          (${shop.id}, ${documentType}, ${blob.pathname}, ${inspection.type}, ${file.size},
+          (${shop.id}, ${documentType},
+           ${documentType === "identity" ? identityType : null},
+           ${documentType === "identity" ? documentNumber : null},
+           ${blob.pathname}, ${inspection.type}, ${file.size},
            ${String(file.name || "document").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 180)}, ${user.id})
-        RETURNING id, document_type, content_type, size_bytes, status, uploaded_at
+        RETURNING id, document_type, document_subtype,
+          RIGHT(COALESCE(document_reference, ''), 4) AS document_reference_suffix,
+          content_type, size_bytes, status, uploaded_at
       `;
       return doc;
     });
