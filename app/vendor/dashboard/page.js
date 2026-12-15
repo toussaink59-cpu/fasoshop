@@ -339,19 +339,27 @@ export default function VendorDashboard() {
     if (!resubmitDocNumber.trim()) { setResubmitError("Le numéro de la pièce est requis."); return; }
     setResubmitting(true);
     try {
-      const res = await fetch("/api/vendor/shop", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          idDocumentType: resubmitDocType,
-          idDocumentNumber: resubmitDocNumber,
-          idDocumentUrl: docDataUrl,
-        }),
+      const [, encodedImage] = docDataUrl.split(",");
+      if (!encodedImage) throw new Error("Image invalide. Sélectionnez à nouveau votre pièce.");
+      const binary = atob(encodedImage);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+      const file = new File([bytes], "justificatif-identite.jpg", { type: "image/jpeg" });
+      const formData = new FormData();
+      formData.append("documentType", resubmitDocType);
+      formData.append("documentNumber", resubmitDocNumber.trim());
+      formData.append("file", file);
+
+      const res = await fetch("/api/vendor/shop/identity-document", {
+        method: "POST",
+        body: formData,
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erreur lors de la soumission.");
-      setShop(data.shop); setDocDataUrl("");
-      setSuccess("Pièce d'identité soumise ! Nous vérifions votre compte.");
+      const refreshed = await fetch("/api/vendor/shop").then((response) => response.json());
+      setShop(refreshed.shop || { ...data.shop });
+      setDocDataUrl("");
+      setSuccess("Justificatif transmis. La boutique reste en attente de vérification.");
     } catch (err) {
       setResubmitError(err.message || "Impossible de soumettre votre pièce. Réessayez.");
     } finally {
@@ -450,7 +458,7 @@ export default function VendorDashboard() {
       />
       <div style={{ justifyContent: "flex-start", color: "var(--text-faint)", paddingTop: 10, fontSize: "0.75rem", display: "flex", alignItems: "center", gap: 6 }}>
         <LockIcon size={14} />
-        <span>Vos données sont chiffrées et utilisées uniquement pour la vérification.</span>
+        <span>Votre justificatif est destiné à la vérification et n'est pas publié sur votre boutique.</span>
       </div>
     </>
   );
@@ -530,7 +538,7 @@ export default function VendorDashboard() {
         </div>
 
         {/* ================= KYC ================= */}
-        {shop && shop.status === "pending" && (!shop.id_document_type || !shop.id_document_url) && (
+        {shop && shop.status === "pending" && (!shop.id_document_type || !shop.has_identity_document) && (
           <div className="panel" style={{ marginBottom: 20, borderColor: "var(--warning)", background: "var(--warning-soft)" }}>
             <div className="panel-body">
               <h3 className="panel-title" style={{ marginBottom: 8 }}>
@@ -546,7 +554,7 @@ export default function VendorDashboard() {
           </div>
         )}
 
-        {shop && shop.status === "pending" && shop.id_document_type && shop.id_document_url && (
+        {shop && shop.status === "pending" && shop.id_document_type && shop.has_identity_document && (
           <div className="panel" style={{ marginBottom: 20, background: "var(--info-soft)", borderColor: "transparent" }}>
             <div className="panel-body" style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <ClockIcon size={18} style={{ color: "var(--info)", flexShrink: 0 }} />
