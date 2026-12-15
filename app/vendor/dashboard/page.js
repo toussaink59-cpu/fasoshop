@@ -80,7 +80,7 @@ export default function VendorDashboard() {
   const [resubmitDocNumber, setResubmitDocNumber] = useState("");
   const [resubmitError, setResubmitError] = useState("");
   const [resubmitting, setResubmitting] = useState(false);
-  const [docDataUrl, setDocDataUrl] = useState("");
+  const [docFile, setDocFile] = useState(null);
   const [docBusy, setDocBusy] = useState(false);
 
   // Nouveau produit
@@ -296,62 +296,43 @@ export default function VendorDashboard() {
   }
 
   /* ------------------------------------------------------------------- KYC */
-  async function compressImage(file, maxDim = 900, quality = 0.72) {
-    const raw = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-    const img = await new Promise((resolve, reject) => {
-      const i = new Image();
-      i.onload = () => resolve(i);
-      i.onerror = reject;
-      i.src = raw;
-    });
-    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(img.width * scale);
-    canvas.height = Math.round(img.height * scale);
-    canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", quality);
-  }
-
   async function handleDocFile(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const file = e.target.files?.[0] || null;
     setResubmitError("");
+    if (!file) { setDocFile(null); return; }
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setResubmitError("Format non supporté. Utilisez JPG, PNG ou WEBP."); return;
+      setDocFile(null);
+      setResubmitError("Format non supporté. Utilisez JPG, PNG ou WEBP.");
+      return;
     }
-    if (file.size > 8 * 1024 * 1024) { setResubmitError("Image trop lourde (8 Mo max)."); return; }
-    setDocBusy(true);
-    try { setDocDataUrl(await compressImage(file)); }
-    catch { setResubmitError("Impossible de lire cette image."); }
-    setDocBusy(false);
+    if (file.size > 5 * 1024 * 1024) {
+      setDocFile(null);
+      setResubmitError("Image trop lourde (5 Mo maximum).");
+      return;
+    }
+    setDocFile(file);
   }
 
   async function handleResubmitDocuments(e) {
     e.preventDefault();
     if (resubmitting) return;
     setResubmitError("");
-    if (!docDataUrl) { setResubmitError("La photo de la pièce d'identité est obligatoire."); return; }
+    if (!docFile) { setResubmitError("La photo de la pièce d'identité est obligatoire."); return; }
     if (!resubmitDocNumber.trim()) { setResubmitError("Le numéro de la pièce est requis."); return; }
     setResubmitting(true);
     try {
-      const res = await fetch("/api/vendor/shop", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          idDocumentType: resubmitDocType,
-          idDocumentNumber: resubmitDocNumber,
-          idDocumentUrl: docDataUrl,
-        }),
-      });
+      const formData = new FormData();
+      formData.append("file", docFile);
+      formData.append("documentType", "identity");
+      formData.append("identityType", resubmitDocType);
+      formData.append("documentNumber", resubmitDocNumber.trim());
+      const res = await fetch("/api/vendor/shop/documents", { method: "POST", body: formData });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erreur lors de la soumission.");
-      setShop(data.shop); setDocDataUrl("");
-      setSuccess("Pièce d'identité soumise ! Nous vérifions votre compte.");
+      const refreshed = await fetch("/api/vendor/shop", { cache: "no-store" }).then((response) => response.json());
+      if (refreshed.shop) setShop(refreshed.shop);
+      setDocFile(null);
+      setSuccess("Pièce d'identité transmise dans l'espace privé. Nous vérifions votre dossier.");
     } catch (err) {
       setResubmitError(err.message || "Impossible de soumettre votre pièce. Réessayez.");
     } finally {
@@ -427,11 +408,11 @@ export default function VendorDashboard() {
   const DocUploadZone = (
     <>
       <label className="doc-upload-zone" htmlFor="vendor-doc-file">
-        {docDataUrl ? (
+        {docFile ? (
           <>
-            <img src={docDataUrl} alt="Aperçu de la pièce" className="doc-upload-preview" />
+            <strong>{docFile.name}</strong>
             <div className="doc-upload-hint" style={{ display: "flex", alignItems: "center", gap: 6, justifyContent: "center" }}>
-              <CheckCircleIcon size={16} /> Photo ajoutée — cliquez pour remplacer
+              <CheckCircleIcon size={16} /> Fichier sélectionné — cliquez pour remplacer
             </div>
           </>
         ) : (
@@ -440,7 +421,7 @@ export default function VendorDashboard() {
               <UploadIcon size={32} style={{ color: "var(--gold)" }} />
             </div>
             <strong>{docBusy ? "Traitement..." : "Photo de la pièce (recto) *"}</strong>
-            <div className="doc-upload-hint">JPG, PNG ou WEBP · 8 Mo max · image nette et lisible</div>
+            <div className="doc-upload-hint">JPG, PNG ou WEBP · 5 Mo max · image nette et lisible</div>
           </>
         )}
       </label>
@@ -530,7 +511,7 @@ export default function VendorDashboard() {
         </div>
 
         {/* ================= KYC ================= */}
-        {shop && shop.status === "pending" && (!shop.id_document_type || !shop.id_document_url) && (
+        {shop && shop.status === "pending" && (!shop.id_document_type || !shop.has_id_document) && (
           <div className="panel" style={{ marginBottom: 20, borderColor: "var(--warning)", background: "var(--warning-soft)" }}>
             <div className="panel-body">
               <h3 className="panel-title" style={{ marginBottom: 8 }}>
@@ -546,7 +527,7 @@ export default function VendorDashboard() {
           </div>
         )}
 
-        {shop && shop.status === "pending" && shop.id_document_type && shop.id_document_url && (
+        {shop && shop.status === "pending" && shop.id_document_type && shop.has_id_document && (
           <div className="panel" style={{ marginBottom: 20, background: "var(--info-soft)", borderColor: "transparent" }}>
             <div className="panel-body" style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <ClockIcon size={18} style={{ color: "var(--info)", flexShrink: 0 }} />
