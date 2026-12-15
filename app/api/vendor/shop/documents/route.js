@@ -94,7 +94,7 @@ export async function POST(request) {
               identity_reviewed_at = NULL,
               identity_reviewed_by = NULL,
               identity_review_note = NULL,
-              status = CASE WHEN status = 'rejected' THEN 'pending' ELSE status END,
+              status = 'pending',
               rejection_reason = NULL
           WHERE id = ${shop.id}
         `;
