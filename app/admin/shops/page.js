@@ -61,6 +61,7 @@ function DocumentModal({ shop, onClose, onApprove, onReject, isBusy }) {
           <div className="doc-modal-info">
             <div className="doc-modal-info-row"><span className="doc-modal-label">Titulaire</span><strong>{shop.legal_entity_type === "company" ? "Entreprise / personne morale" : shop.legal_entity_type === "individual" ? "Personne physique" : "Non renseigné"}</strong></div>
             <div className="doc-modal-info-row"><span className="doc-modal-label">Nature de l'activité</span><strong>{shop.activity_nature === "professional" ? "Professionnelle" : shop.activity_nature === "non_professional" ? "Non professionnelle" : "À examiner"}</strong></div>
+            <div className="doc-modal-info-row"><span className="doc-modal-label">Prise de connaissance de l'affichage public</span><strong>{shop.public_seller_information_acknowledged ? "Confirmée" : "Non confirmée"}</strong></div>
             <div className="doc-modal-info-row"><span className="doc-modal-label">Nom commercial</span><span>{shop.business_name || "—"}</span></div>
             <div className="doc-modal-info-row"><span className="doc-modal-label">Adresse de l'activité</span><span>{shop.business_address || "—"}</span></div>
             <div className="doc-modal-info-row"><span className="doc-modal-label">Description</span><span>{shop.activity_description || "—"}</span></div>
