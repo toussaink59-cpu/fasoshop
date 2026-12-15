@@ -1,0 +1,71 @@
+export const runtime = "nodejs";
+
+import { get } from "@vercel/blob";
+import sql from "@/lib/db";
+import { adminGuard } from "@/lib/adminAuth";
+
+export async function GET(request, { params }) {
+  const guardError = await adminGuard(request);
+  if (guardError) return guardError;
+  const { id, documentId } = await params;
+
+  try {
+    let pathname = null;
+    let contentType = "application/octet-stream";
+    let legacyDataUrl = null;
+
+    if (documentId === "legacy") {
+      const [shop] = await sql`SELECT id_document_url FROM shops WHERE id = ${id}`;
+      if (!shop?.id_document_url) return new Response("Not found", { status: 404 });
+      if (shop.id_document_url.startsWith("data:image/")) {
+        legacyDataUrl = shop.id_document_url;
+      } else if (shop.id_document_url.startsWith("private:")) {
+        pathname = shop.id_document_url.slice("private:".length);
+      } else {
+        return new Response("Not found", { status: 404 });
+      }
+    } else {
+      const [document] = await sql`
+        SELECT storage_path, content_type
+        FROM shop_verification_documents
+        WHERE id = ${documentId} AND shop_id = ${id}
+      `;
+      if (!document) return new Response("Not found", { status: 404 });
+      pathname = document.storage_path;
+      contentType = document.content_type;
+    }
+
+    if (legacyDataUrl) {
+      const match = legacyDataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+      if (!match) return new Response("Unsupported legacy document", { status: 415 });
+      const bytes = Buffer.from(match[2], "base64");
+      return new Response(bytes, {
+        headers: {
+          "Content-Type": match[1],
+          "Content-Length": String(bytes.byteLength),
+          "Content-Disposition": "inline",
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; sandbox",
+        },
+      });
+    }
+
+    const token = process.env.PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN;
+    if (!token) return Response.json({ error: "Stockage privé non configuré." }, { status: 503 });
+    const result = await get(pathname, { access: "private", token, useCache: false });
+    if (!result || result.statusCode !== 200) return new Response("Not found", { status: 404 });
+    return new Response(result.stream, {
+      headers: {
+        "Content-Type": contentType,
+        "Content-Disposition": "inline",
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+      },
+    });
+  } catch (error) {
+    console.error("[admin/shop/document] delivery failed:", error?.message || error);
+    return new Response("Impossible d'ouvrir ce document.", { status: 500 });
+  }
+}
