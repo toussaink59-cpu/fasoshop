@@ -216,6 +216,16 @@ export default function CartClient({ initialUser, categories }) {
           key,
           shopId: item.shopId,
           shopName: live?.name || item.shopName || "Boutique partenaire",
+          vendorDisplayName: live?.vendor_display_name || "",
+          legalEntityType: live?.legal_entity_type || "",
+          activityNature: live?.activity_nature || "",
+          businessName: live?.business_name || "",
+          businessAddress: live?.business_address || "",
+          city: live?.city || "",
+          rccmNumber: live?.rccm_number || "",
+          ifuNumber: live?.ifu_number || "",
+          professionalAuthorizationType: live?.professional_authorization_type || "",
+          professionalAuthorizationNumber: live?.professional_authorization_number || "",
           offersDelivery: live ? Boolean(live.offers_delivery) : (item.offersDelivery ?? true),
           offersPickup: live ? Boolean(live.offers_pickup) : (item.offersPickup ?? true),
           deliveryFee: live ? Number(live.delivery_fee) || 0 : item.deliveryFee != null ? Number(item.deliveryFee) : 1500,
@@ -360,6 +370,50 @@ export default function CartClient({ initialUser, categories }) {
                 <InfoIcon size={18} /> Votre panier contient <strong>{shopDeliveryDetails.length} boutiques</strong> — chaque boutique prépare sa commande et propose son propre mode de livraison.
               </div>
             )}
+
+            <section aria-label="Informations sur les vendeurs" style={{ background: "var(--cream-100, #faf7f2)", border: "1px solid var(--border)", borderRadius: 10, padding: "12px 14px", marginBottom: 16 }}>
+              <h2 style={{ fontSize: "0.95rem", margin: "0 0 8px" }}>Informations sur les vendeurs</h2>
+              <div style={{ display: "grid", gap: 10 }}>
+                {shopDeliveryDetails.map((shop) => (
+                  <div key={shop.key} style={{ borderTop: "1px solid var(--border)", paddingTop: 8 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                      <strong>{shop.shopName}</strong>
+                      <Link href={shop.shopId ? `/boutique/${shop.shopId}` : "/shop"} style={{ fontSize: "0.8rem", textDecoration: "underline" }}>
+                        Voir la boutique
+                      </Link>
+                    </div>
+                    {shop.vendorDisplayName && <div style={{ fontSize: "0.84rem", marginTop: 3 }}>Vendeur : {shop.vendorDisplayName}</div>}
+                    {shop.businessName && <div style={{ fontSize: "0.84rem" }}>Nom commercial : {shop.businessName}</div>}
+                    {shop.activityNature && shop.activityNature !== "to_review" && (
+                      <div style={{ fontSize: "0.82rem", color: "var(--ink-600)" }}>
+                        Statut d'activité déclaré : {shop.activityNature === "professional" ? "professionnelle" : "non professionnelle"}
+                      </div>
+                    )}
+                    {shop.businessAddress && <div style={{ fontSize: "0.82rem", color: "var(--ink-600)" }}>Adresse de l'activité : {shop.businessAddress}</div>}
+                    {!shop.businessAddress && shop.city && <div style={{ fontSize: "0.82rem", color: "var(--ink-600)" }}>Localisation : {shop.city}</div>}
+                    {(shop.rccmNumber || shop.ifuNumber) && (
+                      <div style={{ fontSize: "0.8rem", color: "var(--ink-600)", marginTop: 2 }}>
+                        {shop.rccmNumber && <>RCCM : {shop.rccmNumber}</>}
+                        {shop.rccmNumber && shop.ifuNumber ? " · " : ""}
+                        {shop.ifuNumber && <>IFU : {shop.ifuNumber}</>}
+                      </div>
+                    )}
+                    {shop.professionalAuthorizationType && (
+                      <div style={{ fontSize: "0.8rem", color: "var(--ink-600)" }}>
+                        Autorisation : {shop.professionalAuthorizationType}
+                        {shop.professionalAuthorizationNumber ? ` n° ${shop.professionalAuthorizationNumber}` : ""}
+                      </div>
+                    )}
+                    {!shop.vendorDisplayName && !shop.businessName && !shop.businessAddress &&
+                      !shop.rccmNumber && !shop.ifuNumber && !shop.professionalAuthorizationType && (
+                        <p style={{ fontSize: "0.8rem", color: "var(--ink-500)", margin: "4px 0 0" }}>
+                          Les informations professionnelles de cette boutique sont en cours de complément. Vous pouvez consulter sa vitrine ou contacter le vendeur via Kimoxa.
+                        </p>
+                      )}
+                  </div>
+                ))}
+              </div>
+            </section>
 
             {deliveryMethod === "delivery" && !canDeliver && (
               <div style={{ background: "#fef2f2", border: "1px solid #fca5a5", color: "#991b1b", padding: "10px 14px", borderRadius: "10px", fontSize: "0.85rem", marginBottom: "16px", display: "flex", alignItems: "center", gap: 8 }}>
