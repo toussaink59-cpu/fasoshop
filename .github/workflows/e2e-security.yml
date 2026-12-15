@@ -1,4 +1,11 @@
 name: "E2E Security Tests"
+
+# Une seule exécution par PR : évite que plusieurs runs manipulent en parallèle
+# la même branche Neon E2E lors d'une série de commits rapprochés.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main, fix/kimoxa-buyer-vendor-audit-followup]
