@@ -153,3 +153,23 @@ tant que leur issue n'est pas connue.
 
 Le Cron protégé par CRON_SECRET s'exécute toutes les 15 minutes. La règle
 s'applique donc dès l'échéance de 24 heures au prochain passage du Cron.
+
+
+## Migration 050 — profil vendeur et médias privés (préparée, non appliquée)
+
+`050_private_media_vendor_profile.sql` prépare les déclarations de forme
+juridique et de nature d'activité du vendeur, les informations d'entreprise
+lorsqu'elles sont applicables, ainsi que les chemins privés des justificatifs
+d'identité et des images de conversation.
+
+La migration est additive et idempotente. Elle ne déplace ni ne supprime les
+anciens justificatifs base64 stockés dans `shops.id_document_url`, ni les
+anciennes images publiques stockées dans `messages.image_url`. Une route
+administrative protégée conserve temporairement la lecture des anciens
+justificatifs.
+
+**État au 15 décembre 2026 :** fichier préparé sur une branche GitHub de
+proposition. Il n'a été appliqué ni sur Preview ni sur Production. Avant
+application, vérifier le schéma de la branche Neon de test et exécuter les
+tests de migration. Aucune application en Production n'est autorisée par ce
+changement.
