@@ -13,7 +13,17 @@ export async function GET() {
     }
 
     const rows = await sql`
-      SELECT * FROM shops WHERE vendor_id = ${user.id} LIMIT 1
+      SELECT
+        id, vendor_id, name, description, status, created_at, city, main_category_id,
+        mobile_money_number, mobile_money_operator, mobile_money_provider,
+        delivery_fee, offers_delivery, offers_pickup, rejection_reason, verified_at,
+        id_document_type, id_document_number,
+        (id_document_path IS NOT NULL OR id_document_url IS NOT NULL) AS has_identity_document,
+        seller_legal_type, seller_activity_status, business_legal_name,
+        business_address, regulated_activity, seller_profile_declared_at
+      FROM shops
+      WHERE vendor_id = ${user.id}
+      LIMIT 1
     `;
 
     return NextResponse.json({ shop: rows[0] || null });
@@ -47,10 +57,17 @@ export async function PATCH(request) {
     const shopId = rows[0].id;
 
     const body = await request.json().catch(() => ({}));
+    if (
+      Object.prototype.hasOwnProperty.call(body, "idDocumentType")
+      || Object.prototype.hasOwnProperty.call(body, "idDocumentNumber")
+      || Object.prototype.hasOwnProperty.call(body, "idDocumentUrl")
+    ) {
+      return NextResponse.json({
+        error: "Les pièces d'identité doivent être transmises par le formulaire de dépôt sécurisé.",
+      }, { status: 400 });
+    }
+
     const {
-      idDocumentType,
-      idDocumentNumber,
-      idDocumentUrl,
       mobileMoneyNumber,
       mobileMoneyOperator,
       city,
@@ -62,37 +79,6 @@ export async function PATCH(request) {
     const fields = [];
     const values = [];
     let idx = 1;
-
-    if (idDocumentType !== undefined) {
-      if (!["cni", "passeport", "permis"].includes(idDocumentType)) {
-        return NextResponse.json({ error: "Type de pièce invalide" }, { status: 400 });
-      }
-      fields.push(`id_document_type = $${idx++}`);
-      values.push(idDocumentType);
-    }
-
-    if (idDocumentNumber !== undefined) {
-      if (!String(idDocumentNumber).trim()) {
-        return NextResponse.json({ error: "Numéro de pièce requis" }, { status: 400 });
-      }
-      const validDocumentImage =
-        typeof idDocumentUrl === "string" &&
-        idDocumentUrl.length <= 2_000_000 &&
-        /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(idDocumentUrl);
-      if (!validDocumentImage) {
-        return NextResponse.json({ error: "Une nouvelle photo de la pièce au format JPEG est obligatoire." }, { status: 400 });
-      }
-      fields.push(`id_document_number = $${idx++}`);
-      values.push(String(idDocumentNumber).trim());
-      fields.push(`status = $${idx++}`);
-      values.push("pending");
-      fields.push(`rejection_reason = NULL`);
-    }
-
-    if (idDocumentUrl !== undefined) {
-      fields.push(`id_document_url = $${idx++}`);
-      values.push(idDocumentUrl);
-    }
 
     if (mobileMoneyNumber !== undefined) {
       const cleaned = String(mobileMoneyNumber).replace(/\s+/g, "");
@@ -180,7 +166,18 @@ export async function PATCH(request) {
       );
     });
 
-    return NextResponse.json({ shop: updated[0] });
+    const [safeShop] = await sql`
+      SELECT
+        id, vendor_id, name, description, status, created_at, city, main_category_id,
+        mobile_money_number, mobile_money_operator, mobile_money_provider,
+        delivery_fee, offers_delivery, offers_pickup, rejection_reason, verified_at,
+        id_document_type, id_document_number,
+        (id_document_path IS NOT NULL OR id_document_url IS NOT NULL) AS has_identity_document,
+        seller_legal_type, seller_activity_status, business_legal_name,
+        business_address, regulated_activity, seller_profile_declared_at
+      FROM shops WHERE id = ${shopId}
+    `;
+    return NextResponse.json({ shop: safeShop || null });
   } catch (err) {
     if (err?.code === "payout_pending" || err?.code === "shop_change_request_required") return NextResponse.json({ error: err.message }, { status: 409 });
     console.error("[vendor/shop] PATCH error:", err);
