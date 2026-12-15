@@ -8,6 +8,7 @@ const LEGACY_MIGRATION_FILE = "041_email_verification.sql";
 const MIGRATION_FILE = "043_email_verification.sql";
 const LEGAL_MIGRATION_FILE = "047_legal_document_acceptances.sql";
 const RETURN_MIGRATION_FILE = "048_order_return_requests.sql";
+const BOOTSTRAP_MIGRATION_FILE = "000_bootstrap_missing_tables.sql";
 const PAYOUT_MIGRATION_FILE = "039_server_authoritative_manual_payouts.sql";
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL absent : préparation E2E annulée.");
@@ -24,6 +25,36 @@ try {
   await db.unsafe(
     "CREATE TABLE IF NOT EXISTS schema_migrations (filename TEXT PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT NOW())"
   );
+
+  // La migration 039 dépend de payout_requests, créée par le bootstrap 000.
+  // Certaines bases CI anciennes n'ont pas exécuté ce bootstrap initial.
+  // On ne le lance qu'après vérification de l'identité ci-tests ci-dessus.
+  await db.begin(async (tx) => {
+    const payoutRequests = await tx.unsafe(
+      "SELECT to_regclass('public.payout_requests') AS payout_requests_table"
+    );
+    if (!payoutRequests[0]?.payout_requests_table) {
+      const bootstrapSql = fs.readFileSync(
+        new URL("../migrations/" + BOOTSTRAP_MIGRATION_FILE, import.meta.url),
+        "utf8"
+      );
+      await tx.unsafe(bootstrapSql);
+      await tx.unsafe(
+        "INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT (filename) DO NOTHING",
+        [BOOTSTRAP_MIGRATION_FILE]
+      );
+      console.log("[e2e-db] Bootstrap de base appliqué :", BOOTSTRAP_MIGRATION_FILE);
+    } else {
+      console.log("[e2e-db] Table payout_requests déjà présente.");
+    }
+
+    const verified = await tx.unsafe(
+      "SELECT to_regclass('public.payout_requests') AS payout_requests_table"
+    );
+    if (!verified[0]?.payout_requests_table) {
+      throw new Error("Table payout_requests absente après le bootstrap E2E.");
+    }
+  });
 
   await db.begin(async (tx) => {
     // Retire l’ancien nom 041 (collision avec la migration LigdiCash).
