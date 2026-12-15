@@ -304,7 +304,7 @@ export default function AdminShopsPage() {
                       {s.city && <div className="admin-shop-meta" style={{ display: "flex", alignItems: "center", gap: 6 }}><MapPinIcon size={14} /> {s.city}</div>}
                       <div className="admin-shop-doc-line">
                         {s.id_document_type ? (
-                          <><strong>{DOC_LABELS[s.id_document_type] || s.id_document_type}</strong>{" n° "}<code>{s.id_document_number}</code></>
+                          <><strong>{DOC_LABELS[s.id_document_type] || s.id_document_type}</strong>{s.id_document_number_suffix ? <>{" n° ••••"}<code>{s.id_document_number_suffix}</code></> : null}</>
                         ) : (<span style={{ color: "var(--ink-400)", fontSize: "0.78rem" }}>Aucune pièce fournie</span>)}
                       </div>
                       {s.status === "rejected" && s.rejection_reason && (
@@ -344,7 +344,7 @@ export default function AdminShopsPage() {
                       </button>
                     )}
                     {s.status === "rejected" && (
-                      <button className="btn btn-primary" disabled={updatingShopId === s.id || !s.id_document_url} onClick={() => handleApprove(s.id)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <button className="btn btn-primary" disabled={updatingShopId === s.id || !s.has_id_document} onClick={() => handleApprove(s.id)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                         <RotateCcwIcon size={14} /> Réactiver
                       </button>
                     )}
