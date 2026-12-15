@@ -41,6 +41,8 @@ export async function PATCH(request, { params }) {
               AND d.status IN ('pending', 'approved')
           )) AS has_identity_document,
           (s.is_regulated_activity = TRUE) AS is_regulated_activity,
+          (s.professional_authorization_expires_at IS NULL OR
+            s.professional_authorization_expires_at >= CURRENT_DATE) AS activity_authorization_not_expired,
           EXISTS (
             SELECT 1 FROM shop_verification_documents d
             WHERE d.shop_id = s.id AND d.document_type = 'activity_authorization'
@@ -52,8 +54,9 @@ export async function PATCH(request, { params }) {
       if (!eligibility.has_identity_document) {
         return Response.json({ error: "Aucune pièce d'identité n'a été transmise. Examinez le dossier avant d'activer la boutique." }, { status: 409 });
       }
-      if (eligibility.is_regulated_activity && !eligibility.has_activity_authorization) {
-        return Response.json({ error: "Cette boutique déclare une activité réglementée. Le justificatif d'autorisation doit être transmis et examiné avant l'activation." }, { status: 409 });
+      if (eligibility.is_regulated_activity &&
+          (!eligibility.has_activity_authorization || !eligibility.activity_authorization_not_expired)) {
+        return Response.json({ error: "Cette boutique déclare une activité réglementée. Un justificatif d'autorisation valide doit être transmis et examiné avant l'activation." }, { status: 409 });
       }
     }
 
