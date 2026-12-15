@@ -289,6 +289,36 @@ try {
     throw new Error("Colonnes de prise de connaissance vendeur absentes après préparation E2E.");
   }
 
+  // Références propres aux nouvelles pièces : ne pas écraser les colonnes
+  // historiques shops.id_document_* qui servent à la transition.
+  await db.begin(async (tx) => {
+    const applied = await tx.unsafe(
+      "SELECT filename FROM schema_migrations WHERE filename = $1",
+      [SHOP_DOCUMENT_METADATA_MIGRATION_FILE]
+    );
+    if (applied.length === 0) {
+      const migrationSql = fs.readFileSync(
+        new URL("../migrations/" + SHOP_DOCUMENT_METADATA_MIGRATION_FILE, import.meta.url),
+        "utf8"
+      );
+      await tx.unsafe(migrationSql);
+      await tx.unsafe(
+        "INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT (filename) DO NOTHING",
+        [SHOP_DOCUMENT_METADATA_MIGRATION_FILE]
+      );
+      console.log("[e2e-db] Migration métadonnées pièces vendeurs appliquée :", SHOP_DOCUMENT_METADATA_MIGRATION_FILE);
+    } else {
+      console.log("[e2e-db] Migration métadonnées pièces vendeurs déjà enregistrée.");
+    }
+  });
+
+  const documentMetadataColumns = await db.unsafe(
+    "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'shop_verification_documents' AND column_name IN ('document_subtype', 'document_reference')"
+  );
+  if (documentMetadataColumns.length !== 2) {
+    throw new Error("Colonnes de métadonnées des justificatifs absentes après préparation E2E.");
+  }
+
   const privateDocumentsTable = await db.unsafe(
     "SELECT to_regclass('public.shop_verification_documents') AS documents_table"
   );
