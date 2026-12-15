@@ -120,14 +120,6 @@ function RegisterForm() {
     }
   }
 
-  const inputStyle = {
-    width: "100%", padding: "12px 14px",
-    background: "#09090b", border: "1px solid #27272a",
-    borderRadius: 10, color: "#fff", fontSize: "0.95rem",
-    outline: "none", boxSizing: "border-box",
-  };
-  const labelStyle = { display: "block", marginBottom: 6, fontSize: "0.82rem", fontWeight: 600, color: "#a1a1aa" };
-
   return (
     <div className="register-page">
       <main className="register-layout">
