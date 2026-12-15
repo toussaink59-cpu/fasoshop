@@ -9,7 +9,7 @@ test("les réponses vendeur ne retournent plus les URLs ni data URLs des pièces
   assert.doesNotMatch(route, /SELECT\s+\*\s+FROM\s+shops/i);
   assert.doesNotMatch(route, /RETURNING\s+\*/i);
   assert.match(route, /has_id_document/);
-  assert.doesNotMatch(route, /RETURNING[^;]*\\bid_document_url\\s*,/is);
+  assert.doesNotMatch(route, /RETURNING[^;]*\bid_document_url\s*,/is);
 });
 
 test("la liste admin masque le numéro de pièce et ne retourne pas le fichier", () => {
@@ -45,6 +45,25 @@ test("les nouvelles images de conversation sont privées et liées au participan
   assert.match(attachment, /getConversationAccess\(conversationId, user\.id\)/);
   assert.match(attachment, /stored\.startsWith\("private:"\)/);
   assert.match(thread, /\/attachments\/\$\{message\.id\}/);
+});
+
+test("le checkout exige l'acceptation des CGV et enregistre sa version", () => {
+  const cart = read("../app/cart/CartClient.js");
+  const orders = read("../app/api/orders/route.js");
+  const migration = read("../migrations/051_order_cgv_acceptance.sql");
+  const prepare = read("../scripts/prepare-e2e-database.mjs");
+
+  assert.match(cart, /type="checkbox"[\s\S]*required/);
+  assert.match(cart, /acceptCgv:\s*cgvAccepted/);
+  assert.match(cart, /cgvVersion:\s*LEGAL_DOCUMENT_VERSIONS\.cgv/);
+  assert.match(cart, /href="\/cgv"/);
+  assert.match(orders, /acceptCgv !== true/);
+  assert.match(orders, /cgvVersion !== LEGAL_DOCUMENT_VERSIONS\.cgv/);
+  assert.match(orders, /cgv_accepted_version/);
+  assert.match(orders, /checkout_checkbox/);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS cgv_accepted_version/);
+  assert.match(prepare, /051_order_cgv_acceptance\.sql/);
+  assert.match(prepare, /cgv_accepted_at/);
 });
 
 test("les quatre documents juridiques sont des brouillons 0.3 mais la version d'acceptation reste 0.2", () => {
