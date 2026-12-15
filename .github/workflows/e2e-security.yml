@@ -64,6 +64,8 @@ jobs:
         run: node --test tests/compliance-privacy-hardening.test.mjs
       - name: Run financial, rate-limit and preview-account unit tests
         run: node --test tests/payment-financial-guards.test.mjs tests/rate-limit-policy.test.mjs tests/preview-test-account-access.test.mjs tests/legal-document-acceptance.test.mjs tests/return-request-rules.test.mjs tests/return-payout-block.test.mjs tests/order-payment-expiration.test.mjs
+      - name: Disable unavailable Microsoft apt source on hosted runner
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
       - name: Install Playwright browsers
         run: npx playwright install chromium --with-deps
       - name: Run Playwright tests
