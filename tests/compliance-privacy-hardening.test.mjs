@@ -27,6 +27,10 @@ test("les nouveaux justificatifs vendeurs sont stockés dans le Blob privé", ()
   assert.match(route, /access:\s*"private"/);
   assert.match(route, /PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN\s*\|\|\s*process\.env\.BLOB_READ_WRITE_TOKEN/);
   assert.match(route, /storage_path/);
+  assert.match(route, /document_subtype/);
+  assert.match(route, /document_reference/);
+  assert.doesNotMatch(route, /id_document_url\s*=/);
+  assert.doesNotMatch(route, /id_document_number\s*=/);
   assert.match(route, /return NextResponse\.json\(\{ document:/);
   assert.doesNotMatch(route, /return NextResponse\.json\(\{[^}]*url:\s*blob\.url/s);
 });
@@ -64,6 +68,24 @@ test("le checkout exige l'acceptation des CGV et enregistre sa version", () => {
   assert.match(migration, /ADD COLUMN IF NOT EXISTS cgv_accepted_version/);
   assert.match(prepare, /051_order_cgv_acceptance\.sql/);
   assert.match(prepare, /cgv_accepted_at/);
+});
+
+test("les anciennes pièces historiques restent visibles après un nouveau dépôt", () => {
+  const upload = read("../app/api/vendor/shop/documents/route.js");
+  const adminList = read("../app/api/admin/shops/[id]/documents/route.js");
+  const adminFile = read("../app/api/admin/shops/[id]/documents/[documentId]/route.js");
+  const adminUi = read("../app/admin/shops/page.js");
+  const vendorShop = read("../app/api/vendor/shop/route.js");
+
+  assert.doesNotMatch(upload, /id_document_url\s*=/);
+  assert.doesNotMatch(upload, /id_document_number\s*=/);
+  assert.match(upload, /document_subtype/);
+  assert.match(upload, /document_reference/);
+  assert.match(adminList, /documents\.unshift\(/);
+  assert.match(adminList, /id: "legacy"/);
+  assert.match(adminFile, /documentId === "legacy"/);
+  assert.match(adminUi, /DOC_LABELS\[doc\.identity_type\]/);
+  assert.match(vendorShop, /document_reference/);
 });
 
 test("les informations publiques vendeur ne sont visibles qu'après prise de connaissance", () => {
