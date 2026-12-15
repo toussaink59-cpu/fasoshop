@@ -171,3 +171,11 @@ La préparation CI applique cette migration uniquement après avoir confirmé l'
 Les commandes historiques gardent les trois champs à NULL : aucune acceptation rétroactive n'est inventée. La preuve n'atteste que l'acceptation de la version transmise au checkout ; elle ne certifie pas à elle seule la validité juridique du texte ni l'exécution d'un paiement.
 
 La préparation CI applique cette migration uniquement sur la branche Neon dédiée `br-plain-dawn-ab04q0h1`, après contrôle de son identifiant. Ne pas l'appliquer directement sur Production sans validation, sauvegarde et autorisation explicite.
+
+## Migration 052 — prise de connaissance de l'affichage des informations vendeur
+
+`052_public_seller_information_acknowledgement.sql` ajoute un booléen et un horodatage qui tracent le fait que le vendeur a pris connaissance de l'affichage public des informations professionnelles pertinentes : identité du vendeur, nom commercial, nature de l'activité, localisation et références professionnelles applicables. Cette trace est un accusé de prise de connaissance, et non une prétendue renonciation aux droits du vendeur.
+
+Les nouvelles réponses publiques de la boutique et du checkout n'exposent ces informations qu'après cette confirmation. Les pièces d'identité et les images de justificatifs ne sont jamais incluses dans les réponses publiques. L'activation administrative d'une boutique exige cette confirmation, une pièce d'identité et, lorsque l'activité est déclarée réglementée, une autorisation valide.
+
+Les anciens vendeurs ne sont pas réputés avoir confirmé rétroactivement : leur valeur reste à `false` jusqu'à ce qu'ils utilisent le nouveau formulaire. La préparation CI applique cette migration exclusivement sur la branche Neon dédiée `br-plain-dawn-ab04q0h1`.
