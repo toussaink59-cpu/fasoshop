@@ -71,3 +71,12 @@ test("l'écran admin traite aussi les litiges comme suspendus et la CI prépare 
   assert.match(read("app/admin/payouts/page.js"), /p\.dispute_blocked/);
   assert.match(read("scripts/prepare-e2e-database.mjs"), /039_server_authoritative_manual_payouts\.sql/);
 });
+
+test("la préparation CI crée payout_requests avant d'exécuter la migration 039", () => {
+  const setup = read("scripts/prepare-e2e-database.mjs");
+  assert.match(setup, /000_bootstrap_missing_tables\.sql/);
+  assert.match(setup, /to_regclass\('public\.payout_requests'\)/);
+  const bootstrap = setup.indexOf("await tx.unsafe(bootstrapSql)");
+  const payoutMigration = setup.indexOf("// Retraits pilotés par le serveur");
+  assert.ok(bootstrap > 0 && payoutMigration > bootstrap);
+});
