@@ -41,6 +41,7 @@ export async function PATCH(request, { params }) {
               AND d.status IN ('pending', 'approved')
           )) AS has_identity_document,
           (s.is_regulated_activity = TRUE) AS is_regulated_activity,
+          s.activity_nature,
           s.public_seller_information_acknowledged,
           (s.professional_authorization_expires_at IS NULL OR
             s.professional_authorization_expires_at >= CURRENT_DATE) AS activity_authorization_not_expired,
@@ -52,6 +53,9 @@ export async function PATCH(request, { params }) {
         FROM shops s WHERE s.id = ${id}
       `;
       if (!eligibility) return Response.json({ error: "Boutique introuvable." }, { status: 404 });
+      if (!eligibility.activity_nature || eligibility.activity_nature === "to_review") {
+        return Response.json({ error: "Le vendeur doit préciser si son activité est professionnelle ou non professionnelle avant l'activation." }, { status: 409 });
+      }
       if (!eligibility.public_seller_information_acknowledged) {
         return Response.json({ error: "Le vendeur doit confirmer la prise de connaissance des informations professionnelles visibles aux acheteurs avant l'activation." }, { status: 409 });
       }
