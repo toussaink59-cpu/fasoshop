@@ -185,3 +185,7 @@ Les anciens vendeurs ne sont pas réputés avoir confirmé rétroactivement : le
 `053_shop_verification_document_metadata.sql` ajoute au registre privé des justificatifs les champs de sous-type et de référence documentaire. Les nouvelles pièces d'identité (CNI, passeport, permis) conservent ainsi leur type et leur numéro dans leur propre ligne de registre, avec seulement le suffixe du numéro exposé dans les listes d'administration.
 
 Les colonnes historiques `shops.id_document_type`, `shops.id_document_number` et `shops.id_document_url` restent intactes pendant la transition. Le dépôt d'une nouvelle pièce ne remplace donc pas l'ancien chemin ou la data URL ; l'administration peut consulter l'ancien dossier et les nouveaux justificatifs séparément. La migration est ajoutée à la préparation Neon CI isolée.
+
+## Migration 054 — PDF pour les justificatifs professionnels privés
+
+`054_shop_verification_private_pdf.sql` élargit la contrainte de type MIME du registre privé afin d'accepter `application/pdf`. Le serveur vérifie la signature `%PDF-` et limite la taille à 5 Mo. Les pièces d'identité restent limitées aux images JPG, PNG et WEBP ; les justificatifs d'immatriculation, fiscaux et d'autorisation peuvent être transmis en PDF. Aucun document n'est rendu public.
