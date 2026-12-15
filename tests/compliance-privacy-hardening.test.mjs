@@ -82,6 +82,7 @@ test("les informations publiques vendeur ne sont visibles qu'après prise de con
   assert.match(shopApi, /CASE WHEN s\.public_seller_information_acknowledged THEN u\.full_name END/);
   assert.match(shopPage, /CASE WHEN s\.public_seller_information_acknowledged THEN s\.business_address END/);
   assert.match(adminApi, /public_seller_information_acknowledged/);
+  assert.match(adminApi, /activity_nature === "to_review"/);
   assert.match(migration, /ADD COLUMN IF NOT EXISTS public_seller_information_acknowledged/);
   assert.match(prepare, /052_public_seller_information_acknowledgement\.sql/);
 });
