@@ -13,10 +13,30 @@ export async function GET() {
     }
 
     const rows = await sql`
-      SELECT * FROM shops WHERE vendor_id = ${user.id} LIMIT 1
+      SELECT s.id, s.vendor_id, s.name, s.description, s.status, s.created_at,
+        s.mobile_money_number, s.mobile_money_operator, s.id_document_type,
+        s.id_document_number, s.rejection_reason, s.verified_at, s.city,
+        s.main_category_id, s.mobile_money_provider, s.delivers_own_orders,
+        s.delivery_fee, s.offers_delivery, s.offers_pickup,
+        s.legal_entity_type, s.activity_nature, s.activity_description,
+        s.business_name, s.business_address, s.is_regulated_activity,
+        s.regulated_activity_details, s.rccm_number, s.ifu_number,
+        s.professional_authorization_type, s.professional_authorization_number,
+        s.professional_authorization_expires_at, s.identity_verification_status,
+        s.identity_profile_submitted_at, s.identity_reviewed_at, s.identity_review_note,
+        (
+          s.id_document_url IS NOT NULL OR EXISTS (
+            SELECT 1 FROM shop_verification_documents d
+            WHERE d.shop_id = s.id AND d.document_type = 'identity'
+              AND d.status IN ('pending', 'approved')
+          )
+        ) AS has_id_document
+      FROM shops s
+      WHERE s.vendor_id = ${user.id}
+      LIMIT 1
     `;
 
-    return NextResponse.json({ shop: rows[0] || null });
+    return NextResponse.json({ shop: rows[0] || null }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (err) {
     console.error("[vendor/shop] GET error:", err);
     // Audit KIMOXA - correctif SEC-1 : le message d'erreur brut (err.message)
@@ -48,9 +68,6 @@ export async function PATCH(request) {
 
     const body = await request.json().catch(() => ({}));
     const {
-      idDocumentType,
-      idDocumentNumber,
-      idDocumentUrl,
       mobileMoneyNumber,
       mobileMoneyOperator,
       city,
@@ -62,37 +79,6 @@ export async function PATCH(request) {
     const fields = [];
     const values = [];
     let idx = 1;
-
-    if (idDocumentType !== undefined) {
-      if (!["cni", "passeport", "permis"].includes(idDocumentType)) {
-        return NextResponse.json({ error: "Type de pièce invalide" }, { status: 400 });
-      }
-      fields.push(`id_document_type = $${idx++}`);
-      values.push(idDocumentType);
-    }
-
-    if (idDocumentNumber !== undefined) {
-      if (!String(idDocumentNumber).trim()) {
-        return NextResponse.json({ error: "Numéro de pièce requis" }, { status: 400 });
-      }
-      const validDocumentImage =
-        typeof idDocumentUrl === "string" &&
-        idDocumentUrl.length <= 2_000_000 &&
-        /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(idDocumentUrl);
-      if (!validDocumentImage) {
-        return NextResponse.json({ error: "Une nouvelle photo de la pièce au format JPEG est obligatoire." }, { status: 400 });
-      }
-      fields.push(`id_document_number = $${idx++}`);
-      values.push(String(idDocumentNumber).trim());
-      fields.push(`status = $${idx++}`);
-      values.push("pending");
-      fields.push(`rejection_reason = NULL`);
-    }
-
-    if (idDocumentUrl !== undefined) {
-      fields.push(`id_document_url = $${idx++}`);
-      values.push(idDocumentUrl);
-    }
 
     if (mobileMoneyNumber !== undefined) {
       const cleaned = String(mobileMoneyNumber).replace(/\s+/g, "");
