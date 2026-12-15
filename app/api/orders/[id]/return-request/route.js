@@ -81,7 +81,9 @@ export async function POST(request, { params }) {
       handoverNotifiedAt: result.handoverNotifiedAt, payoutStatus: result.payoutStatus,
       message: result.payoutStatus === "held"
         ? "Votre demande est enregistrée. Le solde de cette boutique reste bloqué pendant son examen."
-        : "Votre demande est enregistrée et transmise à l'administration. Si le solde a déjà été libéré, aucun transfert ne sera annulé automatiquement ; l'équipe examinera votre demande.",
+        : result.payoutStatus === "released"
+          ? "Votre demande est enregistrée. Le solde de cette boutique est suspendu : le vendeur ne peut pas le retirer tant qu'elle n'est pas traitée."
+          : "Votre demande est enregistrée et transmise à l'administration. Si le vendeur a déjà été payé, aucun transfert ne sera annulé automatiquement ; l'équipe examinera votre demande.",
     });
   } catch (err) {
     console.error("[orders/return-request]", err);

@@ -36,3 +36,9 @@ test("le versement admin vérifie le retour avant tout passage à 'paid'", () =>
   assert.ok(guard > 0 && paid > 0 && guard < paid);
   assert.match(src, /"return_open"\]\.includes/);
 });
+
+test("le message de retour sur un solde libéré annonce le gel, pas l'absence d'annulation", () => {
+  const src = read("app/api/orders/[id]/return-request/route.js");
+  assert.match(src, /payoutStatus === "released"/);
+  assert.match(src, /ne peut pas le retirer/);
+});
