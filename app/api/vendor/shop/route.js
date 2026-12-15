@@ -24,6 +24,7 @@ export async function GET() {
         s.professional_authorization_type, s.professional_authorization_number,
         s.professional_authorization_expires_at, s.identity_verification_status,
         s.identity_profile_submitted_at, s.identity_reviewed_at, s.identity_review_note,
+        s.public_seller_information_acknowledged, s.public_seller_information_acknowledged_at,
         (
           s.id_document_url IS NOT NULL OR EXISTS (
             SELECT 1 FROM shop_verification_documents d
