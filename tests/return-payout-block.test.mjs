@@ -65,3 +65,9 @@ test("les totaux restent calculables si la migration 039 n'est pas appliquée", 
   assert.match(src, /information_schema\.columns/);
   assert.match(src, /migration 039 absente/);
 });
+
+test("l'écran admin traite aussi les litiges comme suspendus et la CI prépare la 039", () => {
+  assert.match(read("app/api/admin/payouts/route.js"), /AS dispute_blocked/);
+  assert.match(read("app/admin/payouts/page.js"), /p\.dispute_blocked/);
+  assert.match(read("scripts/prepare-e2e-database.mjs"), /039_server_authoritative_manual_payouts\.sql/);
+});

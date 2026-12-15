@@ -8,6 +8,7 @@ const LEGACY_MIGRATION_FILE = "041_email_verification.sql";
 const MIGRATION_FILE = "043_email_verification.sql";
 const LEGAL_MIGRATION_FILE = "047_legal_document_acceptances.sql";
 const RETURN_MIGRATION_FILE = "048_order_return_requests.sql";
+const PAYOUT_MIGRATION_FILE = "039_server_authoritative_manual_payouts.sql";
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL absent : préparation E2E annulée.");
 
@@ -59,6 +60,29 @@ try {
       console.log("[e2e-db] Migration légale appliquée :", LEGAL_MIGRATION_FILE);
     } else {
       console.log("[e2e-db] Migration légale déjà enregistrée :", LEGAL_MIGRATION_FILE);
+    }
+  });
+
+  // Retraits pilotés par le serveur (colonne payout_request_id). Appliquée sur la
+  // branche ci-tests uniquement (garde d'identité ci-dessus), seulement si la
+  // colonne manque ; la migration est idempotente.
+  await db.begin(async (tx) => {
+    const column = await tx.unsafe(
+      "SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'shop_commission_ledger' AND column_name = 'payout_request_id'"
+    );
+    if (column.length === 0) {
+      const migrationSql = fs.readFileSync(
+        new URL("../migrations/" + PAYOUT_MIGRATION_FILE, import.meta.url),
+        "utf8"
+      );
+      await tx.unsafe(migrationSql);
+      await tx.unsafe(
+        "INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT (filename) DO NOTHING",
+        [PAYOUT_MIGRATION_FILE]
+      );
+      console.log("[e2e-db] Migration retraits appliquée :", PAYOUT_MIGRATION_FILE);
+    } else {
+      console.log("[e2e-db] Colonne payout_request_id déjà présente.");
     }
   });
 
