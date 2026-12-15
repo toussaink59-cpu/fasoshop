@@ -26,11 +26,16 @@ export async function POST(request, { params }) {
   const { id } = await params;
 
   try {
-    const { body, imageUrl } = await request.json();
-    const cleanBody = (body || "").trim();
+    const payload = await request.json();
+    if (payload && Object.prototype.hasOwnProperty.call(payload, "imageUrl")) {
+      return Response.json({
+        error: "Les photos doivent être envoyées par le dépôt privé de la conversation.",
+      }, { status: 400 });
+    }
 
-    if (!cleanBody && !imageUrl) {
-      return Response.json({ error: "Le message ne peut pas être vide." }, { status: 400 });
+    const cleanBody = typeof payload?.body === "string" ? payload.body.trim() : "";
+    if (!cleanBody || cleanBody.length > 5000) {
+      return Response.json({ error: "Le message doit contenir entre 1 et 5 000 caractères." }, { status: 400 });
     }
 
     const access = await getConversationAccess(id, userId);
@@ -38,11 +43,9 @@ export async function POST(request, { params }) {
       return Response.json({ error: "Accès non autorisé." }, { status: 403 });
     }
 
-    const finalBody = cleanBody || "Photo";
-
     const [message] = await sql`
-      INSERT INTO messages (conversation_id, sender_id, sender_role, body, image_url)
-      VALUES (${id}, ${userId}, ${access.role}, ${finalBody}, ${imageUrl || null})
+      INSERT INTO messages (conversation_id, sender_id, sender_role, body)
+      VALUES (${id}, ${userId}, ${access.role}, ${cleanBody})
       RETURNING id, sender_id, sender_role, body, image_url, created_at
     `;
 
