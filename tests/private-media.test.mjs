@@ -97,3 +97,25 @@ test("la migration 050 est additive et prévoit les nouveaux champs", () => {
   assert.match(migration, /ADD COLUMN IF NOT EXISTS seller_activity_status/);
   assert.match(migration, /ADD COLUMN IF NOT EXISTS image_path/);
 });
+
+
+test("l'inscription vendeur distingue le titulaire, l'activité et les activités réglementées", () => {
+  const registerPage = readFileSync(new URL("../app/register/page.js", import.meta.url), "utf8");
+  const registerRoute = readFileSync(new URL("../app/api/auth/register/route.js", import.meta.url), "utf8");
+
+  assert.match(registerPage, /sellerLegalType/);
+  assert.match(registerPage, /sellerActivityStatus/);
+  assert.match(registerPage, /regulatedActivity/);
+  assert.match(registerPage, /businessLegalName/);
+  assert.match(registerRoute, /isSellerLegalType\(sellerLegalType\)/);
+  assert.match(registerRoute, /isSellerActivityStatus\(sellerActivityStatus\)/);
+  assert.match(registerRoute, /seller_profile_declared_at/);
+  assert.match(registerRoute, /regulated_activity/);
+});
+
+test("le parcours vendeur n'exige pas de RCCM ou IFU générique à toutes les inscriptions", () => {
+  const registerPage = readFileSync(new URL("../app/register/page.js", import.meta.url), "utf8");
+  assert.doesNotMatch(registerPage, /RCCM\s*\*/);
+  assert.doesNotMatch(registerPage, /IFU\s*\*/);
+  assert.match(registerPage, /justificatifs professionnels ne sont demandés qu'au vendeur concerné/);
+});
