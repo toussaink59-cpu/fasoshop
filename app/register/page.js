@@ -44,6 +44,11 @@ function RegisterForm() {
   const [shopName, setShopName] = useState("");
   const [mainCategoryId, setMainCategoryId] = useState("");
   const [city, setCity] = useState("");
+  const [sellerLegalType, setSellerLegalType] = useState("individual");
+  const [sellerActivityStatus, setSellerActivityStatus] = useState("");
+  const [businessLegalName, setBusinessLegalName] = useState("");
+  const [businessAddress, setBusinessAddress] = useState("");
+  const [regulatedActivity, setRegulatedActivity] = useState(false);
   const [categories, setCategories] = useState([]);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -79,6 +84,8 @@ function RegisterForm() {
     if (password.length < 8) { setError("Le mot de passe doit contenir au moins 8 caractères."); return; }
     if (password !== confirmPassword) { setError("Les deux mots de passe ne correspondent pas."); return; }
     if (role === "vendor" && !shopName.trim()) { setError("Le nom de la boutique est requis."); return; }
+    if (role === "vendor" && !sellerActivityStatus) { setError("Indiquez si votre activité de vente est professionnelle ou non professionnelle."); return; }
+    if (role === "vendor" && sellerLegalType === "company" && (!businessLegalName.trim() || !businessAddress.trim())) { setError("La dénomination et l’adresse de l’entreprise sont requises."); return; }
 
     submittingRef.current = true;
     setSubmitting(true);
@@ -94,6 +101,11 @@ function RegisterForm() {
           shopName: role === "vendor" ? shopName : undefined,
           mainCategoryId: role === "vendor" && mainCategoryId ? Number(mainCategoryId) : undefined,
           city: role === "vendor" ? city : undefined,
+          sellerLegalType: role === "vendor" ? sellerLegalType : undefined,
+          sellerActivityStatus: role === "vendor" ? sellerActivityStatus : undefined,
+          businessLegalName: role === "vendor" && sellerLegalType === "company" ? businessLegalName : undefined,
+          businessAddress: role === "vendor" && sellerLegalType === "company" ? businessAddress : undefined,
+          regulatedActivity: role === "vendor" ? regulatedActivity : undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -251,9 +263,7 @@ function RegisterForm() {
                 <StoreIcon size={16} /> Ma boutique
               </h2>
               <p style={{ fontSize: "0.82rem", color: "#a1a1aa", margin: "0 0 16px", lineHeight: 1.6, padding: "10px 12px", background: "#09090b", borderRadius: 8, border: "1px solid #27272a" }}>
-                Votre boutique est créée immédiatement. Une fois connecté, votre tableau de bord
-                vous demandera votre <strong style={{ color: "#fff" }}>pièce d'identité</strong> pour tout débloquer —
-                après validation, vous vendez <strong style={{ color: "#c9a961" }}>sans aucune limite</strong>.
+                Votre boutique est créée immédiatement. Vous déclarez votre statut et votre activité ; les justificatifs professionnels ne sont demandés qu'au vendeur concerné, selon son statut et les règles applicables. Vous n'avez pas à préparer les dossiers des futurs vendeurs.
               </p>
               <div style={{ marginBottom: 12 }}>
                 <label htmlFor="r-shop-name" style={labelStyle}>Nom de la boutique *</label>
@@ -263,6 +273,33 @@ function RegisterForm() {
                 <div><label htmlFor="r-shop-city" style={labelStyle}>Ville</label><input id="r-shop-city" value={city} onChange={(e) => setCity(e.target.value)} style={inputStyle} /></div>
                 <div><label htmlFor="r-shop-category" style={labelStyle}>Catégorie principale</label><select id="r-shop-category" value={mainCategoryId} onChange={(e) => setMainCategoryId(e.target.value)} style={inputStyle}><option value="">Sélectionner...</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>)}</select></div>
               </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12 }}>
+                <div>
+                  <label htmlFor="r-seller-legal-type" style={labelStyle}>Titulaire de la boutique *</label>
+                  <select id="r-seller-legal-type" required value={sellerLegalType} onChange={(e) => setSellerLegalType(e.target.value)} style={inputStyle}>
+                    <option value="individual">Personne physique</option>
+                    <option value="company">Entreprise / personne morale</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="r-seller-activity" style={labelStyle}>Nature de l'activité *</label>
+                  <select id="r-seller-activity" required value={sellerActivityStatus} onChange={(e) => setSellerActivityStatus(e.target.value)} style={inputStyle}>
+                    <option value="">Sélectionner...</option>
+                    <option value="non_professional">Vente non professionnelle / occasionnelle</option>
+                    <option value="professional">Activité professionnelle</option>
+                  </select>
+                </div>
+              </div>
+              {sellerLegalType === "company" && (
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12 }}>
+                  <div><label htmlFor="r-business-legal-name" style={labelStyle}>Dénomination de l'entreprise *</label><input id="r-business-legal-name" required value={businessLegalName} onChange={(e) => setBusinessLegalName(e.target.value)} style={inputStyle} /></div>
+                  <div><label htmlFor="r-business-address" style={labelStyle}>Adresse du siège / établissement *</label><input id="r-business-address" required value={businessAddress} onChange={(e) => setBusinessAddress(e.target.value)} style={inputStyle} /></div>
+                </div>
+              )}
+              <label style={{ display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 16, color: "#a1a1aa", fontSize: "0.82rem", lineHeight: 1.5 }}>
+                <input type="checkbox" checked={regulatedActivity} onChange={(e) => setRegulatedActivity(e.target.checked)} style={{ marginTop: 3, accentColor: "#c9a961" }} />
+                <span>Je déclare que les produits ou services de ma boutique peuvent relever d'une activité réglementée ou nécessiter une autorisation. Kimoxa pourra demander le justificatif correspondant avant l'activation de la catégorie concernée.</span>
+              </label>
             </>
           )}
 
