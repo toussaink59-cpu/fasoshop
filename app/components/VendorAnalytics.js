@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   ShoppingCartIcon, CheckCircleIcon, TruckIcon, WalletIcon,
-  BarChartIcon, CreditCardIcon, PieChartIcon, LockIcon,
+  BarChartIcon, CreditCardIcon, PieChartIcon, LockIcon, ClockIcon,
 } from "@/app/components/Icons";
 
 const fmt = (n) => Number(n || 0).toLocaleString("fr-FR");
@@ -107,7 +107,10 @@ export default function VendorAnalytics() {
   const totalGross = Number(earnings?.total_gross || 0);
   const totalCommission = Number(earnings?.total_commission || 0);
   const held = Number(earnings?.held_amount || 0);
-  const released = Number(earnings?.released_amount || 0);
+  // Solde réellement retirable : libéré, hors retrait déjà demandé et hors suspension (retour/litige).
+  const released = Number(earnings?.available_amount ?? earnings?.released_amount ?? 0);
+  const frozen = Number(earnings?.frozen_amount || 0);
+  const requested = Number(earnings?.requested_amount || 0);
   const paid = Number(earnings?.paid_amount || 0);
 
   const byOrder = new Map();
@@ -126,6 +129,8 @@ export default function VendorAnalytics() {
     { Icon: WalletIcon, label: "Chiffre d'affaires", value: `${fmt(totalGross)} FCFA` },
     { Icon: BarChartIcon, label: "Commissions (8%)", value: `${fmt(totalCommission)} FCFA` },
     { Icon: CreditCardIcon, label: "Solde disponible", value: `${fmt(released)} FCFA` },
+    ...(requested > 0 ? [{ Icon: ClockIcon, label: "Retrait demandé", value: `${fmt(requested)} FCFA` }] : []),
+    ...(frozen > 0 ? [{ Icon: ClockIcon, label: "Suspendu (retour/litige)", value: `${fmt(frozen)} FCFA` }] : []),
   ];
 
   return (

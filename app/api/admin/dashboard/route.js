@@ -153,8 +153,11 @@ export async function GET(request) {
         stagnantOrders: stagnantOrders[0].count,
       },
       payouts: {
-        released_count: earnings.released_count,
-        released_amount: earnings.released_amount,
+        // À verser = libéré et non suspendu (retour/litige) ; le suspendu est isolé.
+        released_count: Number(earnings.available_count || 0) + Number(earnings.requested_count || 0),
+        released_amount: Number(earnings.available_amount || 0) + Number(earnings.requested_amount || 0),
+        frozen_count: earnings.frozen_count,
+        frozen_amount: earnings.frozen_amount,
       },
       topVendors,
     });

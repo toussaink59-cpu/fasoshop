@@ -42,3 +42,20 @@ test("le message de retour sur un solde libéré annonce le gel, pas l'absence d
   assert.match(src, /payoutStatus === "released"/);
   assert.match(src, /ne peut pas le retirer/);
 });
+
+test("les totaux isolent le solde suspendu (retour/litige) du solde retirable", () => {
+  const earnings = read("lib/queries/earnings.js");
+  assert.match(earnings, /available_amount/);
+  assert.match(earnings, /frozen_amount/);
+  assert.match(earnings, /requested_amount/);
+  const rules = read("lib/dashboard/revenue-rules.mjs");
+  assert.match(rules, GUARD);
+  assert.match(rules, /dispute_open/);
+});
+
+test("l'écran admin des versements n'offre pas de versement sur une vente avec retour actif", () => {
+  assert.match(read("app/api/admin/payouts/route.js"), /AS return_blocked/);
+  const page = read("app/admin/payouts/page.js");
+  assert.match(page, /!p\.return_blocked/);
+  assert.match(page, /Versement suspendu/);
+});

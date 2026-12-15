@@ -97,7 +97,9 @@ export default function AdminAnalytics() {
   const totalGross = Number(earnings?.total_gross || 0);
   const totalCommission = Number(earnings?.total_commission || 0);
   const held = Number(earnings?.held_amount || 0);
-  const released = Number(earnings?.released_amount || 0);
+  // À verser = libéré hors suspension (retour/litige) ; le suspendu est affiché à part.
+  const released = Number(earnings?.available_amount ?? earnings?.released_amount ?? 0) + Number(earnings?.requested_amount || 0);
+  const frozen = Number(earnings?.frozen_amount || 0);
   const paid = Number(earnings?.paid_amount || 0);
   const activeShops = shops.filter((s) => s.status === "active").length;
   const totalOrders = orders.length;
@@ -116,6 +118,7 @@ export default function AdminAnalytics() {
     { Icon: WalletIcon, label: "CA global", value: `${fmt(totalGross)} FCFA` },
     { Icon: BarChartIcon, label: "Commissions (8%)", value: `${fmt(totalCommission)} FCFA` },
     { Icon: ClockIcon, label: "Payouts à libérer", value: `${fmt(released)} FCFA` },
+    ...(frozen > 0 ? [{ Icon: ClockIcon, label: "Suspendus (retour/litige)", value: `${fmt(frozen)} FCFA` }] : []),
   ];
 
   return (

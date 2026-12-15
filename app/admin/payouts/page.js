@@ -160,7 +160,8 @@ export default function AdminPayoutsPage() {
     router.push("/login");
   }
 
-  const toPay = payouts.filter((p) => p.payout_status === "released" && p.payout_request_id && ["pending", "approved"].includes(p.payout_request_status));
+  const toPay = payouts.filter((p) => p.payout_status === "released" && p.payout_request_id && !p.return_blocked && ["pending", "approved"].includes(p.payout_request_status));
+  const blocked = payouts.filter((p) => p.payout_status === "released" && p.return_blocked);
   const held = payouts.filter((p) => p.payout_status === "held");
   const paid = payouts.filter((p) => p.payout_status === "paid");
   const couriersDue = couriers.filter((c) => c.status === "due");
@@ -204,7 +205,12 @@ export default function AdminPayoutsPage() {
           )}
           <div className="order-item-row"><span className="order-item-name"><strong>Net vendeur</strong></span><span className="order-item-qty"><strong>{Number(p.payout_amount).toLocaleString("fr-FR")} FCFA</strong></span></div>
         </div>
-        {p.payout_status === "released" && (
+        {p.payout_status === "released" && p.return_blocked && (
+          <p role="status" style={{ margin: "8px 0 0", fontSize: "0.8rem", color: "var(--danger)" }}>
+            Versement suspendu : une demande de retour est en cours sur cette vente. Traitez-la dans « Retours » avant de verser.
+          </p>
+        )}
+        {p.payout_status === "released" && !p.return_blocked && (
           <button className="btn btn-primary order-contact-btn" style={{ marginTop: 8, display: "inline-flex", alignItems: "center", gap: 8 }} onClick={() => openPayModal(p)}>
             <CreditCardIcon size={16} /> Verser au vendeur
           </button>
@@ -262,6 +268,7 @@ export default function AdminPayoutsPage() {
           <p style={{ margin: 0, fontSize: "0.85rem", lineHeight: 1.7 }}>
             <strong style={{ display: "block", fontSize: "0.9rem" }}>Vendeurs</strong>
             <span style={{ display: "block" }}>À payer : <strong>{sum(toPay).toLocaleString("fr-FR")} FCFA</strong> ({toPay.length})</span>
+            {blocked.length > 0 && <span style={{ display: "block", color: "var(--danger)" }}>Suspendus (retour en cours) : <strong>{sum(blocked).toLocaleString("fr-FR")} FCFA</strong> ({blocked.length})</span>}
             <span style={{ display: "block" }}>Séquestrés : <strong>{sum(held).toLocaleString("fr-FR")} FCFA</strong> ({held.length})</span>
             <span style={{ display: "block" }}>Déjà payés : <strong>{sum(paid).toLocaleString("fr-FR")} FCFA</strong> ({paid.length})</span>
           </p>
@@ -285,6 +292,15 @@ export default function AdminPayoutsPage() {
               <StoreIcon size={16} /> Vendeurs — à payer maintenant ({toPay.length})
             </h2>
             {toPay.length === 0 ? <p style={{ fontSize: "0.85rem", color: "var(--ink-400)" }}>Aucun payout en attente de versement.</p> : toPay.map(renderVendorRow)}
+
+            {blocked.length > 0 && (
+              <>
+                <h2 style={{ fontSize: "1rem", margin: "20px 0 8px", display: "flex", alignItems: "center", gap: 6 }}>
+                  <LockIcon size={16} /> Vendeurs — suspendus, retour en cours ({blocked.length})
+                </h2>
+                {blocked.map(renderVendorRow)}
+              </>
+            )}
 
             <h2 style={{ fontSize: "1rem", margin: "20px 0 8px", display: "flex", alignItems: "center", gap: 6 }}>
               <LockIcon size={16} /> Vendeurs — séquestrés ({held.length})
