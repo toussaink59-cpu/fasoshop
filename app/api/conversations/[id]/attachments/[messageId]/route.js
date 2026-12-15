@@ -27,7 +27,7 @@ export async function GET(_request, { params }) {
     const stored = message?.image_url || "";
     if (!stored.startsWith("private:")) return new Response("Pièce jointe introuvable.", { status: 404 });
 
-    const token = process.env.PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN;
+    const token = process.env.PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN;
     if (!token) return new Response("Stockage privé non configuré.", { status: 503 });
     const pathname = stored.slice("private:".length);
     if (!pathname.startsWith(`conversations/${conversationId}/`)) {
