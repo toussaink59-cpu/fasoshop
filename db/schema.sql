@@ -92,6 +92,13 @@ CREATE TABLE shops (
   identity_reviewed_at TIMESTAMPTZ,
   identity_reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
   identity_review_note TEXT,
+  public_seller_information_acknowledged BOOLEAN NOT NULL DEFAULT FALSE,
+  public_seller_information_acknowledged_at TIMESTAMPTZ,
+  CONSTRAINT shops_public_seller_information_acknowledgement_check CHECK (
+    (public_seller_information_acknowledged = FALSE AND public_seller_information_acknowledged_at IS NULL)
+    OR
+    (public_seller_information_acknowledged = TRUE AND public_seller_information_acknowledged_at IS NOT NULL)
+  ),
   CONSTRAINT shops_legal_entity_type_check CHECK (legal_entity_type IS NULL OR legal_entity_type IN ('individual','company')),
   CONSTRAINT shops_activity_nature_check CHECK (activity_nature IS NULL OR activity_nature IN ('non_professional','professional','to_review')),
   CONSTRAINT shops_identity_verification_status_check CHECK (identity_verification_status IN ('not_started','pending','needs_information','verified','restricted','rejected','legacy_review')),
