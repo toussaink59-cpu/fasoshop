@@ -69,7 +69,14 @@ CREATE TABLE shops (
   verified_at TIMESTAMP,
   city VARCHAR,
   main_category_id INTEGER REFERENCES categories(id),
-  id_document_url TEXT,
+  id_document_url TEXT, -- LEGACY : anciens justificatifs encodés ; nouveaux fichiers via id_document_path privé
+  id_document_path TEXT, -- chemin Blob privé, jamais retourné dans les API client
+  seller_legal_type TEXT CHECK (seller_legal_type IN ('individual','company')),
+  seller_activity_status TEXT CHECK (seller_activity_status IN ('non_professional','professional')),
+  business_legal_name TEXT,
+  business_address TEXT,
+  regulated_activity BOOLEAN NOT NULL DEFAULT false,
+  seller_profile_declared_at TIMESTAMPTZ,
   mobile_money_provider TEXT,
   delivers_own_orders BOOLEAN NOT NULL DEFAULT false,
   delivery_fee NUMERIC(10,2) DEFAULT 0,
@@ -352,7 +359,8 @@ CREATE TABLE messages (
   body TEXT NOT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT now(),
   read_at TIMESTAMP,
-  image_url TEXT,
+  image_url TEXT, -- LEGACY : anciennes images publiques
+  image_path TEXT, -- chemin Blob privé pour les nouvelles pièces jointes
   CONSTRAINT messages_sender_role_check CHECK (sender_role IN ('buyer','vendor'))
 );
 CREATE INDEX idx_messages_conversation ON messages(conversation_id);
