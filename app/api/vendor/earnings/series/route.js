@@ -1,4 +1,5 @@
 import sql from "@/lib/db";
+import { RECOGNIZED_SCL_REVENUE_SQL } from "@/lib/dashboard/revenue-rules.mjs";
 
 // GET /api/vendor/earnings/series?days=7
 // Retourne les ventes quotidiennes pour graphique
@@ -6,6 +7,7 @@ export async function GET(request) {
   const userId = request.headers.get("x-user-id");
   const url = new URL(request.url);
   const days = Math.min(Math.max(parseInt(url.searchParams.get("days") || "7"), 1), 90);
+  const recognizedRevenueFilter = sql.unsafe(RECOGNIZED_SCL_REVENUE_SQL);
 
   const [user] = await sql`SELECT role FROM users WHERE id = ${userId}`;
   if (!user || (user.role !== "vendor" && user.role !== "admin")) {
@@ -34,7 +36,7 @@ export async function GET(request) {
     JOIN shop_commission_ledger scl ON scl.order_id = o.id
     WHERE scl.shop_id = ${shop.id}
       AND o.created_at >= NOW() - (${days} || ' days')::interval
-      AND o.status <> 'cancelled'
+      AND ${recognizedRevenueFilter}
       AND scl.delivery_status <> 'cancelled'
     GROUP BY DATE(o.created_at)
     ORDER BY date ASC
