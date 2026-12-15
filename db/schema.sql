@@ -1,8 +1,10 @@
 -- =====================================================
--- KIMOXA — schema.sql : SOURCE DE VÉRITÉ
--- Consolidé le 2026-12-08 à partir de Neon + migrations 001 à 042
+-- KIMOXA — schema.sql : SCHÉMA CANONIQUE CIBLE
+-- Base Production vérifiée jusqu'aux migrations 045–049 (15 décembre 2026).
+-- Ce fichier inclut aussi les colonnes préparées par la migration 050
+-- de la branche feat/kimoxa-vendor-data-protection ; migration 050 NON appliquée.
 -- + migration 001 intégrée (marquée [M001])
--- + migrations 002 à 042 intégrées selon l'état canonique du projet
+-- + migrations 002 à 049 intégrées selon l'état canonique du projet
 -- Règle : tout changement futur = fichier dans migrations/
 -- =====================================================
 
