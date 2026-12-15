@@ -6,7 +6,7 @@ import Link from "next/link";
 import VendorBottomNav from "@/app/components/VendorBottomNav";
 import VendorComplianceProfile from "@/app/components/VendorComplianceProfile";
 import {
-  ClockIcon, CheckCircleIcon, XCircleIcon, ShieldXIcon, BadgeCheckIcon,
+  ClockIcon, CheckCircleIcon, XCircleIcon, ShieldXIcon,
   TruckIcon, StoreIcon, SmartphoneIcon, MapPinIcon, ShoppingCartIcon,
   LightbulbIcon,
 } from "@/app/components/Icons";
@@ -260,7 +260,6 @@ export default function VendorAccountPage() {
   const status = shop?.status || "pending";
   const statusConfig = STATUS_CONFIG[status] || STATUS_CONFIG.pending;
   const StatusIcon = statusConfig.Icon;
-  const needsVerification = status === "pending" && (!shop?.id_document_type || !shop?.has_id_document);
   const isRejected = status === "rejected";
 
   if (loading || !shop) return <Skeleton />;
@@ -294,27 +293,17 @@ export default function VendorAccountPage() {
         </div>
 
         <div className="vendor-settings-grid">
-          <VendorComplianceProfile initialShop={shop} />
-          {(needsVerification || isRejected) && (
-            <div className="vendor-setting-card">
+          <VendorComplianceProfile initialShop={shop} onShopUpdated={setShop} />
+          {isRejected && (
+            <div className="vendor-setting-card" style={{ gridColumn: "1 / -1" }}>
               <div className="vendor-setting-header">
                 <span className="vendor-setting-icon" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, borderRadius: 8, background: "var(--cream-100, #f5f0e8)" }}>
-                  <BadgeCheckIcon size={24} style={{ color: "var(--gold-600)" }} />
+                  <XCircleIcon size={24} style={{ color: "var(--bissap-600, #b91c3c)" }} />
                 </span>
-                <h3>{isRejected ? "Resoumettre votre identité" : "Vérification d'identité"}</h3>
+                <h3>Dossier à corriger</h3>
               </div>
-              {isRejected && (
-                <p className="vendor-setting-desc">
-                  Motif du refus : <strong>{shop?.rejection_reason || "Non précisé"}</strong>
-                </p>
-              )}
-              {needsVerification && (
-                <p className="vendor-setting-desc">
-                  Renseignez votre pièce d'identité pour activer votre boutique et commencer à vendre.
-                </p>
-              )}
-              <p className="vendor-setting-hint">Pour soumettre ou resoumettre votre pièce d’identité, utilisez le formulaire sécurisé du tableau de bord, qui demande la photo du document.</p>
-              <Link href="/vendor/dashboard" className="btn btn-primary" style={{ display: "inline-flex", marginTop: 8 }}>Ouvrir le formulaire de vérification</Link>
+              <p className="vendor-setting-desc">Motif du refus : <strong>{shop?.rejection_reason || "Non précisé"}</strong></p>
+              <p className="vendor-setting-hint">Corrigez les informations ou transmettez un nouveau justificatif dans le formulaire de profil professionnel ci-dessus.</p>
             </div>
           )}
 
@@ -327,7 +316,7 @@ export default function VendorAccountPage() {
                 <h3>Vérification en cours</h3>
               </div>
               <p className="vendor-setting-desc">
-                Notre équipe vérifie votre pièce : <strong>{DOC_LABELS[shop.id_document_type]} n° {shop.id_document_number}</strong>
+                Notre équipe vérifie votre pièce : <strong>{DOC_LABELS[shop.id_document_type]} n° ••••{String(shop.id_document_number || "").slice(-4)}</strong>
               </p>
               <p className="vendor-setting-hint">
                 Vous pourrez publier des produits dès validation.
