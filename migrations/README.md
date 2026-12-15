@@ -179,3 +179,9 @@ La préparation CI applique cette migration uniquement sur la branche Neon dédi
 Les nouvelles réponses publiques de la boutique et du checkout n'exposent ces informations qu'après cette confirmation. Les pièces d'identité et les images de justificatifs ne sont jamais incluses dans les réponses publiques. L'activation administrative d'une boutique exige cette confirmation, une pièce d'identité et, lorsque l'activité est déclarée réglementée, une autorisation valide.
 
 Les anciens vendeurs ne sont pas réputés avoir confirmé rétroactivement : leur valeur reste à `false` jusqu'à ce qu'ils utilisent le nouveau formulaire. La préparation CI applique cette migration exclusivement sur la branche Neon dédiée `br-plain-dawn-ab04q0h1`.
+
+## Migration 053 — métadonnées documentaires sans écrasement de l'historique
+
+`053_shop_verification_document_metadata.sql` ajoute au registre privé des justificatifs les champs de sous-type et de référence documentaire. Les nouvelles pièces d'identité (CNI, passeport, permis) conservent ainsi leur type et leur numéro dans leur propre ligne de registre, avec seulement le suffixe du numéro exposé dans les listes d'administration.
+
+Les colonnes historiques `shops.id_document_type`, `shops.id_document_number` et `shops.id_document_url` restent intactes pendant la transition. Le dépôt d'une nouvelle pièce ne remplace donc pas l'ancien chemin ou la data URL ; l'administration peut consulter l'ancien dossier et les nouveaux justificatifs séparément. La migration est ajoutée à la préparation Neon CI isolée.
