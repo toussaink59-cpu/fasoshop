@@ -153,3 +153,13 @@ tant que leur issue n'est pas connue.
 
 Le Cron protégé par CRON_SECRET s'exécute toutes les 15 minutes. La règle
 s'applique donc dès l'échéance de 24 heures au prochain passage du Cron.
+
+## Migration 050 — profil professionnel vendeur et justificatifs privés
+
+`050_vendor_profiles_private_documents.sql` ajoute à `shops` les champs de qualification du titulaire et de l'activité : personne physique/morale, nature professionnelle ou non, description, adresse professionnelle, références RCCM/IFU lorsqu'elles sont applicables, activité réglementée et suivi de vérification. Elle crée `shop_verification_documents`, qui ne conserve que les métadonnées et le chemin opaque d'un objet Blob privé ; les fichiers ne sont pas stockés en clair dans cette table.
+
+La migration est additive. Les anciennes colonnes `id_document_type`, `id_document_number` et `id_document_url` sont conservées pour la compatibilité. Les boutiques qui ont déjà une pièce historique passent au statut `legacy_review` afin que leur dossier soit revu dans le nouveau parcours ; aucune pièce historique n'est supprimée par cette migration.
+
+Les nouvelles pièces doivent être téléversées vers un store Vercel Blob **privé**. Le store public des images produits ne doit jamais être utilisé pour des pièces d'identité ou des images de conversation. L'application lit le token privé depuis `PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN` ou, à défaut, depuis `BLOB_READ_WRITE_TOKEN` qui est relié au store privé `fasoshop-image`. Sans token privé disponible dans l'environnement, l'API refuse l'upload avec une réponse 503.
+
+La préparation CI applique cette migration uniquement après avoir confirmé l'identifiant de la branche Neon dédiée aux tests `br-plain-dawn-ab04q0h1`. Ne pas appliquer directement à Production sans revue, sauvegarde, validation de la branche de test et autorisation explicite.
