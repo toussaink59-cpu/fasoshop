@@ -11,6 +11,8 @@ const RETURN_MIGRATION_FILE = "048_order_return_requests.sql";
 const EXPIRATION_EMAIL_MIGRATION_FILE = "049_order_payment_expiration_emails.sql";
 const BOOTSTRAP_MIGRATION_FILE = "000_bootstrap_missing_tables.sql";
 const PAYOUT_MIGRATION_FILE = "039_server_authoritative_manual_payouts.sql";
+const HANDOVER_MIGRATION_FILE = "045_handover_confirmation_window.sql";
+const SHOP_CHANGE_MIGRATION_FILE = "046_shop_change_requests.sql";
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL absent : préparation E2E annulée.");
 
@@ -74,6 +76,51 @@ try {
       console.log("[e2e-db] Migration e-mail appliquée :", MIGRATION_FILE);
     } else {
       console.log("[e2e-db] Migration e-mail déjà enregistrée :", MIGRATION_FILE);
+    }
+  });
+
+  // 045 doit précéder 048 : la table des retours utilise auto_release_at et
+  // handover_notified_at. Les migrations sont idempotentes pour réparer aussi
+  // les anciennes bases ci-tests où les objets existent sans journal fiable.
+  await db.begin(async (tx) => {
+    const applied = await tx.unsafe(
+      "SELECT filename FROM schema_migrations WHERE filename = $1",
+      [HANDOVER_MIGRATION_FILE]
+    );
+    if (applied.length === 0) {
+      const migrationSql = fs.readFileSync(
+        new URL("../migrations/" + HANDOVER_MIGRATION_FILE, import.meta.url),
+        "utf8"
+      );
+      await tx.unsafe(migrationSql);
+      await tx.unsafe(
+        "INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT (filename) DO NOTHING",
+        [HANDOVER_MIGRATION_FILE]
+      );
+      console.log("[e2e-db] Migration remise/72 h appliquée :", HANDOVER_MIGRATION_FILE);
+    } else {
+      console.log("[e2e-db] Migration remise/72 h déjà enregistrée :", HANDOVER_MIGRATION_FILE);
+    }
+  });
+
+  await db.begin(async (tx) => {
+    const applied = await tx.unsafe(
+      "SELECT filename FROM schema_migrations WHERE filename = $1",
+      [SHOP_CHANGE_MIGRATION_FILE]
+    );
+    if (applied.length === 0) {
+      const migrationSql = fs.readFileSync(
+        new URL("../migrations/" + SHOP_CHANGE_MIGRATION_FILE, import.meta.url),
+        "utf8"
+      );
+      await tx.unsafe(migrationSql);
+      await tx.unsafe(
+        "INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT (filename) DO NOTHING",
+        [SHOP_CHANGE_MIGRATION_FILE]
+      );
+      console.log("[e2e-db] Migration demandes de changement boutique appliquée :", SHOP_CHANGE_MIGRATION_FILE);
+    } else {
+      console.log("[e2e-db] Migration demandes de changement boutique déjà enregistrée :", SHOP_CHANGE_MIGRATION_FILE);
     }
   });
 
@@ -153,6 +200,27 @@ try {
       console.log("[e2e-db] Migration expiration commande déjà enregistrée.");
     }
   });
+
+  const handoverColumns = await db.unsafe(
+    "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'shop_commission_ledger' AND column_name IN ('handover_notified_at', 'auto_release_at', 'issue_reported_at')"
+  );
+  if (handoverColumns.length !== 3) {
+    throw new Error("Colonnes de remise 72 h absentes après préparation E2E.");
+  }
+
+  const disputesTable = await db.unsafe(
+    "SELECT to_regclass('public.order_disputes') AS disputes_table"
+  );
+  if (!disputesTable[0]?.disputes_table) {
+    throw new Error("Table des litiges absente après préparation E2E.");
+  }
+
+  const shopChangeTable = await db.unsafe(
+    "SELECT to_regclass('public.shop_change_requests') AS shop_change_table"
+  );
+  if (!shopChangeTable[0]?.shop_change_table) {
+    throw new Error("Table des demandes de changement boutique absente après préparation E2E.");
+  }
 
   const expirationEmailTable = await db.unsafe(
     "SELECT to_regclass('public.order_payment_expiration_emails') AS outbox_table"
