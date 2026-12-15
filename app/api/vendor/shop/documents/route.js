@@ -25,7 +25,7 @@ export async function GET() {
       WHERE s.vendor_id = ${user.id}
       ORDER BY d.uploaded_at DESC
     `;
-    return NextResponse.json({ documents: rows });
+    return NextResponse.json({ documents: rows }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[vendor/shop/documents] list failed:", error?.message || error);
     return NextResponse.json({ error: "Impossible de charger les justificatifs." }, { status: 500 });
