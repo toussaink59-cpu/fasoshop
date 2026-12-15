@@ -136,6 +136,7 @@ Ces constats décrivent l'état initial de l'audit, pas l'état du code après l
 
 - Migration additive `050_vendor_profiles_private_documents.sql` : champs de qualification, statut de vérification et table `shop_verification_documents`. Les dossiers historiques sont marqués `legacy_review`, sans suppression de leurs pièces.
 - Migration `053_shop_verification_document_metadata.sql` : le type et la référence des nouvelles pièces sont conservés dans le registre privé, sans écraser les anciennes colonnes `shops.id_document_*`. L'administration peut donc consulter l'ancien dossier historique et les nouveaux fichiers séparément.
+- Migration `054_shop_verification_private_pdf.sql` : les justificatifs professionnels acceptent les PDF vérifiés par signature et limités à 5 Mo ; les pièces d'identité restent limitées aux images.
 - Nouvel endpoint `/api/vendor/shop/profile` : lecture et mise à jour des informations professionnelles avec validation des champs.
 - Nouvel endpoint `/api/vendor/shop/documents` : dépôt et liste des justificatifs, sans retourner le chemin de stockage au vendeur.
 - Routes administrateur pour consulter les métadonnées et ouvrir chaque pièce via un endpoint protégé.
