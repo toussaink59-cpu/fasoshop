@@ -140,6 +140,7 @@ Ces constats décrivent l'état initial de l'audit, pas l'état du code après l
 - Routes administrateur pour consulter les métadonnées et ouvrir chaque pièce via un endpoint protégé.
 - Activation d'une boutique réglementée conditionnée à la présence d'une autorisation non expirée, en plus du contrôle d'identité.
 - Les API vendeur et administrateur utilisent désormais des projections de champs et masquent le numéro complet dans la liste administrative.
+- Le profil vendeur recueille une prise de connaissance horodatée concernant l'affichage public des informations professionnelles ; les réponses publiques ne les exposent qu'après cette étape et l'administration la contrôle avant activation.
 - Les nouveaux justificatifs et images de conversation utilisent le store Vercel Blob privé `fasoshop-image` en région `iad1`. Le store public des images produits `fasoshop-images-public1` est en région `cdg1`. Les nouveaux fichiers de conversation sont servis par une route qui vérifie l'appartenance à la conversation.
 - Le token privé est lu depuis `PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN` ou `BLOB_READ_WRITE_TOKEN`. L'upload est refusé si aucun token privé n'est disponible.
 
