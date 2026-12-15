@@ -13,6 +13,7 @@ const SHOP_PRIVACY_MIGRATION_FILE = "050_vendor_profiles_private_documents.sql";
 const ORDER_CGV_MIGRATION_FILE = "051_order_cgv_acceptance.sql";
 const PUBLIC_SELLER_INFO_MIGRATION_FILE = "052_public_seller_information_acknowledgement.sql";
 const SHOP_DOCUMENT_METADATA_MIGRATION_FILE = "053_shop_verification_document_metadata.sql";
+const SHOP_DOCUMENT_PDF_MIGRATION_FILE = "054_shop_verification_private_pdf.sql";
 const BOOTSTRAP_MIGRATION_FILE = "000_bootstrap_missing_tables.sql";
 const PAYOUT_MIGRATION_FILE = "039_server_authoritative_manual_payouts.sql";
 const HANDOVER_MIGRATION_FILE = "045_handover_confirmation_window.sql";
