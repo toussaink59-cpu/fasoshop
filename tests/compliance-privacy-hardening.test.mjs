@@ -1,0 +1,78 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+test("les réponses vendeur ne retournent plus les URLs ni data URLs des pièces d'identité", () => {
+  const route = read("../app/api/vendor/shop/route.js");
+  assert.doesNotMatch(route, /SELECT\s+\*\s+FROM\s+shops/i);
+  assert.doesNotMatch(route, /RETURNING\s+\*/i);
+  assert.match(route, /has_id_document/);
+  assert.doesNotMatch(route, /RETURNING[^;]*id_document_url/is);
+});
+
+test("la liste admin masque le numéro de pièce et ne retourne pas le fichier", () => {
+  const route = read("../app/api/admin/shops/route.js");
+  const ui = read("../app/admin/shops/page.js");
+  assert.match(route, /id_document_number_suffix/);
+  assert.match(route, /has_id_document/);
+  assert.doesNotMatch(ui, /<img[^>]+src=\{s\.id_document_url\}/);
+  assert.doesNotMatch(ui, /s\.id_document_number\s*\}/);
+  assert.match(ui, /Ouvrir le document privé/);
+});
+
+test("les nouveaux justificatifs vendeurs sont stockés dans le Blob privé", () => {
+  const route = read("../app/api/vendor/shop/documents/route.js");
+  assert.match(route, /access:\s*"private"/);
+  assert.match(route, /PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN\s*\|\|\s*process\.env\.BLOB_READ_WRITE_TOKEN/);
+  assert.match(route, /storage_path/);
+  assert.match(route, /return NextResponse\.json\(\{ document:/);
+  assert.doesNotMatch(route, /return NextResponse\.json\(\{[^}]*url:\s*blob\.url/s);
+});
+
+test("les nouvelles images de conversation sont privées et liées au participant", () => {
+  const upload = read("../app/api/conversations/[id]/upload/route.js");
+  const messages = read("../app/api/conversations/[id]/messages/route.js");
+  const attachment = read("../app/api/conversations/[id]/attachments/[messageId]/route.js");
+  const thread = read("../lib/queries/conversationThread.js");
+
+  assert.match(upload, /access:\s*"private"/);
+  assert.match(upload, /PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN\s*\|\|\s*process\.env\.BLOB_READ_WRITE_TOKEN/);
+  assert.match(messages, /imagePath/);
+  assert.doesNotMatch(messages, /imageUrl/);
+  assert.match(messages, /conversations\/\$\{conversationId\}\/\$\{userId\}\//);
+  assert.match(attachment, /getConversationAccess\(conversationId, user\.id\)/);
+  assert.match(attachment, /stored\.startsWith\("private:"\)/);
+  assert.match(thread, /\/attachments\/\$\{message\.id\}/);
+});
+
+test("les quatre documents juridiques sont des brouillons 0.3 mais la version d'acceptation reste 0.2", () => {
+  for (const path of [
+    "../app/cgu/page.js",
+    "../app/cgv/page.js",
+    "../app/politique-confidentialite/page.js",
+    "../app/conditions-financieres-vendeur/page.js",
+  ]) {
+    const page = read(path);
+    assert.match(page, /Révision de travail 0\.3/);
+    assert.match(page, /Non publiée/);
+    assert.match(page, /version 0\.2/);
+  }
+
+  const versions = read("../lib/legal/documents.mjs");
+  assert.match(versions, /cgu:\s*"0\.2"/);
+  assert.match(versions, /cgv:\s*"0\.2"/);
+  assert.match(versions, /privacy_policy:\s*"0\.2"/);
+  assert.match(versions, /seller_financial_terms:\s*"0\.2"/);
+});
+
+test("la migration 050 est additive et préparée uniquement sur la branche Neon CI", () => {
+  const migration = read("../migrations/050_vendor_profiles_private_documents.sql");
+  const prepare = read("../scripts/prepare-e2e-database.mjs");
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS shop_verification_documents/);
+  assert.match(migration, /legacy_review/);
+  assert.match(prepare, /br-plain-dawn-ab04q0h1/);
+  assert.match(prepare, /050_vendor_profiles_private_documents\.sql/);
+});
