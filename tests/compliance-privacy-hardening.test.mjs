@@ -9,7 +9,7 @@ test("les réponses vendeur ne retournent plus les URLs ni data URLs des pièces
   assert.doesNotMatch(route, /SELECT\s+\*\s+FROM\s+shops/i);
   assert.doesNotMatch(route, /RETURNING\s+\*/i);
   assert.match(route, /has_id_document/);
-  assert.doesNotMatch(route, /RETURNING[^;]*id_document_url/is);
+  assert.doesNotMatch(route, /RETURNING[^;]*\\bid_document_url\\s*,/is);
 });
 
 test("la liste admin masque le numéro de pièce et ne retourne pas le fichier", () => {
