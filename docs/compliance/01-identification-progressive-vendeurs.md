@@ -118,28 +118,42 @@ Une ligne par boutique. Ne jamais mettre la copie de la pièce d’identité, so
 - Ne conserver que les pièces nécessaires à la vérification ; supprimer les doublons et les versions expirées selon la politique validée.
 - Vérifier séparément le moyen de reversement Mobile Money : il sert au paiement du vendeur, mais ne remplace pas un justificatif de statut professionnel.
 
-## 8. État du code observé au 15 décembre 2026
+## 8. État initial de l'audit et changements en cours
 
-Audit statique de la branche `fix/kimoxa-buyer-vendor-audit-followup`, commit `af4d405bf8127b83311ef06d96003203ec0bb107` :
+### État initial constaté
 
-- `app/api/auth/register/route.js` recueille les informations de compte, le téléphone, la date de naissance, la nationalité et le pays de résidence ; pour un vendeur, il crée une boutique avec le statut `pending`.
-- `app/api/vendor/shop/route.js` prévoit le dépôt d’un type de pièce, d’un numéro et d’une image JPEG encodée en data URL ; cette donnée est envoyée dans le champ `id_document_url` de la boutique.
-- Le même endpoint GET utilise `SELECT * FROM shops` et renvoie les champs de la boutique au vendeur connecté ou à l’administrateur. Il faut donc examiner les champs renvoyés et les droits d’accès avant de traiter le dépôt actuel comme un stockage de pièces sécurisé.
-- `lib/queries/productDetail.js` expose aujourd’hui l’identifiant et le nom de la boutique, mais pas une fiche d’identification professionnelle complète. Si l’article 139 est applicable à l’offre concernée, il faudra compléter les informations publiques requises.
-- Le code d’upload produit utilise Vercel Blob avec un accès public ; le code d’upload d’images dans les conversations utilise également `access: "public"`. Les images de conversation peuvent contenir des données personnelles : ce point doit être réévalué et, si nécessaire, déplacé vers un stockage privé.
-- Les documents légaux enregistrés dans `lib/legal/documents.mjs` restent en version 0.2 ; cette procédure ne les publie pas et ne change pas les versions d’acceptation.
+L'audit statique de la branche `fix/kimoxa-buyer-vendor-audit-followup`, commit `af4d405bf8127b83311ef06d96003203ec0bb107`, avait révélé :
 
-### Travaux de mise en œuvre à planifier
+- le profil professionnel vendeur n'existait pas encore ;
+- l'API boutique utilisait `SELECT * FROM shops` et pouvait exposer les anciennes données de justificatif ;
+- les pièces d'identité étaient stockées sous forme de data URL dans `shops.id_document_url` ;
+- l'upload des images de conversation utilisait un stockage Blob public ;
+- les pages juridiques et la table d'acceptation restaient en version 0.2.
 
-1. Ajouter des champs de qualification séparés (forme juridique, nature professionnelle, activité réglementée).
-2. Créer un formulaire vendeur conditionnel et une liste des pièces applicables par profil/catégorie.
-3. Séparer la vérification privée de l’affichage public de la boutique.
-4. Remplacer l’usage de `SELECT *` dans les réponses contenant des justificatifs par des projections de champs strictement nécessaires.
-5. Examiner le stockage actuel des pièces JPEG et prévoir une conservation sécurisée, un accès restreint et une purge.
-6. Ajouter une vue d’administration pour examiner, demander un complément, valider, restreindre et dater les contrôles.
-7. Ajouter des tests couvrant les profils, les autorisations sectorielles, l’absence d’exposition publique des pièces et les changements de statut.
+Ces constats décrivent l'état initial de l'audit, pas l'état du code après les changements listés ci-dessous.
 
-**Aucun de ces changements applicatifs n’est réalisé par ce document.** Il s’agit d’une spécification à transformer en tickets et en développement après validation.
+### Changements techniques préparés dans la branche `feat/kimoxa-compliance-onboarding-privacy`
+
+- Migration additive `050_vendor_profiles_private_documents.sql` : champs de qualification, statut de vérification et table `shop_verification_documents`. Les dossiers historiques sont marqués `legacy_review`, sans suppression de leurs pièces.
+- Nouvel endpoint `/api/vendor/shop/profile` : lecture et mise à jour des informations professionnelles avec validation des champs.
+- Nouvel endpoint `/api/vendor/shop/documents` : dépôt et liste des justificatifs, sans retourner le chemin de stockage au vendeur.
+- Routes administrateur pour consulter les métadonnées et ouvrir chaque pièce via un endpoint protégé.
+- Activation d'une boutique réglementée conditionnée à la présence d'une autorisation non expirée, en plus du contrôle d'identité.
+- Les API vendeur et administrateur utilisent désormais des projections de champs et masquent le numéro complet dans la liste administrative.
+- Les nouveaux justificatifs et images de conversation utilisent le store Vercel Blob privé `fasoshop-image` en région `iad1`. Le store public des images produits `fasoshop-images-public1` est en région `cdg1`. Les nouveaux fichiers de conversation sont servis par une route qui vérifie l'appartenance à la conversation.
+- Le token privé est lu depuis `PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN` ou `BLOB_READ_WRITE_TOKEN`. L'upload est refusé si aucun token privé n'est disponible.
+
+### Limites et travaux qui restent à effectuer
+
+1. Les anciennes pièces d'identité stockées en data URL dans PostgreSQL n'ont pas encore été transférées vers le store privé. Elles restent consultables uniquement par les routes administratives protégées.
+2. Les anciennes images de conversation déjà stockées avec des URL publiques n'ont pas encore été migrées ni supprimées. Le changement de code protège les nouveaux uploads ; il ne rend pas privés les anciens objets publics.
+3. Il faut tester les tokens des stores dans les environnements Preview et Production, confirmer les permissions effectives et effectuer un test réel d'upload, de lecture autorisée et de refus d'accès non autorisé.
+4. La migration 050 doit passer sur la branche Neon CI dédiée avant toute autre base. Elle n'a pas été appliquée à Neon Production.
+5. Le formulaire permet de déclarer les statuts et catégories, mais les exigences de justificatifs par activité et la liste des informations publiques requises doivent être validées juridiquement et finalisées dans le paramétrage de Kimoxa.
+6. Les pages CGU, CGV, politique de confidentialité, conditions financières vendeur et mentions légales ont été révisées en brouillon 0.3. Les versions d'acceptation enregistrées dans `lib/legal/documents.mjs` restent en 0.2 ; aucune nouvelle acceptation n'est demandée avant validation juridique et publication autorisée.
+7. Une revue de confidentialité doit confirmer les durées de conservation, le registre des traitements, les contrats des prestataires et les formalités de transfert international.
+
+**État :** changements de développement préparés sur une branche indépendante. Ils ne constituent pas une certification de conformité. Aucun déploiement applicatif Production, aucune migration Production et aucune publication de document juridique n'ont été effectués.
 
 ## 9. Sources juridiques
 
@@ -147,4 +161,4 @@ Audit statique de la branche `fix/kimoxa-buyer-vendor-audit-followup`, commit `a
 - [Loi n° 037-2026/ALP — document LegiBurkina](https://legiburkina.gov.bf/documents/01a1537f-ab52-7355-a6fc-fe0adcb78dc4/download), notamment articles 8–10, 13, 22–25 et 46–48.
 - [Fiche officielle LegiBurkina de la loi n° 037-2026/ALP](https://legiburkina.gov.bf/documents-publics/01a1537f-ab52-7355-a6fc-fe0adcb78dc4).
 
-Avant d’arrêter la date limite de mise en conformité prévue à l’article 67 de la loi n° 037-2026/ALP, confirmer la date d’entrée en vigueur selon la publication officielle au Journal officiel.
+Avant d'arrêter la date limite de mise en conformité prévue à l'article 67 de la loi n° 037-2026/ALP, confirmer la date d'entrée en vigueur selon la publication officielle au Journal officiel.
