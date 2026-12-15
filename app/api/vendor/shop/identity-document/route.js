@@ -85,6 +85,7 @@ export async function POST(request) {
         SET id_document_type = ${documentType},
             id_document_number = ${documentNumber},
             id_document_path = ${blob.pathname},
+            id_document_url = NULL,
             status = 'pending',
             rejection_reason = NULL,
             verified_at = NULL
