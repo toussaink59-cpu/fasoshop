@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
-  ShoppingCartIcon, CheckCircleIcon, TruckIcon, WalletIcon,
+  ShoppingCartIcon, CheckCircleIcon, ClockIcon, TruckIcon, WalletIcon,
   BarChartIcon, CreditCardIcon, PieChartIcon, LockIcon,
 } from "@/app/components/Icons";
 
