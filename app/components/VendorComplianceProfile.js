@@ -325,7 +325,7 @@ export default function VendorComplianceProfile({ initialShop, onShopUpdated }) 
           <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
             {documents.map((doc) => (
               <div key={doc.id} style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8, border: "1px solid var(--border, #e5e0d8)", borderRadius: 8, padding: 10 }}>
-                <span>{doc.document_type === "identity" ? (doc.identity_type === "passeport" ? "Passeport" : doc.identity_type === "permis" ? "Permis de conduire" : "CNI") : DOCUMENT_LABELS[doc.document_type] || doc.document_type}</span>
+                <span>{doc.document_type === "identity" ? (doc.document_subtype === "passeport" ? "Passeport" : doc.document_subtype === "permis" ? "Permis de conduire" : "CNI") : DOCUMENT_LABELS[doc.document_type] || doc.document_type}</span>
                 <span style={{ color: "var(--ink-500, #666)", fontSize: "0.85rem" }}>
                   {DOCUMENT_STATUS[doc.status] || doc.status} · {doc.document_reference_suffix ? `n° ••••${doc.document_reference_suffix} · ` : ""}{new Date(doc.uploaded_at).toLocaleDateString("fr-FR")}
                 </span>
