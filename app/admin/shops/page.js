@@ -80,11 +80,11 @@ function DocumentModal({ shop, onClose, onApprove, onReject, isBusy }) {
               {documents.map((doc) => (
                 <div key={doc.id} style={{ border: "1px solid var(--border)", borderRadius: 8, padding: 10 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                    <strong>{doc.document_type === "identity" ? (DOC_LABELS[shop.id_document_type] || "Pièce d'identité") : doc.document_type === "business_registration" ? "Immatriculation / RCCM" : doc.document_type === "tax_registration" ? "IFU / identification fiscale" : doc.document_type === "activity_authorization" ? "Autorisation professionnelle" : "Autre justificatif"}</strong>
+                    <strong>{doc.document_type === "identity" ? (DOC_LABELS[doc.identity_type] || "Pièce d'identité") : doc.document_type === "business_registration" ? "Immatriculation / RCCM" : doc.document_type === "tax_registration" ? "IFU / identification fiscale" : doc.document_type === "activity_authorization" ? "Autorisation professionnelle" : "Autre justificatif"}</strong>
                     <span className="cell-muted">{statusLabels[doc.status] || doc.status}</span>
                   </div>
-                  {doc.document_type === "identity" && shop.id_document_number_suffix && (
-                    <p className="cell-muted" style={{ margin: "4px 0" }}>Numéro se terminant par ••••{shop.id_document_number_suffix}</p>
+                  {doc.document_type === "identity" && doc.document_reference_suffix && (
+                    <p className="cell-muted" style={{ margin: "4px 0" }}>Numéro se terminant par ••••{doc.document_reference_suffix}</p>
                   )}
                   <a href={`/api/admin/shops/${shop.id}/documents/${doc.id}`} target="_blank" rel="noreferrer" className="btn btn-ghost" style={{ display: "inline-flex", marginTop: 8 }}>
                     Ouvrir le document privé
