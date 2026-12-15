@@ -34,17 +34,26 @@ export async function PATCH(request, { params }) {
 
     if (status === "active") {
       const [eligibility] = await sql`
-        SELECT (
-          s.id_document_url IS NOT NULL OR EXISTS (
+        SELECT
+          (s.id_document_url IS NOT NULL OR EXISTS (
             SELECT 1 FROM shop_verification_documents d
             WHERE d.shop_id = s.id AND d.document_type = 'identity'
               AND d.status IN ('pending', 'approved')
-          )
-        ) AS has_identity_document
+          )) AS has_identity_document,
+          (s.is_regulated_activity = TRUE) AS is_regulated_activity,
+          EXISTS (
+            SELECT 1 FROM shop_verification_documents d
+            WHERE d.shop_id = s.id AND d.document_type = 'activity_authorization'
+              AND d.status IN ('pending', 'approved')
+          ) AS has_activity_authorization
         FROM shops s WHERE s.id = ${id}
       `;
-      if (!eligibility?.has_identity_document) {
+      if (!eligibility) return Response.json({ error: "Boutique introuvable." }, { status: 404 });
+      if (!eligibility.has_identity_document) {
         return Response.json({ error: "Aucune pièce d'identité n'a été transmise. Examinez le dossier avant d'activer la boutique." }, { status: 409 });
+      }
+      if (eligibility.is_regulated_activity && !eligibility.has_activity_authorization) {
+        return Response.json({ error: "Cette boutique déclare une activité réglementée. Le justificatif d'autorisation doit être transmis et examiné avant l'activation." }, { status: 409 });
       }
     }
 
@@ -74,7 +83,7 @@ export async function PATCH(request, { params }) {
         SET status = ${status === "active" ? "approved" : "rejected"},
             reviewed_at = NOW(),
             review_note = ${status === "rejected" ? rejectionReason.trim() : null}
-        WHERE shop_id = ${shop.id} AND document_type = 'identity' AND status = 'pending'
+        WHERE shop_id = ${shop.id} AND status = 'pending'
       `;
     }
 
