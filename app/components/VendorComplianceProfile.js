@@ -33,6 +33,7 @@ function profileFromShop(shop = {}) {
     professionalAuthorizationExpiresAt: shop.professional_authorization_expires_at
       ? String(shop.professional_authorization_expires_at).slice(0, 10)
       : "",
+    publicSellerInformationAcknowledged: shop.public_seller_information_acknowledged === true,
   };
 }
 
@@ -166,7 +167,8 @@ export default function VendorComplianceProfile({ initialShop, onShopUpdated }) 
       </div>
       <p className="vendor-setting-desc">
         Ces informations permettent d'identifier votre boutique et de déterminer les justificatifs adaptés à votre situation.
-        Les pièces transmises sont réservées à la vérification et ne sont pas affichées sur la page publique de la boutique.
+        Les informations professionnelles utiles peuvent être affichées aux acheteurs sur la vitrine et au moment de la commande.
+        Les pièces d'identité et images de justificatifs restent privées et ne sont jamais affichées publiquement.
       </p>
       <div style={{ ...cardStyle, marginBottom: 16 }}>
         <strong>État du dossier : {identityStatusLabel}</strong>
@@ -250,6 +252,20 @@ export default function VendorComplianceProfile({ initialShop, onShopUpdated }) 
             </div>
           </>
         )}
+
+        <label htmlFor="vendor-public-information-ack" style={{ display: "flex", alignItems: "flex-start", gap: 10, border: "1px solid var(--border)", borderRadius: 10, padding: 12 }}>
+          <input
+            id="vendor-public-information-ack"
+            type="checkbox"
+            required
+            checked={form.publicSellerInformationAcknowledged}
+            onChange={(e) => update("publicSellerInformationAcknowledged", e.target.checked)}
+            style={{ marginTop: 4 }}
+          />
+          <span style={{ fontSize: "0.88rem" }}>
+            Je reconnais que les informations nécessaires à l'identification de ma boutique — mon nom de vendeur, le nom commercial, la nature de l'activité, la localisation et les identifiants professionnels applicables — pourront être consultées par les acheteurs sur la vitrine et au moment de la commande. Les pièces justificatives restent privées.
+          </span>
+        </label>
 
         <button type="submit" className="btn btn-primary" disabled={saving}>
           {saving ? "Enregistrement…" : "Enregistrer mon profil professionnel"}
