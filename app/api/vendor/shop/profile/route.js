@@ -24,7 +24,9 @@ export async function GET() {
         business_name, business_address, is_regulated_activity, regulated_activity_details,
         rccm_number, ifu_number, professional_authorization_type,
         professional_authorization_number, professional_authorization_expires_at,
-        identity_verification_status, identity_profile_submitted_at
+        identity_verification_status, identity_profile_submitted_at,
+        public_seller_information_acknowledged,
+        public_seller_information_acknowledged
       FROM shops WHERE vendor_id = ${user.id} LIMIT 1
     `;
     if (!shop) return NextResponse.json({ error: "Boutique introuvable." }, { status: 404 });
@@ -46,6 +48,11 @@ export async function PATCH(request) {
 
   try {
     const body = await request.json();
+    if (body.publicSellerInformationAcknowledged !== true) {
+      return NextResponse.json({
+        error: "Confirmez que les informations professionnelles indiquées pourront être consultées par les acheteurs."
+      }, { status: 400 });
+    }
     if (!ENTITY_TYPES.has(body.legalEntityType)) {
       return NextResponse.json({ error: "Choisissez la forme du titulaire de la boutique." }, { status: 400 });
     }
@@ -92,6 +99,8 @@ export async function PATCH(request) {
           business_address = ${businessAddress},
           is_regulated_activity = ${isRegulatedActivity},
           status = 'pending',
+          public_seller_information_acknowledged = TRUE,
+          public_seller_information_acknowledged_at = NOW(),
           regulated_activity_details = ${regulatedActivityDetails},
           rccm_number = ${rccmNumber},
           ifu_number = ${ifuNumber},
