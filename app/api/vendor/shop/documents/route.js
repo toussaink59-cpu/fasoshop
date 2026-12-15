@@ -78,6 +78,18 @@ export async function POST(request) {
     });
 
     const inserted = await sql.begin(async (tx) => {
+      if (documentType === "activity_authorization") {
+        await tx`
+          UPDATE shops
+          SET status = 'pending',
+              identity_verification_status = 'pending',
+              identity_profile_submitted_at = NOW(),
+              identity_reviewed_at = NULL,
+              identity_reviewed_by = NULL,
+              identity_review_note = NULL
+          WHERE id = ${shop.id}
+        `;
+      }
       if (documentType === "identity") {
         await tx`
           UPDATE shop_verification_documents
