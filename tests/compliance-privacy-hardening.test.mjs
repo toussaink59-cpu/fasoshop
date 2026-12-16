@@ -174,3 +174,10 @@ test("la migration 050 est additive et préparée uniquement sur la branche Neon
   assert.match(prepare, /br-plain-dawn-ab04q0h1/);
   assert.match(prepare, /050_vendor_profiles_private_documents\.sql/);
 });
+
+test("PATCH /api/vendor/shop cible la boutique par paramètre lié ($n), jamais par un nombre inséré", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../app/api/vendor/shop/route.js", import.meta.url), "utf8");
+  assert.match(src, /WHERE id = \$\$\{idx\}/);
+  assert.doesNotMatch(src, /WHERE id = \$\{idx\}/);
+});

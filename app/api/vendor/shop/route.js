@@ -175,7 +175,7 @@ export async function PATCH(request) {
 
       return tx.unsafe(
         `UPDATE shops SET ${fields.join(", ")}
-         WHERE id = ${idx}
+         WHERE id = $${idx}
          RETURNING id, vendor_id, name, description, status, created_at,
            mobile_money_number, mobile_money_operator, id_document_type,
            id_document_number, rejection_reason, verified_at, city,
