@@ -3,6 +3,7 @@ export const runtime = "nodejs";
 import { get } from "@vercel/blob";
 import sql from "@/lib/db";
 import { adminGuard } from "@/lib/adminAuth";
+import { clientKey } from "@/lib/rate-limit";
 
 export async function GET(request, { params }) {
   const guardError = await adminGuard(request);
@@ -36,6 +37,19 @@ export async function GET(request, { params }) {
       pathname = document.storage_path;
       contentType = document.content_type;
     }
+
+    // Traçabilité : toute ouverture d'une pièce d'identité ou d'un justificatif est
+    // journalisée (qui, quoi, quand, d'où). Sans trace, la pièce n'est pas servie.
+    const adminId = Number(request.headers.get("x-user-id"));
+    const shopId = Number(id);
+    await sql`
+      INSERT INTO security_audit_log (user_id, action, resource_type, resource_id, ip_address, user_agent)
+      VALUES (${Number.isSafeInteger(adminId) ? adminId : null}, 'verification_document_viewed',
+              'shop_verification_document',
+              ${isLegacyDocument ? shopId : Number(documentId)},
+              ${clientKey(request)},
+              ${String(request.headers.get("user-agent") || "").slice(0, 300)})
+    `;
 
     if (legacyDataUrl) {
       const match = legacyDataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);

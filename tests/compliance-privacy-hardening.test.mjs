@@ -181,3 +181,10 @@ test("PATCH /api/vendor/shop cible la boutique par paramètre lié ($n), jamais 
   assert.match(src, /WHERE id = \$\$\{idx\}/);
   assert.doesNotMatch(src, /WHERE id = \$\{idx\}/);
 });
+
+test("l'ouverture d'un justificatif par un admin est journalisée avant d'être servie", () => {
+  const src = read("../app/api/admin/shops/[id]/documents/[documentId]/route.js");
+  const audit = src.indexOf("verification_document_viewed");
+  const served = src.indexOf("legacyDataUrl) {");
+  assert.ok(audit > 0 && served > audit, "le journal doit précéder l'envoi du fichier");
+});
