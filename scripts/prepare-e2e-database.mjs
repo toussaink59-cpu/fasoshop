@@ -349,9 +349,14 @@ try {
     throw new Error("Table des justificatifs privés absente après préparation E2E.");
   }
 
-  // 055 (4 derniers caractères du numéro de pièce) et 056 (statut 'voided' des
-  // versements coursier) : idempotentes, limitées à la branche CI par la garde ci-dessus.
-  for (const file of ["055_identity_number_last4_encryption.sql", "056_courier_payout_voided_status.sql"]) {
+  // 055 et 056 couvrent le chiffrement KYC et les reversements coursier.
+  // 057 retire le faux statut vérifié attribué automatiquement par l'ancien flux
+  // d'approbation. Ces migrations sont idempotentes et limitées à la branche CI.
+  for (const file of [
+    "055_identity_number_last4_encryption.sql",
+    "056_courier_payout_voided_status.sql",
+    "057_legacy_auto_verified_identity_recheck.sql",
+  ]) {
     await db.begin(async (tx) => {
       const applied = await tx.unsafe("SELECT filename FROM schema_migrations WHERE filename = $1", [file]);
       if (applied.length === 0) {

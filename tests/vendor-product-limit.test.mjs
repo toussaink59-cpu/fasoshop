@@ -114,3 +114,17 @@ test("le profil vendeur reste interdit avant approbation", () => {
   const access = read("../lib/vendor-kyc-access.mjs");
   assert.doesNotMatch(access, /\/api\/vendor\/shop\/profile/);
 });
+
+
+test("les anciens KYC validés automatiquement repassent en revue sans suspendre la boutique", () => {
+  const migration = read("../migrations/057_legacy_auto_verified_identity_recheck.sql");
+  const prepare = read("../scripts/prepare-e2e-database.mjs");
+  assert.match(migration, /identity_verification_status = 'verified'/);
+  assert.match(migration, /identity_reviewed_by IS NULL/);
+  assert.match(migration, /reviewed_by IS NOT NULL/);
+  assert.match(migration, /identity_verification_status = CASE/);
+  assert.match(migration, /'legacy_review'/);
+  assert.match(migration, /SET status = 'pending'/);
+  assert.doesNotMatch(migration, /SET status = 'suspended'/);
+  assert.match(prepare, /057_legacy_auto_verified_identity_recheck\.sql/);
+});
