@@ -578,7 +578,7 @@ export default function VendorDashboard() {
                   <span className="kpi-icon"><WalletIcon size={22} /></span>
                   <DeltaBadge delta={cockpitData.revenue.today_delta} baseline={cockpitData.revenue.yesterday} title="Comparé à hier" />
                 </div>
-                <div className="kpi-value">{fmt(cockpitData.revenue.today)} F</div>
+                <div className="kpi-value">{fmt(cockpitData.revenue.today)} FCFA</div>
                 <div className="kpi-label">Aujourd'hui</div>
               </div>
               <div className="kpi">
@@ -586,7 +586,7 @@ export default function VendorDashboard() {
                   <span className="kpi-icon"><BarChartIcon size={22} /></span>
                   <DeltaBadge delta={cockpitData.revenue.week_delta} baseline={cockpitData.revenue.prev_week} title="7 derniers jours comparés aux 7 jours précédents" />
                 </div>
-                <div className="kpi-value">{fmt(cockpitData.revenue.week)} F</div>
+                <div className="kpi-value">{fmt(cockpitData.revenue.week)} FCFA</div>
                 <div className="kpi-label">Cette semaine</div>
               </div>
               <div className="kpi">
@@ -594,7 +594,7 @@ export default function VendorDashboard() {
                   <span className="kpi-icon"><ClockIcon size={22} /></span>
                   <DeltaBadge delta={cockpitData.revenue.month_delta} baseline={cockpitData.revenue.prev_month} title="Mois en cours comparé au mois précédent complet" />
                 </div>
-                <div className="kpi-value">{fmt(cockpitData.revenue.month)} F</div>
+                <div className="kpi-value">{fmt(cockpitData.revenue.month)} FCFA</div>
                 <div className="kpi-label">Ce mois</div>
               </div>
               <div className="kpi">
@@ -679,7 +679,7 @@ export default function VendorDashboard() {
                         <div className="rank-bar-fill" style={{ width: `${Math.max(4, Math.round((Number(p.revenue) / maxTopRevenue) * 100))}%` }} />
                       </div>
                     </div>
-                    <span className="rank-amount">{fmt(p.revenue)} F</span>
+                    <span className="rank-amount">{fmt(p.revenue)} FCFA</span>
                   </div>
                 ))}
               </div>

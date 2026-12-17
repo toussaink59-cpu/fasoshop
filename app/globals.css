@@ -7553,3 +7553,52 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
 .not-found p { color: var(--ink-700, #4a362c); margin: 12px 0 28px; line-height: 1.5; }
 .not-found-cta { display: inline-block; background: var(--cta, #e8590c) !important; color: #fff !important; font-weight: 700; padding: 12px 24px; border-radius: 10px; text-decoration: none; }
 .not-found-cta:hover { background: var(--cta-hover, #cf4d08); }
+
+/* =====================================================
+   COHERENCE DE MISE EN PAGE (audit visuel, etape 2)
+   ===================================================== */
+
+/* Le gabarit .shell espace tous ses enfants de 8px (règle générale conservée).
+   En-tête, pied de page, bandeaux et menus doivent rester collés aux bords :
+   sinon un liseré apparaît au-dessus de l'en-tête et sous le pied de page,
+   et le fond du menu latéral ne couvre pas toute la hauteur. */
+.shell > .site-header,
+.shell > .topbar,
+.shell > .woven-strip,
+.shell > .site-footer,
+.shell > footer,
+.shell > .bottom-nav,
+.shell > .side-menu,
+.shell > .side-menu-overlay {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* La réserve de 80px sous le contenu sert uniquement à la barre de navigation
+   mobile (fixe) : inutile sur ordinateur, où elle laissait une bande sous le pied de page. */
+.shell { padding-bottom: 0; }
+@media (max-width: 767px) {
+  .shell { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+}
+
+/* Carrousel d'accueil : même largeur de contenu que les sections (1080px). */
+.shell > section[class*="hero"] {
+  width: min(1080px, calc(100% - 32px));
+  margin: 12px auto 14px;
+}
+
+/* Grille du catalogue : 6 colonnes dès que le conteneur atteint 1080px,
+   comme le rail « Nouveautés » juste au-dessus (6 cartes visibles). */
+@media (min-width: 1160px) {
+  .temu-shop-grid { grid-template-columns: repeat(6, 1fr); gap: 14px; }
+}
+
+/* Lien « Voir tout » des tableaux de bord : couleur de la charte, plus de bleu hors palette. */
+.va-seeall { color: var(--gold-600, #a1730f); }
+.va-seeall:hover { color: var(--ink-900, #241712); }
+
+/* Bandeau de confiance de l'accueil : même largeur de contenu que le carrousel et le catalogue. */
+.shell > .trust-strip-wrap {
+  width: min(1080px, calc(100% - 32px));
+  margin: 0 auto;
+}

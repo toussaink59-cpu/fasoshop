@@ -190,7 +190,7 @@ export default function AdminDashboard() {
                 <div className="kpi-value">{fmt(cockpitData.customers.week)}</div>
                 <div className="kpi-label">Nouveaux clients (7 j)</div>
                 <div className="kpi-sub">
-                  <span>Panier moyen <strong>{fmt(cockpitData.avgBasket)} F</strong></span>
+                  <span>Panier moyen <strong>{fmt(cockpitData.avgBasket)} FCFA</strong></span>
                 </div>
               </div>
 
