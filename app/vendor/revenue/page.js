@@ -48,8 +48,6 @@ export default function VendorRevenuePage() {
     });
   }, [loadRevenue, router]);
 
-
-
   useEffect(() => {
     fetch("/api/vendor/orders").then(async (res) => {
       if (!res.ok) return;
