@@ -99,8 +99,6 @@ export default function VendorAccountPage() {
               setShop(d.shop);
               setMmNumber(d.shop.mobile_money_number || "");
               setMmOperator(d.shop.mobile_money_operator || d.shop.mobile_money_provider || "orange_money");
-              setResubmitDocType(d.shop.id_document_type || "cni");
-              setResubmitDocNumber(d.shop.id_document_number || "");
               setCityInput(d.shop.city || "");
               setDeliveryFee(d.shop.delivery_fee ?? 1500);
               setOffersDelivery(d.shop.offers_delivery ?? true);

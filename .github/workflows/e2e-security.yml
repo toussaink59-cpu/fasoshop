@@ -10,7 +10,12 @@ on:
   push:
     branches: [main, fix/kimoxa-buyer-vendor-audit-followup]
   pull_request:
-    branches: [main, fix/kimoxa-buyer-vendor-audit-followup]
+    # Cibles des PR directes et empilées Kimoxa (#45 et #46 incluses).
+    branches:
+      - main
+      - fix/kimoxa-buyer-vendor-audit-followup
+      - feat/kimoxa-compliance-onboarding-privacy
+      - fix/kimoxa-consolidation-43-44
 
 env:
   ALLOW_TEST_HELPERS: "1"
