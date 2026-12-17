@@ -85,13 +85,13 @@ export async function GET(request) {
         user.google_picture = g.picture;
       }
     } else {
-      // Créer nouveau compte (buyer par défaut)
-      const name = g.name || g.email.split("@")[0];
-      [user] = await sql`
-        INSERT INTO users (email, full_name, google_id, google_picture, provider, role, status, token_version)
-        VALUES (${g.email}, ${name}, ${g.sub}, ${g.picture || null}, 'google', 'buyer', 'active', 0)
-        RETURNING *
-      `;
+      // Un nouveau compte doit accepter les documents légaux dans le formulaire
+      // d'inscription. OAuth reste disponible pour les comptes déjà existants.
+      const response = NextResponse.redirect(
+        new URL("/register?error=google_signup_requires_terms", request.url)
+      );
+      response.cookies.delete(STATE_COOKIE);
+      return response;
     }
 
     // Google a confirmé cette adresse (contrôlé plus haut) : on la marque vérifiée.

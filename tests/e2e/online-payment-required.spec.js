@@ -1,7 +1,13 @@
 import { test, expect } from "@playwright/test";
+import { createHmac } from "node:crypto";
 
 const PASSWORD = "SecurePass42";
 const BASE_URL = "http://localhost:3001";
+const SANDBOX_SECRET = process.env.PAYMENT_SANDBOX_SECRET || "ci-e2e-default";
+
+function signSandboxPayload(payload) {
+  return createHmac("sha256", SANDBOX_SECRET).update(JSON.stringify(payload)).digest("hex");
+}
 
 async function createUser(request, { email, role, full_name }) {
   const response = await request.post("/api/test-helpers/create-user", {
@@ -56,8 +62,36 @@ test("checkout en ligne : COD refusé, commande masquée avant paiement puis vis
   ).toBeTruthy();
   const product = await productResponse.json();
 
-  // 1. Le paiement à la livraison est refusé côté serveur, pas seulement masqué dans l'UI.
+  // Buyer checkout must respect the pickup option configured by the shop owner.
+  await login(request, vendorEmail);
+  const disablePickup = await request.patch("/api/vendor/shop", {
+    headers: { Origin: BASE_URL },
+    data: { offersPickup: false },
+  });
+  expect(disablePickup.ok(), `disable pickup failed: ${await disablePickup.text()}`).toBeTruthy();
+
   await login(request, buyerEmail);
+  const unavailablePickup = await request.post("/api/orders", {
+    headers: { Origin: BASE_URL },
+    data: {
+      items: [{ productId: product.productId, quantity: 1 }],
+      phone: "+22670000000",
+      paymentMethod: "mobile_money",
+      deliveryMethod: "pickup",
+    },
+  });
+  expect(unavailablePickup.status()).toBe(400);
+  expect((await unavailablePickup.json()).error).toContain("ne propose pas le retrait en boutique");
+
+  await login(request, vendorEmail);
+  const enablePickup = await request.patch("/api/vendor/shop", {
+    headers: { Origin: BASE_URL },
+    data: { offersPickup: true },
+  });
+  expect(enablePickup.ok(), `enable pickup failed: ${await enablePickup.text()}`).toBeTruthy();
+  await login(request, buyerEmail);
+
+  // 1. Le paiement à la livraison est refusé côté serveur, pas seulement masqué dans l'UI.
   const codResponse = await request.post("/api/orders", {
     data: {
       items: [{ productId: product.productId, quantity: 1 }],
@@ -84,6 +118,11 @@ test("checkout en ligne : COD refusé, commande masquée avant paiement puis vis
   const order = (await orderResponse.json()).order;
   expect(order?.id).toBeTruthy();
   expect(order.status).toBe("pending");
+  const expiresAt = new Date(order.expires_at).getTime();
+  const paymentWindowMs = expiresAt - Date.now();
+  expect(Number.isFinite(expiresAt)).toBe(true);
+  expect(paymentWindowMs).toBeGreaterThan(23 * 60 * 60 * 1000);
+  expect(paymentWindowMs).toBeLessThan(25 * 60 * 60 * 1000);
 
   // 3. Le vendeur ne voit pas la commande et ne peut pas l'expédier avant paiement.
   await login(request, vendorEmail);
@@ -149,4 +188,40 @@ test("checkout en ligne : COD refusé, commande masquée avant paiement puis vis
   expect(
     (afterData.items || []).some((item) => Number(item.order_id) === Number(order.id))
   ).toBe(true);
+
+  // 7. Un webhook fournisseur signé annonçant un succès avec un montant faux
+  // doit bloquer toute nouvelle tentative et laisser la transaction en revue.
+  await login(request, buyerEmail);
+  const reviewOrderResponse = await request.post("/api/orders", {
+    data: {
+      items: [{ productId: product.productId, quantity: 1 }],
+      phone: "+22670000000",
+      paymentMethod: "mobile_money",
+      deliveryMethod: "pickup",
+    },
+  });
+  expect(reviewOrderResponse.ok(), await reviewOrderResponse.text()).toBeTruthy();
+  const reviewOrder = (await reviewOrderResponse.json()).order;
+  const reviewStart = await request.post(`/api/orders/${reviewOrder.id}/pay`);
+  expect(reviewStart.ok(), await reviewStart.text()).toBeTruthy();
+  const reviewPaymentUrl = new URL((await reviewStart.json()).paymentUrl);
+  const reviewPayload = {
+    transaction_id: reviewPaymentUrl.searchParams.get("transaction_id"),
+    status: "success",
+    amount: Number(reviewPaymentUrl.searchParams.get("amount")) + 2,
+  };
+  const reviewWebhook = await request.post("/api/payments/sandbox/webhook", {
+    headers: {
+      "Content-Type": "application/json",
+      "x-signature": signSandboxPayload(reviewPayload),
+    },
+    data: reviewPayload,
+  });
+  expect(
+    reviewWebhook.status(),
+    `signed amount mismatch webhook: ${await reviewWebhook.text()}`
+  ).toBe(200);
+
+  const blockedRetry = await request.post(`/api/orders/${reviewOrder.id}/pay`);
+  expect(blockedRetry.status()).toBe(409);
 });

@@ -134,6 +134,18 @@ export async function POST(request, { params }) {
         throw Object.assign(new Error("Le paiement de la vente n'est pas confirmé."), { code: "payment_unverified" });
       }
 
+      // Une demande de retour active gèle le versement, même si le solde a déjà été libéré.
+      const [activeReturn] = await tx`
+        SELECT id FROM order_return_requests
+        WHERE order_id = ${ledger.order_id} AND shop_id = ${ledger.shop_id}
+          AND status IN ('submitted', 'under_review', 'accepted')
+        LIMIT 1
+        FOR SHARE
+      `;
+      if (activeReturn) {
+        throw Object.assign(new Error("Une demande de retour est en cours pour cette vente : le versement est suspendu jusqu'à son traitement."), { code: "return_open" });
+      }
+
       const expectedAmount = Math.round(Number(ledger.payout_amount));
       if (!Number.isSafeInteger(expectedAmount) || amountPaid !== expectedAmount) {
         throw Object.assign(new Error(`Montant incorrect. Le montant exact à payer est de ${expectedAmount.toLocaleString("fr-FR")} FCFA.`), { code: "amount_mismatch" });
@@ -243,7 +255,7 @@ export async function POST(request, { params }) {
       duration_ms: Date.now() - startedAt,
     });
     const status = ["not_found"].includes(err?.code) ? 404
-      : ["not_released", "not_requested", "request_inactive", "payment_unverified", "amount_mismatch", "duplicate_reference", "already_paid", "request_mismatch"].includes(err?.code) ? 409
+      : ["not_released", "not_requested", "request_inactive", "payment_unverified", "amount_mismatch", "duplicate_reference", "already_paid", "request_mismatch", "return_open"].includes(err?.code) ? 409
       : 400;
     return Response.json({ error: err?.message || "Impossible de traiter le paiement." }, { status });
   }

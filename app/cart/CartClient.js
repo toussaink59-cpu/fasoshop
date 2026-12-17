@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { getCart, updateQuantity, clearCart, cartTotal } from "@/lib/cart";
+import { getCart, saveCart, updateQuantity, clearCart, cartTotal } from "@/lib/cart";
 import SiteHeader from "@/app/components/SiteHeader";
 import BottomNav from "@/app/components/BottomNav";
 import {
@@ -18,6 +18,7 @@ export default function CartClient({ initialUser, categories }) {
   const router = useRouter();
 
   const [cart, setCart] = useState([]);
+  const [stockRefreshing, setStockRefreshing] = useState(true);
   const [liveShops, setLiveShops] = useState({});
 
   const [savedAddresses, setSavedAddresses] = useState([]);
@@ -29,37 +30,46 @@ export default function CartClient({ initialUser, categories }) {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [locating, setLocating] = useState(false);
-  const [promoCode, setPromoCode] = useState("");
-  const [promoData, setPromoData] = useState(null);
-  const [promoLoading, setPromoLoading] = useState(false);
-  const [promoError, setPromoError] = useState("");
   const [locError, setLocError] = useState("");
 
   
-  async function applyPromo() {
-    if (!promoCode.trim()) return;
-    setPromoLoading(true);
-    setPromoError("");
-    try {
-      const items = cart.map(i => ({ product_id: i.productId, shop_id: i.shopId, quantity: i.quantity, unit_price: i.price }));
-      const r = await fetch("/api/promos/validate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: promoCode, items }),
-      });
-      const d = await r.json();
-      if (!r.ok || !d.valid) throw new Error(d.error || "Code invalide");
-      setPromoData(d);
-    } catch (err) {
-      setPromoError(err.message);
-      setPromoData(null);
-    } finally {
-      setPromoLoading(false);
-    }
-  }
-
   useEffect(() => {
-    setCart(getCart());
+    let active = true;
+    const savedCart = getCart();
+    setCart(savedCart);
+
+    if (savedCart.length === 0) {
+      setStockRefreshing(false);
+      return () => { active = false; };
+    }
+
+    setStockRefreshing(true);
+    Promise.all(savedCart.map(async (item) => {
+      try {
+        const response = await fetch(`/api/products/${encodeURIComponent(item.productId)}`, {
+          cache: "no-store",
+        });
+        if (!response.ok) return { ...item, stockCheckFailed: true };
+
+        const data = await response.json();
+        const stock = Number(data?.product?.stock_quantity);
+        if (!data?.product || !Number.isInteger(stock) || stock < 0) {
+          return { ...item, stockCheckFailed: true };
+        }
+
+        return { ...item, stockQuantity: stock, stockCheckFailed: false };
+      } catch {
+        return { ...item, stockCheckFailed: true };
+      }
+    })).then((refreshedCart) => {
+      if (!active) return;
+      saveCart(refreshedCart);
+      setCart(refreshedCart);
+    }).finally(() => {
+      if (active) setStockRefreshing(false);
+    });
+
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -120,6 +130,17 @@ export default function CartClient({ initialUser, categories }) {
   }, [initialUser?.id]);
 
   function changeQty(productId, qty) {
+    const item = getCart().find((entry) => String(entry.productId) === String(productId));
+    if (!item) return;
+    if (item.stockCheckFailed || !Number.isInteger(item.stockQuantity)) {
+      setError("Impossible de vérifier le stock de ce produit. Actualisez le panier avant de continuer.");
+      return;
+    }
+    if (qty > item.stockQuantity) {
+      setError(`Stock insuffisant pour "${item.name}" (${item.stockQuantity} disponibles).`);
+      return;
+    }
+    setError("");
     updateQuantity(productId, qty);
     setCart(getCart());
   }
@@ -178,9 +199,9 @@ export default function CartClient({ initialUser, categories }) {
 
   const subtotal = cartTotal(cart);
 
-  const { deliveryFee, shopDeliveryDetails, canDeliver, cannotDeliverShops, isMultiShop } = useMemo(() => {
+  const { deliveryFee, shopDeliveryDetails, canDeliver, cannotDeliverShops, canPickup, cannotPickupShops, isMultiShop } = useMemo(() => {
     if (cart.length === 0) {
-      return { deliveryFee: 0, shopDeliveryDetails: [], canDeliver: true, cannotDeliverShops: [], isMultiShop: false };
+      return { deliveryFee: 0, shopDeliveryDetails: [], canDeliver: true, cannotDeliverShops: [], canPickup: true, cannotPickupShops: [], isMultiShop: false };
     }
 
     const byShop = {};
@@ -195,11 +216,7 @@ export default function CartClient({ initialUser, categories }) {
           shopName: live?.name || item.shopName || "Boutique partenaire",
           offersDelivery: live ? Boolean(live.offers_delivery) : (item.offersDelivery ?? true),
           offersPickup: live ? Boolean(live.offers_pickup) : (item.offersPickup ?? true),
-          deliveryFee: live
-            ? Number(live.delivery_fee) || 0
-            : item.deliveryFee != null
-              ? Number(item.deliveryFee)
-              : 1500,
+          deliveryFee: live ? Number(live.delivery_fee) || 0 : item.deliveryFee != null ? Number(item.deliveryFee) : 1500,
           subtotal: 0,
           items: [],
         };
@@ -209,83 +226,93 @@ export default function CartClient({ initialUser, categories }) {
     }
 
     const shops = Object.values(byShop);
-    const isMulti = shops.length > 1;
-
-    if (deliveryMethod === "pickup") {
-      return { deliveryFee: 0, shopDeliveryDetails: shops, canDeliver: true, cannotDeliverShops: [], isMultiShop: isMulti };
-    }
-
-    let total = 0;
-    const cannotDeliver = [];
-    for (const s of shops) {
-      if (!s.offersDelivery) {
-        cannotDeliver.push(s.shopName);
-      } else {
-        total += s.deliveryFee;
-      }
-    }
-
+    const cannotDeliver = shops.filter((shop) => !shop.offersDelivery).map((shop) => shop.shopName);
+    const cannotPickup = shops.filter((shop) => !shop.offersPickup).map((shop) => shop.shopName);
+    const totalDeliveryFee = shops.reduce((total, shop) => total + (shop.offersDelivery ? shop.deliveryFee : 0), 0);
     return {
-      deliveryFee: total,
+      deliveryFee: deliveryMethod === "delivery" ? totalDeliveryFee : 0,
       shopDeliveryDetails: shops,
       canDeliver: cannotDeliver.length === 0,
       cannotDeliverShops: cannotDeliver,
-      isMultiShop: isMulti,
+      canPickup: cannotPickup.length === 0,
+      cannotPickupShops: cannotPickup,
+      isMultiShop: shops.length > 1,
     };
   }, [cart, deliveryMethod, liveShops]);
-
-  const totalDiscount = promoData ? Object.values(promoData.per_shop || {}).reduce((s, v) => s + Number(v || 0), 0) : 0;
-  const grandTotal = Math.max(0, subtotal + deliveryFee - totalDiscount);
+  const grandTotal = subtotal + deliveryFee;
+  const stockIssues = cart.filter((item) =>
+    item.stockCheckFailed ||
+    !Number.isInteger(item.stockQuantity) ||
+    item.stockQuantity < item.quantity
+  );
 
   async function handleCheckout(e) {
     e.preventDefault();
+    if (submitting) return;
+    if (stockRefreshing) {
+      setError("Vérification du stock en cours. Réessayez dans un instant.");
+      return;
+    }
+    if (stockIssues.length > 0) {
+      const item = stockIssues[0];
+      setError(item.stockCheckFailed || !Number.isInteger(item.stockQuantity)
+        ? `Impossible de vérifier le stock de "${item.name}". Actualisez le panier.`
+        : `Stock insuffisant pour "${item.name}" : ${item.stockQuantity} disponible(s). Réduisez la quantité.`);
+      return;
+    }
     setError("");
-
-    const meRes = await fetch("/api/auth/me");
-    const me = await meRes.json();
-    if (!me.user) {
-      router.push("/login");
-      return;
-    }
-
-    if (deliveryMethod === "delivery") {
-      if (!shippingAddress.trim()) {
-        setError("Merci d'indiquer une adresse de livraison.");
-        return;
-      }
-      if (!canDeliver) {
-        setError(`${cannotDeliverShops.join(", ")} ne livre pas à domicile. Passez en retrait.`);
-        return;
-      }
-    }
-
-    if (!phone.trim()) {
-      setError("Merci d'indiquer un numéro de téléphone.");
-      return;
-    }
-
     setSubmitting(true);
-    const res = await fetch("/api/orders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        items: cart.map((i) => ({ productId: i.productId, quantity: i.quantity })),
-        shippingAddress: deliveryMethod === "delivery" ? shippingAddress : "",
-        phone,
-        paymentMethod,
-        deliveryMethod,
-      }),
-    });
-    const data = await res.json();
+    try {
+      const meRes = await fetch("/api/auth/me");
+      if (!meRes.ok) throw new Error("Impossible de vérifier votre connexion.");
+      const me = await meRes.json();
+      if (!me.user) {
+        router.push("/login");
+        return;
+      }
 
-    if (!res.ok) {
-      setError(data.error || "Erreur lors de la commande.");
+      if (deliveryMethod === "delivery") {
+        if (!shippingAddress.trim()) {
+          setError("Merci d'indiquer une adresse de livraison.");
+          return;
+        }
+        if (!canDeliver) {
+          setError(`${cannotDeliverShops.join(", ")} ne livre pas à domicile. Passez en retrait.`);
+          return;
+        }
+      }
+
+      if (deliveryMethod === "pickup" && !canPickup) {
+        setError(`Le retrait en boutique est indisponible pour : ${cannotPickupShops.join(", ")}.`);
+        return;
+      }
+
+      if (!phone.trim()) {
+        setError("Merci d'indiquer un numéro de téléphone.");
+        return;
+      }
+
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: cart.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+          shippingAddress: deliveryMethod === "delivery" ? shippingAddress : "",
+          phone,
+          paymentMethod,
+          deliveryMethod,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de la commande.");
+
+      clearCart();
+      router.push(`/orders?confirmed=${data.order.id}&method=${paymentMethod}`);
+    } catch (err) {
+      setError(err.message || "Impossible de valider la commande. Réessayez.");
+    } finally {
       setSubmitting(false);
-      return;
     }
-
-    clearCart();
-    router.push(`/orders?confirmed=${data.order.id}&method=${paymentMethod}`);
   }
 
   return (
@@ -301,6 +328,14 @@ export default function CartClient({ initialUser, categories }) {
         </div>
 
         {error && <div className="error-box">{error}</div>}
+        {stockRefreshing && cart.length > 0 && (
+          <div role="status" className="info-box">Vérification du stock disponible...</div>
+        )}
+        {!stockRefreshing && stockIssues.length > 0 && (
+          <div role="alert" className="error-box">
+            Certaines quantités dépassent le stock disponible ou n'ont pas pu être vérifiées. Ajustez le panier avant de commander.
+          </div>
+        )}
 
         {cart.length === 0 ? (
           <div className="empty-state">
@@ -314,24 +349,31 @@ export default function CartClient({ initialUser, categories }) {
           <>
             {isMultiShop && (
               <div style={{ background: "#eff6ff", border: "1px solid #93c5fd", color: "#1e40af", padding: "10px 14px", borderRadius: "10px", fontSize: "0.85rem", marginBottom: "16px", textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-                <InfoIcon size={18} /> Votre panier contient <strong>{shopDeliveryDetails.length} boutiques</strong> — chaque vendeur prépare et livre séparément.
+                <InfoIcon size={18} /> Votre panier contient <strong>{shopDeliveryDetails.length} boutiques</strong> — chaque boutique prépare sa commande et propose son propre mode de livraison.
               </div>
             )}
 
             {deliveryMethod === "delivery" && !canDeliver && (
               <div style={{ background: "#fef2f2", border: "1px solid #fca5a5", color: "#991b1b", padding: "10px 14px", borderRadius: "10px", fontSize: "0.85rem", marginBottom: "16px", display: "flex", alignItems: "center", gap: 8 }}>
-                <AlertTriangleIcon size={18} /> <strong>{cannotDeliverShops.join(", ")}</strong> ne propose{cannotDeliverShops.length > 1 ? "nt" : ""} pas la livraison à domicile. Passez en « Retrait en boutique ».
+                <AlertTriangleIcon size={18} /> <strong>{cannotDeliverShops.join(", ")}</strong> ne propose{cannotDeliverShops.length > 1 ? "nt" : ""} pas la livraison à domicile. {canPickup ? "Choisissez le retrait en boutique." : "Aucun mode de réception n’est possible pour toutes les boutiques."}
+              </div>
+            )}
+
+            {deliveryMethod === "pickup" && !canPickup && (
+              <div role="alert" style={{ background: "#fef2f2", border: "1px solid #fca5a5", color: "#991b1b", padding: "10px 14px", borderRadius: "10px", fontSize: "0.85rem", marginBottom: "16px", display: "flex", alignItems: "center", gap: 8 }}>
+                <AlertTriangleIcon size={18} />
+                <span>Le retrait en boutique est indisponible chez <strong>{cannotPickupShops.join(", ")}</strong>. {canDeliver ? "Choisissez la livraison à domicile." : "Aucun mode de réception n’est possible pour toutes les boutiques."}</span>
               </div>
             )}
 
             {deliveryMethod === "delivery" && shopDeliveryDetails.length > 0 && (
               <div style={{ background: "var(--cream-100, #faf7f2)", border: "1px solid var(--border)", borderRadius: 10, padding: "10px 14px", marginBottom: 16, fontSize: "0.85rem" }}>
                 <div style={{ fontWeight: 600, marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
-                  <TruckIcon size={16} /> Livraison (fixée par chaque vendeur) :
+                  <TruckIcon size={16} /> Livraison (conditions propres à chaque boutique) :
                 </div>
                 {shopDeliveryDetails.map((s) => (
                   <div key={s.key} style={{ display: "flex", justifyContent: "space-between", marginBottom: 2, color: "var(--ink-600)" }}>
-                    <span style={{ display: "flex", alignItems: "center", gap: 6 }}><StoreIcon size={14} /> {s.shopName}</span>
+                    <span style={{ display: "flex", flexDirection: "column", gap: 2 }}><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><StoreIcon size={14} /> {s.shopName}</span><small style={{ color: "var(--ink-400)" }}>Livraison assurée par le vendeur</small></span>
                     <span style={{ fontWeight: 600, color: s.deliveryFee === 0 ? "var(--millet-600)" : "var(--ink-900)" }}>
                       {s.deliveryFee === 0 ? "Gratuite" : `${s.deliveryFee.toLocaleString("fr-FR")} FCFA`}
                     </span>
@@ -397,6 +439,17 @@ export default function CartClient({ initialUser, categories }) {
                           </div>
                         )}
                         <div className="cart-item-price">{item.price.toLocaleString("fr-FR")} FCFA</div>
+                        <small role="status" style={{ display: "block", marginTop: 4, color: item.stockCheckFailed || item.stockQuantity < item.quantity ? "#b91c1c" : "var(--ink-500)" }}>
+                          {stockRefreshing
+                            ? "Actualisation du stock..."
+                            : item.stockCheckFailed || !Number.isInteger(item.stockQuantity)
+                              ? "Stock non vérifié. Actualisez le panier."
+                              : item.stockQuantity === 0
+                                ? "Rupture de stock."
+                                : item.quantity > item.stockQuantity
+                                  ? `Stock disponible : ${item.stockQuantity}. Réduisez la quantité à ${item.stockQuantity}.`
+                                  : `${item.stockQuantity} en stock`}
+                        </small>
                         <div className="cart-item-actions">
                           <div className="qty-stepper" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                             {/* Audit KIMOXA - correctif UX-2 : à quantité 1, ce bouton
@@ -407,7 +460,7 @@ export default function CartClient({ initialUser, categories }) {
                             <button
                               onClick={() => changeQty(item.productId, item.quantity - 1)}
                               style={{ padding: "4px 8px" }}
-                              disabled={item.quantity <= 1}
+                              disabled={stockRefreshing || item.quantity <= 1}
                               aria-label={`Diminuer la quantité de ${item.name}`}
                             >
                               <MinusIcon size={14} />
@@ -416,6 +469,7 @@ export default function CartClient({ initialUser, categories }) {
                             <button
                               onClick={() => changeQty(item.productId, item.quantity + 1)}
                               style={{ padding: "4px 8px" }}
+                              disabled={stockRefreshing || item.stockCheckFailed || !Number.isInteger(item.stockQuantity) || item.quantity >= item.stockQuantity}
                               aria-label={`Augmenter la quantité de ${item.name}`}
                             >
                               <PlusIcon size={14} />
@@ -452,16 +506,16 @@ export default function CartClient({ initialUser, categories }) {
                         <div className="payment-option-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                           <TruckIcon size={18} /> Livraison à domicile
                         </div>
-                        <div className="payment-option-desc">Le vendeur livre à votre adresse · prix fixé par chaque boutique</div>
+                        <div className="payment-option-desc">Livraison à votre adresse selon le mode choisi par chaque boutique</div>
                       </div>
                     </label>
-                    <label className={`payment-option ${deliveryMethod === "pickup" ? "selected" : ""}`}>
-                      <input type="radio" name="deliveryMethod" value="pickup" checked={deliveryMethod === "pickup"} onChange={() => setDeliveryMethod("pickup")} />
+                    <label className={`payment-option ${deliveryMethod === "pickup" ? "selected" : ""}`} style={!canPickup ? { opacity: 0.55, cursor: "not-allowed" } : undefined}>
+                      <input type="radio" name="deliveryMethod" value="pickup" checked={deliveryMethod === "pickup"} disabled={!canPickup} onChange={() => setDeliveryMethod("pickup")} />
                       <div>
                         <div className="payment-option-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                           <StoreIcon size={18} /> Retrait en boutique
                         </div>
-                        <div className="payment-option-desc">Gratuit · vous récupérez votre commande chez le vendeur</div>
+                        <div className="payment-option-desc">{canPickup ? "Gratuit · vous récupérez votre commande chez le vendeur" : "Non proposé par au moins une boutique du panier"}</div>
                       </div>
                     </label>
                   </div>
@@ -510,13 +564,6 @@ export default function CartClient({ initialUser, categories }) {
                     </strong>
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 8, borderTop: "1px solid var(--border)" }}>
-                    
-            {totalDiscount > 0 && (
-              <div className="cart-summary-line" style={{ color: "#166534" }}>
-                <span>Réduction</span>
-                <strong>-{totalDiscount.toLocaleString("fr-FR")} FCFA</strong>
-              </div>
-            )}
             <span style={{ fontWeight: 700, color: "var(--ink-900)" }}>Total à payer</span>
                     <strong style={{ fontSize: "1.1rem", color: "var(--ink-900)" }}>
                       {grandTotal.toLocaleString("fr-FR")} FCFA
@@ -538,7 +585,7 @@ export default function CartClient({ initialUser, categories }) {
                   </div>
                 </div>
 
-                <button type="submit" className="btn btn-primary cart-checkout-btn" disabled={submitting || (deliveryMethod === "delivery" && !canDeliver)}>
+                <button type="submit" className="btn btn-primary cart-checkout-btn" disabled={submitting || stockRefreshing || stockIssues.length > 0 || (deliveryMethod === "delivery" && !canDeliver) || (deliveryMethod === "pickup" && !canPickup)}>
                   {submitting ? "Validation..." : `Valider la commande (${grandTotal.toLocaleString("fr-FR")} FCFA)`}
                 </button>
               </form>

@@ -17,5 +17,5 @@ export default async function FavorisPage() {
     getFavoriteProducts(user.id),
   ]);
 
-  return <FavorisClient initialUser={user} categories={categories} initialProducts={products} />;
+  return <FavorisClient initialUser={user} categories={categories} initialProducts={Array.isArray(products) ? products : []} initialLoadError={Array.isArray(products) ? "" : "Impossible de charger vos favoris pour le moment. Réessayez plus tard."} />;
 }

@@ -61,7 +61,15 @@ export default function ProductDetailClient({ id, product, initialReviews, initi
   }, []);
 
   function handleAdd() {
-    addToCart(product);
+    const result = addToCart(product);
+    if (!result.added) {
+      if (result.reason === "stock_limit") {
+        toast.error(`Vous avez atteint le stock disponible (${result.stockQuantity} unité(s)).`);
+      } else {
+        toast.error("Ce produit est actuellement en rupture de stock.");
+      }
+      return;
+    }
     setJustAdded(true);
     setTimeout(() => setJustAdded(false), 1200);
   }

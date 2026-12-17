@@ -10,11 +10,11 @@
 | Acheteur (buyer) | Paie le total = produits + livraison |
 | Vendeur (vendor) | Reçoit le prix de ses produits MINUS commission 8 % |
 | Kimoxa (plateforme) | Encaisse la commission 8 % ; supporte les frais de paiement en ligne |
-| Livreur | Reçoit 100 % des frais de livraison quand il livre |
+| Vendeur | Assure la livraison à domicile et reçoit les frais de livraison facturés à l'acheteur |
 
 ## 2. Formule d'une commande
 
-**Exemple** : produits 10 000 F, livraison 1 000 F (livreur Kimoxa)
+**Exemple** : produits 10 000 F, livraison 1 000 F (livraison assurée par le vendeur)
 - Acheteur paie : 11 000 F
 - Commission Kimoxa : 800 F
 - Vendeur (séquestre) : 9 200 F
@@ -26,13 +26,13 @@
 |---|---|---|
 | R1 | Commission 8 % sur les PRODUITS uniquement (hors livraison) | Constante serveur `COMMISSION_RATE_PERCENT = 8` dans `app/api/orders/route.js` |
 | R2 | Les frais de paiement en ligne (CinetPay) sont supportés par KIMOXA, jamais déduits du vendeur | À respecter à l'activation CinetPay |
-| R3 | Frais de livraison : 100 % attribués à la personne qui livre, calculés par boutique | `shops.delivers_own_orders`, `courier_payouts.shop_id` et `orders.fulfilled_by` (résumé) |
+| R3 | Les frais de livraison à domicile sont attribués à la boutique ; le retrait acheteur est gratuit et n'ajoute aucun frais | `shop_commission_ledger.delivery_fee_amount` et `orders.delivery_method` |
 | R4 | Séquestre : l'argent du vendeur est `held` jusqu'à livraison, puis `released`, puis `paid` par l'admin | `shop_commission_ledger.payout_status` |
 | R5 | Le prix payé est figé à la commande (anti-arnaque) | `order_items.price_at_purchase` |
 | R6 | Un produit vendu ne peut JAMAIS être supprimé | DELETE stock/[id] → 409 + audit `delete_product_denied` |
 | R7 | Toute action financière ou sensible est tracée | `security_audit_log` + `payout_attempts` (idempotence) |
 | R8 | 1 vendeur = 1 boutique | Migration 003 (index unique) |
-| R9 | Commande pending > 15 min sans tentative fournisseur active ou ambiguë = annulée + stock restauré | Migration 002 + `cancelExpiredOrders.js` |
+| R9 | Commande Mobile Money pending > 24 h sans paiement confirmé ni tentative fournisseur active ou ambiguë = annulée + stock restauré | Migration 049 + schedule Vercel `expire-unpaid-orders` |
 
 | R10 | Toutes les nouvelles commandes et réservations doivent être payées en ligne avant confirmation/transmission vendeur | `payment_method = 'mobile_money'`, `payments.status = 'success'`, migration 040 |
 | R11 | Aucun vendeur ne voit ni ne prépare une commande avant confirmation du prestataire | `app/api/vendor/orders/route.js` + dispatch vendeur post-webhook |
@@ -42,9 +42,10 @@
 
 - Les nouvelles commandes et réservations sont réglées intégralement par Mobile Money (Orange Money ou Moov Money).
 - Le paiement à la livraison et les règlements en espèces au vendeur ne sont plus proposés pour les nouvelles commandes.
-- La commande créée au checkout est un enregistrement temporaire en attente de paiement : le stock est réservé pendant 15 min pour éviter la survente, mais la commande n'est ni confirmée ni transmise au vendeur avant le webhook de succès du prestataire.
+- La commande créée au checkout est un enregistrement temporaire en attente de paiement : le stock est réservé pendant 24 h pour permettre à l'acheteur de régler sa commande. La commande n'est ni confirmée ni transmise au vendeur avant le webhook de succès du prestataire.
 - Une tentative `initiated`, une redirection, un retour navigateur ou un callback brut ne prouvent pas l'encaissement. Pour LigdiCash, seule la réponse de l'API `confirm`, appelée côté serveur avec le token enregistré à la création et après vérification de la référence et du montant, peut faire passer le paiement à `success`. Les fournisseurs à webhook signé doivent toujours faire vérifier la signature, la transaction et le montant.
-- En l'absence de tentative fournisseur active ou ambiguë, la commande expire après 15 min et le stock est restauré. Si une tentative fournisseur est `initiated`, le stock reste réservé jusqu'à un statut final confirmé : un statut LigdiCash `pending` n'est jamais assimilé à un échec.
+- En l'absence de tentative fournisseur active ou ambiguë, une commande Mobile Money expire après 24 h et le stock est restauré. Les anciennes commandes COD sont exclues de cette expiration. Si une tentative fournisseur est `initiated`, le stock reste réservé jusqu'à un statut final confirmé : un statut LigdiCash `pending` n'est jamais assimilé à un échec.
+- Les frais de livraison Kimoxa/courier des anciennes commandes sont conservés uniquement pour l'historique ; aucune nouvelle commande ne crée de reversement livreur.
 - Les anciennes commandes COD sont conservées en lecture historique. Elles ne doivent pas être transformées rétroactivement en commandes payées ni être réintégrées au flux des nouvelles commandes.
 - L'environnement Production ne doit pas utiliser l'endpoint de simulation Sandbox. Les simulations ne sont autorisées qu'en local ou sur une Preview Vercel de test explicitement activée.
 - L'activation Production reste conditionnée à l'intégration réelle et à la vérification du prestataire de paiement et de ses clés/webhooks.
@@ -70,8 +71,8 @@
 
 ## 6. Annulations & expirations
 
-- Commande `pending` > 15 min sans paiement fournisseur `initiated` ou `success` → `cancelled` automatique. Une tentative `initiated` ou ambiguë bloque l'expiration automatique, afin de ne pas libérer le stock alors qu'un paiement peut encore aboutir.
-- Effets : stock restauré (+ mouvement tracé), ledger et courier_payouts supprimés, email vendeur, audit `order_expired`.
+- Commande Mobile Money `pending` > 24 h sans paiement confirmé → `cancelled` automatiquement. Une tentative `initiated` ou ambiguë bloque l'expiration tant que le prestataire n'a pas donné de statut final, afin de ne pas libérer le stock alors qu'un paiement peut encore aboutir. Les anciennes commandes COD sont exclues.
+- Effets : stock restauré (+ mouvement tracé), ledger non payé neutralisé, reversement de livraison dû supprimé, e-mail envoyé à l'acheteur via l'outbox avec relance en cas d'échec, audit `order_payment_expired`.
 - Annulation manuelle avant paiement : mêmes effets (à implémenter si route dédiée).
 
 ## 7. Tables financières de référence
@@ -102,6 +103,7 @@
 | 2026-08-11 | 1 vendeur = 1 boutique | migrations/003 |
 | 2026-08-11 | Suspensions temps réel + IDOR clos + audit log | Commits sécurité |
 | 2026-12-08 | Taux de commission officiel : 8 % sur les produits uniquement | Code serveur et PR de cohérence |
+| 2026-12-15 | Expiration des nouvelles commandes Mobile Money après 24 h ; commandes COD historiques exclues | migration 049 + Vercel Schedules |
 
 ## 10. Définition du chiffre d'affaires dans les tableaux de bord
 

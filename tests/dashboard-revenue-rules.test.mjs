@@ -1,8 +1,10 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import {
   RECOGNIZED_ORDER_REVENUE_SQL,
   RECOGNIZED_LEDGER_REVENUE_SQL,
+  RECOGNIZED_SCL_REVENUE_SQL,
   VENDOR_OPERATIONAL_ORDER_SQL,
   isRecognizedRevenueOrder,
   isRecognizedLedgerRevenue,
@@ -64,5 +66,36 @@ test("les prédicats SQL partagés portent les mêmes règles que les fonctions 
   assert.match(RECOGNIZED_ORDER_REVENUE_SQL, /o\.payment_status = 'paid'/);
   assert.match(RECOGNIZED_ORDER_REVENUE_SQL, /o\.payment_method = 'cod' AND o\.status = 'delivered'/);
   assert.match(RECOGNIZED_LEDGER_REVENUE_SQL, /l\.status <> 'voided'/);
+  assert.match(RECOGNIZED_SCL_REVENUE_SQL, /scl\.status <> 'voided'/);
   assert.match(VENDOR_OPERATIONAL_ORDER_SQL, /o\.payment_status = 'paid' OR o\.payment_method = 'cod'/);
+});
+
+
+test("une commande Mobile Money non payée reste exclue même avec une écriture séquestrée", () => {
+  const order = {
+    status: "pending",
+    payment_method: "mobile_money",
+    payment_status: "pending",
+  };
+  const ledger = { status: "due", payout_status: "held" };
+  assert.equal(isRecognizedLedgerRevenue({ order, ledger }), false);
+});
+
+test("les agrégats financiers détaillés réutilisent le filtre de revenus reconnus", () => {
+  const revenueRoute = readFileSync(new URL("../app/api/vendor/revenue/route.js", import.meta.url), "utf8");
+  const earningsQuery = readFileSync(new URL("../lib/queries/earnings.js", import.meta.url), "utf8");
+  const seriesRoute = readFileSync(new URL("../app/api/vendor/earnings/series/route.js", import.meta.url), "utf8");
+  const revenueFilters = revenueRoute.match(/\$\{recognizedRevenueFilter\}/g) || [];
+
+  assert.equal(revenueFilters.length, 8, "les huit agrégats du résumé revenus doivent être filtrés");
+  assert.match(earningsQuery, /RECOGNIZED_SCL_REVENUE_SQL/);
+  assert.match(seriesRoute, /RECOGNIZED_SCL_REVENUE_SQL/);
+});
+
+test("le tableau vendeur distingue les commandes impayées des commandes reçues", () => {
+  const dashboardPage = readFileSync(new URL("../app/vendor/dashboard/page.js", import.meta.url), "utf8");
+  const analytics = readFileSync(new URL("../app/components/VendorAnalytics.js", import.meta.url), "utf8");
+
+  assert.ok(dashboardPage.includes("pendingOrders={Number(cockpitData?.orders?.pending || 0)}"));
+  assert.ok(analytics.includes('label: "En attente de paiement"'));
 });

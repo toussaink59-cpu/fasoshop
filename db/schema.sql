@@ -257,6 +257,9 @@ CREATE TABLE shop_commission_ledger (
   payout_amount NUMERIC DEFAULT 0,
   payout_status TEXT DEFAULT 'held',
   payout_released_at TIMESTAMPTZ,
+  handover_notified_at TIMESTAMPTZ,
+  auto_release_at TIMESTAMPTZ,
+  issue_reported_at TIMESTAMPTZ,
   payout_paid_at TIMESTAMPTZ,
   delivery_fee_amount NUMERIC NOT NULL DEFAULT 0,
   payout_request_id INTEGER,
@@ -525,6 +528,65 @@ CREATE INDEX idx_osh_order
   ON order_status_history(order_id, created_at DESC);
 CREATE INDEX idx_osh_shop
   ON order_status_history(shop_id, created_at DESC);
+
+-- ---------- OUTBOX EMAILS — EXPIRATION DE PAIEMENT COMMANDE ----------
+CREATE TABLE order_payment_expiration_emails (
+  id SERIAL PRIMARY KEY,
+  order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
+  recipient_email TEXT NOT NULL,
+  recipient_name TEXT,
+  order_total NUMERIC NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  sent_at TIMESTAMPTZ,
+  attempt_count INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  locked_until TIMESTAMPTZ,
+  last_error TEXT,
+  resend_message_id TEXT
+);
+CREATE INDEX idx_order_payment_expiration_email_pending
+  ON order_payment_expiration_emails(next_attempt_at, created_at, id)
+  WHERE sent_at IS NULL;
+
+
+-- ---------- ORDER DISPUTES ----------
+CREATE TABLE order_disputes (
+  id SERIAL PRIMARY KEY,
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  shop_id INTEGER NOT NULL REFERENCES shops(id),
+  buyer_id INTEGER NOT NULL REFERENCES users(id),
+  reason TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','under_review','refund_pending','resolved')),
+  admin_notes TEXT,
+  reviewed_by INTEGER REFERENCES users(id),
+  reviewed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX idx_order_disputes_one_active
+  ON order_disputes(order_id, shop_id)
+  WHERE status IN ('open','under_review','refund_pending');
+CREATE INDEX idx_order_disputes_status_created
+  ON order_disputes(status, created_at DESC);
+
+-- ---------- SHOP CHANGE REQUESTS ----------
+CREATE TABLE shop_change_requests (
+  id SERIAL PRIMARY KEY,
+  shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+  vendor_id INTEGER NOT NULL REFERENCES users(id),
+  change_type TEXT NOT NULL CHECK (change_type IN ('city','mobile_money')),
+  old_value JSONB NOT NULL,
+  new_value JSONB NOT NULL,
+  reason TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  admin_note TEXT,
+  reviewed_by INTEGER REFERENCES users(id),
+  reviewed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX idx_shop_change_requests_one_pending
+  ON shop_change_requests(shop_id, change_type) WHERE status = 'pending';
+CREATE INDEX idx_shop_change_requests_status_created
+  ON shop_change_requests(status, created_at DESC);
 
 -- ---------- PAYOUT REQUESTS ----------
 CREATE TABLE payout_requests (

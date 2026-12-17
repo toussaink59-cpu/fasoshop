@@ -118,3 +118,38 @@ mémoire locale non partagée.
 
 La migration a été appliquée et testée sur une branche Neon Preview isolée ;
 ne pas l'appliquer directement sur la branche Neon Production.
+
+
+## Migration 045 — remise vendeur et fenêtre de 72 heures
+
+`045_handover_confirmation_window.sql` ajoute à chaque ligne de ledger l'horodatage de notification de remise et l'échéance de libération à 72 heures. Le délai est calculé à partir de la création de la notification in-app adressée à l'acheteur, et non de la création de la commande ni de la simple expédition. Les lignes historiques encore retenues sont réconciliées à partir de leur premier événement `shipped` dans `order_status_history`.
+
+La table `order_disputes` conserve les signalements de l'acheteur et leur suivi administratif. Un litige ouvert bloque la libération des fonds. Cette migration ne réalise aucun transfert Mobile Money automatique : elle prépare uniquement la disponibilité du solde dans l'espace vendeur après échéance et en l'absence de litige.
+
+À appliquer et tester sur une branche Neon isolée avant toute application en Production.
+
+
+## Migration 046 — demandes de modification boutique
+
+`046_shop_change_requests.sql` crée une file d'approbation pour les changements de ville et de destination Mobile Money. Les anciennes valeurs, nouvelles valeurs, motifs, décisions, administrateur et horodatages sont conservés pour audit. Un seul changement en attente est autorisé par boutique et par type.
+
+Le vendeur ne peut plus modifier directement une ville ou une destination Mobile Money déjà enregistrée ; la première saisie reste possible. Les demandes approuvées mettent à jour la boutique dans une transaction administrative. Aucune configuration de prestataire ni opération de reversement n'est modifiée.
+
+À appliquer et tester sur une branche Neon isolée avant toute application en Production.
+
+
+## Migration 049 — annulation des commandes sans paiement après 24 heures
+
+La fenêtre de paiement des nouvelles commandes est de 24 heures à compter
+de leur création. Les anciennes commandes encore en attente et non payées
+sont réalignées sur cette échéance, sans toucher aux commandes déjà payées
+ou à un statut opérationnel différent.
+
+La migration crée une outbox transactionnelle pour les e-mails d'annulation.
+Une commande ne crée qu'une seule notification e-mail ; les échecs d'envoi
+sont réessayés. Les tentatives de paiement encore "initiated" restent en
+attente de confirmation/réconciliation du fournisseur et ne sont pas annulées
+tant que leur issue n'est pas connue.
+
+Le Cron protégé par CRON_SECRET s'exécute toutes les 15 minutes. La règle
+s'applique donc dès l'échéance de 24 heures au prochain passage du Cron.

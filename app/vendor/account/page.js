@@ -58,6 +58,17 @@ export default function VendorAccountPage() {
   const [mmError, setMmError] = useState("");
   const [cityInput, setCityInput] = useState("");
   const [citySaved, setCitySaved] = useState(false);
+  const [cityError, setCityError] = useState("");
+  const [changeRequests, setChangeRequests] = useState([]);
+  const [cityChangeOpen, setCityChangeOpen] = useState(false);
+  const [cityRequestValue, setCityRequestValue] = useState("");
+  const [cityRequestReason, setCityRequestReason] = useState("");
+  const [mobileChangeOpen, setMobileChangeOpen] = useState(false);
+  const [mobileRequestNumber, setMobileRequestNumber] = useState("");
+  const [mobileRequestOperator, setMobileRequestOperator] = useState("orange_money");
+  const [mobileRequestReason, setMobileRequestReason] = useState("");
+  const [changeRequestError, setChangeRequestError] = useState("");
+  const [changeRequestBusy, setChangeRequestBusy] = useState(false);
 
   const [deliveryFee, setDeliveryFee] = useState(1500);
   const [offersDelivery, setOffersDelivery] = useState(true);
@@ -65,10 +76,6 @@ export default function VendorAccountPage() {
   const [deliverySaved, setDeliverySaved] = useState(false);
   const [deliveryError, setDeliveryError] = useState("");
 
-  const [resubmitDocType, setResubmitDocType] = useState("cni");
-  const [resubmitDocNumber, setResubmitDocNumber] = useState("");
-  const [resubmitError, setResubmitError] = useState("");
-  const [resubmitting, setResubmitting] = useState(false);
   const [newOrdersCount, setNewOrdersCount] = useState(0);
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -90,7 +97,7 @@ export default function VendorAccountPage() {
             if (d.shop) {
               setShop(d.shop);
               setMmNumber(d.shop.mobile_money_number || "");
-              setMmOperator(d.shop.mobile_money_operator || "orange_money");
+              setMmOperator(d.shop.mobile_money_operator || d.shop.mobile_money_provider || "orange_money");
               setResubmitDocType(d.shop.id_document_type || "cni");
               setResubmitDocNumber(d.shop.id_document_number || "");
               setCityInput(d.shop.city || "");
@@ -102,6 +109,14 @@ export default function VendorAccountPage() {
           }).catch(() => setLoading(false));
       });
   }, [router]);
+
+  useEffect(() => {
+    if (!shop?.id) return;
+    fetch("/api/vendor/shop/change-requests")
+      .then((r) => r.json())
+      .then((d) => setChangeRequests(d.requests || []))
+      .catch(() => setChangeRequests([]));
+  }, [shop?.id]);
 
   useEffect(() => {
     function loadUnread() {
@@ -148,43 +163,61 @@ export default function VendorAccountPage() {
     setTimeout(() => setMmSaved(false), 2500);
   }
 
-  async function handleResubmitDocuments(e) {
-    e.preventDefault();
-    setResubmitError("");
-    setResubmitting(true);
-
-    const res = await fetch("/api/vendor/shop", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idDocumentType: resubmitDocType, idDocumentNumber: resubmitDocNumber }),
-    });
-    const data = await res.json();
-    setResubmitting(false);
-
-    if (!res.ok) {
-      setResubmitError(data.error || "Erreur lors de la resoumission.");
-      return;
-    }
-
-    setShop(data.shop);
-  }
-
   async function handleSaveCity(e) {
     e.preventDefault();
     setCitySaved(false);
-
+    setCityError("");
     const res = await fetch("/api/vendor/shop", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ city: cityInput }),
     });
     const data = await res.json();
-
-    if (res.ok) {
-      setShop(data.shop);
-      setCitySaved(true);
-      setTimeout(() => setCitySaved(false), 2500);
+    if (!res.ok) {
+      setCityError(data.error || "Erreur lors de l'enregistrement.");
+      return;
     }
+    setShop(data.shop);
+    setCitySaved(true);
+    setTimeout(() => setCitySaved(false), 2500);
+  }
+
+  async function submitShopChange(changeType, newValue, reason) {
+    setChangeRequestError("");
+    setChangeRequestBusy(true);
+    try {
+      const res = await fetch("/api/vendor/shop/change-requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ changeType, newValue, reason }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Impossible d'envoyer la demande.");
+      const refreshed = await fetch("/api/vendor/shop/change-requests").then((r) => r.json());
+      setChangeRequests(refreshed.requests || []);
+      setCityChangeOpen(false);
+      setMobileChangeOpen(false);
+      setCityRequestValue("");
+      setCityRequestReason("");
+      setMobileRequestNumber("");
+      setMobileRequestReason("");
+      return true;
+    } catch (err) {
+      setChangeRequestError(err.message || "Impossible d'envoyer la demande.");
+      return false;
+    } finally {
+      setChangeRequestBusy(false);
+    }
+  }
+
+  async function handleRequestCityChange(e) {
+    e.preventDefault();
+    await submitShopChange("city", cityRequestValue, cityRequestReason);
+  }
+
+  async function handleRequestMobileChange(e) {
+    e.preventDefault();
+    await submitShopChange("mobile_money", { number: mobileRequestNumber, operator: mobileRequestOperator }, mobileRequestReason);
   }
 
   async function handleSaveDelivery(e) {
@@ -226,7 +259,7 @@ export default function VendorAccountPage() {
   const status = shop?.status || "pending";
   const statusConfig = STATUS_CONFIG[status] || STATUS_CONFIG.pending;
   const StatusIcon = statusConfig.Icon;
-  const needsVerification = status === "pending" && !shop?.id_document_type;
+  const needsVerification = status === "pending" && (!shop?.id_document_type || !shop?.id_document_url);
   const isRejected = status === "rejected";
 
   if (loading || !shop) return <Skeleton />;
@@ -278,40 +311,12 @@ export default function VendorAccountPage() {
                   Renseignez votre pièce d'identité pour activer votre boutique et commencer à vendre.
                 </p>
               )}
-              {resubmitError && <div className="error-box">{resubmitError}</div>}
-              <form onSubmit={handleResubmitDocuments}>
-                <div className="vendor-form-row">
-                  <div>
-                    <label htmlFor="doc-type">Type de pièce</label>
-                    <select
-                      id="doc-type"
-                      value={resubmitDocType}
-                      onChange={(e) => setResubmitDocType(e.target.value)}
-                    >
-                      <option value="cni">CNI</option>
-                      <option value="passeport">Passeport</option>
-                      <option value="permis">Permis de conduire</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="doc-number">Numéro</label>
-                    <input
-                      id="doc-number"
-                      required
-                      value={resubmitDocNumber}
-                      onChange={(e) => setResubmitDocNumber(e.target.value)}
-                      placeholder="Ex : B01234567"
-                    />
-                  </div>
-                </div>
-                <button type="submit" className="btn btn-primary" disabled={resubmitting}>
-                  {resubmitting ? "Envoi..." : isRejected ? "Resoumettre" : "Soumettre"}
-                </button>
-              </form>
+              <p className="vendor-setting-hint">Pour soumettre ou resoumettre votre pièce d’identité, utilisez le formulaire sécurisé du tableau de bord, qui demande la photo du document.</p>
+              <Link href="/vendor/dashboard" className="btn btn-primary" style={{ display: "inline-flex", marginTop: 8 }}>Ouvrir le formulaire de vérification</Link>
             </div>
           )}
 
-          {status === "pending" && shop?.id_document_type && (
+          {status === "pending" && shop?.id_document_type && shop?.id_document_url && (
             <div className="vendor-setting-card">
               <div className="vendor-setting-header">
                 <span className="vendor-setting-icon" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, borderRadius: 8, background: "var(--cream-100, #f5f0e8)" }}>
@@ -334,11 +339,10 @@ export default function VendorAccountPage() {
                 <span className="vendor-setting-icon" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, borderRadius: 8, background: "var(--cream-100, #f5f0e8)" }}>
                   <TruckIcon size={24} style={{ color: "var(--gold-600)" }} />
                 </span>
-                <h3>Options de livraison</h3>
+                <h3>Livraison par votre boutique ou retrait gratuit</h3>
               </div>
               <p className="vendor-setting-desc">
-                Vous organisez vous-même la livraison. Kimoxa ne s'en occupe pas.
-                Le prix que vous fixez est ce que le client paie pour recevoir son colis.
+                Vous assurez vous-même la livraison à domicile. L'acheteur peut aussi retirer gratuitement sa commande à la boutique.
               </p>
 
               {deliveryError && <div className="error-box">{deliveryError}</div>}
@@ -357,7 +361,7 @@ export default function VendorAccountPage() {
                       <TruckIcon size={18} style={{ color: "var(--gold-600)" }} /> Livraison à domicile
                     </strong>
                     <div style={{ fontSize: "0.85rem", color: "var(--ink-500)", marginTop: 2 }}>
-                      Vous livrez vous-même les clients à leur adresse.
+                      Votre boutique remet la commande à l'adresse indiquée par l'acheteur.
                     </div>
                   </div>
                 </label>
@@ -376,7 +380,7 @@ export default function VendorAccountPage() {
                     />
                     <div style={{ fontSize: "0.78rem", color: "var(--ink-400)", marginTop: 4, display: "flex", alignItems: "flex-start", gap: 6 }}>
                       <LightbulbIcon size={14} style={{ flexShrink: 0, marginTop: 2, color: "#f59e0b" }} />
-                      <span>0 = livraison gratuite · 1 500 FCFA recommandé pour Ouaga · Ce montant va directement à vous (0% de commission Kimoxa)</span>
+                      <span>Vous pouvez ajuster ce tarif selon la distance et les conditions de livraison. Il est affiché à l'acheteur avant la commande.</span>
                     </div>
                   </div>
                 )}
@@ -393,7 +397,7 @@ export default function VendorAccountPage() {
                       <StoreIcon size={18} style={{ color: "var(--gold-600)" }} /> Retrait en boutique (toujours gratuit)
                     </strong>
                     <div style={{ fontSize: "0.85rem", color: "var(--ink-500)", marginTop: 2 }}>
-                      Le client vient chercher le colis chez vous — aucune frais à facturer.
+                      L'acheteur récupère sa commande directement à votre boutique. Le retrait est toujours gratuit.
                     </div>
                   </div>
                 </label>
@@ -413,38 +417,70 @@ export default function VendorAccountPage() {
               <h3>Reversements Mobile Money</h3>
             </div>
             <p className="vendor-setting-desc">
-              Ce numéro recevra automatiquement votre part des ventes en ligne.
+              Ce numéro sert au traitement manuel de vos demandes de reversement après livraison et confirmation des ventes éligibles.
             </p>
             {mmError && <div className="error-box">{mmError}</div>}
-            {mmSaved && <div className="success-box">Numéro enregistré avec succès.</div>}
-            <form onSubmit={handleSaveMobileMoney}>
-              <div className="vendor-form-row">
-                <div>
-                  <label htmlFor="mm-operator">Opérateur</label>
-                  <select
-                    id="mm-operator"
-                    value={mmOperator}
-                    onChange={(e) => setMmOperator(e.target.value)}
-                  >
-                    <option value="orange_money">Orange Money</option>
-                    <option value="moov_money">Moov Money</option>
-                  </select>
+            {mmSaved && <div className="success-box">Coordonnées enregistrées.</div>}
+            {changeRequestError && <div className="error-box">{changeRequestError}</div>}
+            {shop?.mobile_money_number ? (
+              <>
+                <div className="vendor-readonly-value">
+                  <strong>{(shop.mobile_money_operator || shop.mobile_money_provider) === "moov_money" ? "Moov Money" : "Orange Money"}</strong>
+                  <div style={{ fontSize: "1.1rem", marginTop: 4 }}>{shop.mobile_money_number}</div>
+                  <p className="vendor-setting-desc" style={{ marginBottom: 0 }}>Ces coordonnées sont verrouillées pour protéger vos reversements. Toute correction doit être approuvée par l'administration.</p>
                 </div>
-                <div>
-                  <label htmlFor="mm-number">Numéro</label>
-                  <input
-                    id="mm-number"
-                    required
-                    value={mmNumber}
-                    onChange={(e) => setMmNumber(e.target.value)}
-                    placeholder="70 00 00 00"
-                  />
+                {changeRequests.filter((r) => r.change_type === "mobile_money").slice(0, 3).map((r) => (
+                  <p key={r.id} className="cell-muted" style={{ fontSize: "0.8rem" }}>
+                    Demande du {new Date(r.created_at).toLocaleDateString("fr-FR")} : {r.status === "pending" ? "en attente" : r.status === "approved" ? "approuvée" : "refusée"}{r.admin_note ? ` — ${r.admin_note}` : ""}
+                  </p>
+                ))}
+                {changeRequests.some((r) => r.change_type === "mobile_money" && r.status === "pending") ? (
+                  <p className="cell-muted">Une demande de modification Mobile Money est déjà en attente.</p>
+                ) : (
+                  <button type="button" className="btn btn-ghost" onClick={() => { setMobileChangeOpen((v) => !v); setMobileRequestNumber(""); setMobileRequestOperator(shop.mobile_money_operator || shop.mobile_money_provider || "orange_money"); }}>
+                    Demander une modification
+                  </button>
+                )}
+                {mobileChangeOpen && (
+                  <form onSubmit={handleRequestMobileChange} style={{ marginTop: 12 }}>
+                    <div className="vendor-form-row">
+                      <div>
+                        <label htmlFor="mm-request-operator">Nouvel opérateur</label>
+                        <select id="mm-request-operator" value={mobileRequestOperator} onChange={(e) => setMobileRequestOperator(e.target.value)}>
+                          <option value="orange_money">Orange Money</option>
+                          <option value="moov_money">Moov Money</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="mm-request-number">Nouveau numéro</label>
+                        <input id="mm-request-number" required value={mobileRequestNumber} onChange={(e) => setMobileRequestNumber(e.target.value)} placeholder="70 00 00 00" />
+                      </div>
+                    </div>
+                    <label htmlFor="mm-request-reason">Motif de la demande</label>
+                    <textarea id="mm-request-reason" required minLength={10} maxLength={1000} rows={3} value={mobileRequestReason} onChange={(e) => setMobileRequestReason(e.target.value)} placeholder="Expliquez pourquoi vous souhaitez modifier ces coordonnées." style={{ width: "100%" }} />
+                    <button type="submit" className="btn btn-primary" disabled={changeRequestBusy}>{changeRequestBusy ? "Envoi…" : "Envoyer la demande"}</button>
+                  </form>
+                )}
+              </>
+            ) : (
+              <form onSubmit={handleSaveMobileMoney}>
+                <p className="vendor-setting-desc">Vous pourrez demander une modification à l'administration après l'enregistrement initial.</p>
+                <div className="vendor-form-row">
+                  <div>
+                    <label htmlFor="mm-operator">Opérateur</label>
+                    <select id="mm-operator" value={mmOperator} onChange={(e) => setMmOperator(e.target.value)}>
+                      <option value="orange_money">Orange Money</option>
+                      <option value="moov_money">Moov Money</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="mm-number">Numéro</label>
+                    <input id="mm-number" required value={mmNumber} onChange={(e) => setMmNumber(e.target.value)} placeholder="70 00 00 00" />
+                  </div>
                 </div>
-              </div>
-              <button type="submit" className="btn btn-primary">
-                {shop?.mobile_money_number ? "Mettre à jour" : "Enregistrer"}
-              </button>
-            </form>
+                <button type="submit" className="btn btn-primary">Enregistrer</button>
+              </form>
+            )}
           </div>
 
           <div className="vendor-setting-card">
@@ -458,15 +494,42 @@ export default function VendorAccountPage() {
               Aide les acheteurs à trouver votre boutique dans le filtre "Ville".
             </p>
             {citySaved && <div className="success-box">Ville enregistrée.</div>}
-            <form onSubmit={handleSaveCity} style={{ display: "flex", gap: 8 }}>
-              <input
-                value={cityInput}
-                onChange={(e) => setCityInput(e.target.value)}
-                placeholder="Ex : Ouagadougou"
-                style={{ flex: 1 }}
-              />
-              <button type="submit" className="btn btn-primary">Enregistrer</button>
-            </form>
+            {cityError && <div className="error-box">{cityError}</div>}
+            {changeRequestError && <div className="error-box">{changeRequestError}</div>}
+            {shop?.city ? (
+              <>
+                <div className="vendor-readonly-value">
+                  <strong>{shop.city}</strong>
+                  <p className="vendor-setting-desc" style={{ marginBottom: 0 }}>La ville enregistrée est verrouillée. Une correction doit être approuvée par l'administration.</p>
+                </div>
+                {changeRequests.filter((r) => r.change_type === "city").slice(0, 3).map((r) => (
+                  <p key={r.id} className="cell-muted" style={{ fontSize: "0.8rem" }}>
+                    Demande du {new Date(r.created_at).toLocaleDateString("fr-FR")} : {r.status === "pending" ? "en attente" : r.status === "approved" ? "approuvée" : "refusée"}{r.admin_note ? ` — ${r.admin_note}` : ""}
+                  </p>
+                ))}
+                {changeRequests.some((r) => r.change_type === "city" && r.status === "pending") ? (
+                  <p className="cell-muted">Une demande de modification de ville est déjà en attente.</p>
+                ) : (
+                  <button type="button" className="btn btn-ghost" onClick={() => { setCityChangeOpen((v) => !v); setCityRequestValue(shop.city); }}>
+                    Demander une modification
+                  </button>
+                )}
+                {cityChangeOpen && (
+                  <form onSubmit={handleRequestCityChange} style={{ marginTop: 12 }}>
+                    <label htmlFor="city-request-value">Nouvelle ville</label>
+                    <input id="city-request-value" required maxLength={80} value={cityRequestValue} onChange={(e) => setCityRequestValue(e.target.value)} placeholder="Ex : Bobo-Dioulasso" />
+                    <label htmlFor="city-request-reason">Motif de la demande</label>
+                    <textarea id="city-request-reason" required minLength={10} maxLength={1000} rows={3} value={cityRequestReason} onChange={(e) => setCityRequestReason(e.target.value)} placeholder="Expliquez pourquoi la ville doit être corrigée." style={{ width: "100%" }} />
+                    <button type="submit" className="btn btn-primary" disabled={changeRequestBusy}>{changeRequestBusy ? "Envoi…" : "Envoyer la demande"}</button>
+                  </form>
+                )}
+              </>
+            ) : (
+              <form onSubmit={handleSaveCity} style={{ display: "flex", gap: 8 }}>
+                <input value={cityInput} onChange={(e) => setCityInput(e.target.value)} placeholder="Ex : Ouagadougou" style={{ flex: 1 }} required maxLength={80} />
+                <button type="submit" className="btn btn-primary">Enregistrer</button>
+              </form>
+            )}
           </div>
 
           {status === "suspended" && (

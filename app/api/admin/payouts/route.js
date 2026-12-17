@@ -51,7 +51,13 @@ export async function GET(request) {
              l.payout_status, l.payout_released_at, l.payout_paid_at,
              l.delivery_fee_amount, l.payout_request_id,
              pr.status AS payout_request_status,
-             pr.amount AS payout_request_amount
+             pr.amount AS payout_request_amount,
+             EXISTS (
+               SELECT 1 FROM order_return_requests rr
+               WHERE rr.order_id = l.order_id AND rr.shop_id = l.shop_id
+                 AND rr.status IN ('submitted', 'under_review', 'accepted')
+             ) AS return_blocked,
+             COALESCE(o.dispute_open, FALSE) AS dispute_blocked
       FROM shop_commission_ledger l
       JOIN orders o ON o.id = l.order_id
       JOIN shops s ON s.id = l.shop_id
@@ -60,7 +66,9 @@ export async function GET(request) {
       WHERE (l.payout_status IN ('held', 'paid')
          OR (l.payout_status = 'released' AND l.payout_request_id IS NOT NULL))
         AND o.status <> 'cancelled'
-        AND COALESCE(o.dispute_open, FALSE) = FALSE
+        -- Un litige ouvert masque les fonds séquestrés/payés, mais un solde libéré
+        -- doit rester visible (suspendu) pour que l'admin voie ce qui est gelé.
+        AND (COALESCE(o.dispute_open, FALSE) = FALSE OR l.payout_status = 'released')
       ORDER BY CASE l.payout_status WHEN 'released' THEN 0 WHEN 'held' THEN 1 ELSE 2 END,
                COALESCE(l.payout_released_at, l.payout_paid_at) DESC NULLS LAST
       LIMIT ${limit} OFFSET ${offset}

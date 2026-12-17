@@ -1,4 +1,6 @@
 import sql from "@/lib/db";
+import { sameOrigin } from "@/lib/csrf";
+import { rateLimit, clientKey } from "@/lib/rate-limit";
 
 // GET /api/conversations?role=vendor|buyer — liste de l'utilisateur connecte
 export async function GET(request) {
@@ -46,8 +48,10 @@ export async function GET(request) {
 //   A) Pré-vente   : body = { productId, message? }
 //   B) Post-vente  : body = { orderId, shopId } → conversation liée à une commande
 export async function POST(request) {
+  if (!sameOrigin(request)) return Response.json({ error: "Origine non autorisée." }, { status: 403 });
   const userId = request.headers.get("x-user-id");
   if (!userId) return Response.json({ error: "Non authentifie." }, { status: 401 });
+  if (!(await rateLimit(`conversation-create:${userId}:${clientKey(request)}`, { limit: 20, windowMs: 60_000 }))) return Response.json({ error: "Trop de conversations créées. Réessayez dans une minute." }, { status: 429 });
 
   let body;
   try { body = await request.json(); } catch { return Response.json({ error: "Corps invalide." }, { status: 400 }); }

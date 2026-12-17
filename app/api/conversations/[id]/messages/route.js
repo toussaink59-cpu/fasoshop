@@ -1,5 +1,7 @@
 import sql from "@/lib/db";
 import { getConversationAccess, getConversationThread } from "@/lib/queries/conversationThread";
+import { sameOrigin } from "@/lib/csrf";
+import { rateLimit, clientKey } from "@/lib/rate-limit";
 
 // GET /api/conversations/[id]/messages
 export async function GET(request, { params }) {
@@ -17,7 +19,10 @@ export async function GET(request, { params }) {
 // POST /api/conversations/[id]/messages
 // body: { body, imageUrl? } — texte et/ou photo
 export async function POST(request, { params }) {
+  if (!sameOrigin(request)) return Response.json({ error: "Origine non autorisée." }, { status: 403 });
   const userId = request.headers.get("x-user-id");
+  if (!userId) return Response.json({ error: "Connexion requise." }, { status: 401 });
+  if (!(await rateLimit(`conversation-message:${userId}:${clientKey(request)}`, { limit: 20, windowMs: 60_000 }))) return Response.json({ error: "Trop de messages envoyés. Attendez une minute." }, { status: 429 });
   const { id } = await params;
 
   try {

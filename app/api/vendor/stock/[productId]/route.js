@@ -1,11 +1,15 @@
 import { sendLowStockAlert } from "@/lib/email";
 import sql from "@/lib/db";
-import { clientKey } from "@/lib/rate-limit";
+import { rateLimit, clientKey } from "@/lib/rate-limit";
+import { sameOrigin } from "@/lib/csrf";
 
 // PATCH /api/vendor/stock/:productId
 // P1-05 (audit) : atomicite complete - transaction + FOR UPDATE + re-check stock
 export async function PATCH(request, { params }) {
+  if (!sameOrigin(request)) return Response.json({ error: "Origine non autorisée." }, { status: 403 });
   const userId = request.headers.get("x-user-id");
+  if (!userId) return Response.json({ error: "Connexion requise." }, { status: 401 });
+  if (!(await rateLimit(`vendor-product-update:${userId}:${clientKey(request)}`, { limit: 30, windowMs: 60_000 }))) return Response.json({ error: "Trop de modifications. Réessayez dans une minute." }, { status: 429 });
   const { productId } = await params;
 
   try {
@@ -134,7 +138,10 @@ export async function PATCH(request, { params }) {
 // produit a déjà été commandé au moins une fois (pour ne pas corrompre
 // l'historique des commandes) — dans ce cas, on suggère de le désactiver.
 export async function DELETE(request, { params }) {
+  if (!sameOrigin(request)) return Response.json({ error: "Origine non autorisée." }, { status: 403 });
   const userId = request.headers.get("x-user-id");
+  if (!userId) return Response.json({ error: "Connexion requise." }, { status: 401 });
+  if (!(await rateLimit(`vendor-product-delete:${userId}:${clientKey(request)}`, { limit: 5, windowMs: 60_000 }))) return Response.json({ error: "Trop de suppressions. Réessayez dans une minute." }, { status: 429 });
   const { productId } = await params;
 
   try {

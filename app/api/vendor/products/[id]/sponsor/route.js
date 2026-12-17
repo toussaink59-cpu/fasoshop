@@ -1,11 +1,16 @@
 ﻿import sql from "@/lib/db";
+import { sameOrigin } from "@/lib/csrf";
+import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { SPONSOR_PACKS, getSponsorPack } from "@/lib/sponsorship.js";
 
 // POST /api/vendor/products/[id]/sponsor
 // body: { durationDays: 30 | 90 | 180 | 365 }
 export async function POST(request, { params }) {
+  if (!sameOrigin(request)) return Response.json({ error: "Origine non autorisée." }, { status: 403 });
   const userId = request.headers.get("x-user-id");
   const { id: productId } = await params;
+  if (!userId) return Response.json({ error: "Connexion requise." }, { status: 401 });
+  if (!(await rateLimit(`sponsor-request:${userId}:${clientKey(request)}`, { limit: 5, windowMs: 60_000 }))) return Response.json({ error: "Trop de demandes. Réessayez dans une minute." }, { status: 429 });
 
   try {
     const { durationDays } = await request.json().catch(() => ({}));

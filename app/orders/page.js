@@ -22,7 +22,8 @@ export default async function OrdersPage({ searchParams }) {
     <OrdersClient
       initialUser={user}
       categories={categories}
-      initialOrders={orders}
+      initialOrders={Array.isArray(orders) ? orders : []}
+      initialOrdersError={Array.isArray(orders) ? "" : "Impossible de charger vos commandes pour le moment. Réessayez plus tard."}
       confirmedId={sp?.confirmed || null}
       confirmedMethod={sp?.method || null}
     />

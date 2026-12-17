@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   ShoppingCartIcon, CheckCircleIcon, TruckIcon, WalletIcon,
-  BarChartIcon, CreditCardIcon, PieChartIcon, LockIcon,
+  BarChartIcon, CreditCardIcon, PieChartIcon, LockIcon, ClockIcon,
 } from "@/app/components/Icons";
 
 const fmt = (n) => Number(n || 0).toLocaleString("fr-FR");
@@ -62,27 +62,55 @@ const LegendDot = ({ color }) => (
   <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: "50%", background: color, marginRight: 6, verticalAlign: "middle" }} />
 );
 
-export default function VendorAnalytics() {
+export default function VendorAnalytics({ pendingOrders = 0 } = {}) {
   const [earnings, setEarnings] = useState(null);
   const [series, setSeries] = useState([]);
   const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
-    Promise.all([
-      fetch("/api/vendor/earnings").then((r) => r.json()).catch(() => ({})),
-      fetch("/api/vendor/earnings/series?days=7").then((r) => r.json()).catch(() => ({})),
-      fetch("/api/vendor/orders").then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
-    ]).then(([e, s, o]) => {
-      setEarnings(e.earnings || null);
-      setSeries(s.series || []);
-      setItems(o.items || []);
-    });
+    let active = true;
+    async function loadAnalytics() {
+      try {
+        const responses = await Promise.all([
+          fetch("/api/vendor/earnings"),
+          fetch("/api/vendor/earnings/series?days=7"),
+          fetch("/api/vendor/orders"),
+        ]);
+        const payloads = await Promise.all(responses.map(async (response) => {
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Une partie des statistiques est indisponible.");
+          return data;
+        }));
+        const [e, s, o] = payloads;
+        if (!e.earnings || !Array.isArray(s.series) || !Array.isArray(o.items)) {
+          throw new Error("Les statistiques reçues sont incomplètes. Réessayez plus tard.");
+        }
+        if (!active) return;
+        setEarnings(e.earnings);
+        setSeries(s.series);
+        setItems(o.items);
+      } catch (err) {
+        if (active) setLoadError(err.message || "Impossible de charger les statistiques.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadAnalytics();
+    return () => { active = false; };
   }, []);
+
+  if (loading) return <section className="va-section"><div className="va-empty" role="status">Chargement des statistiques…</div></section>;
+  if (loadError || !earnings) return <section className="va-section"><div className="error-box" role="alert">{loadError || "Statistiques momentanément indisponibles."}</div></section>;
 
   const totalGross = Number(earnings?.total_gross || 0);
   const totalCommission = Number(earnings?.total_commission || 0);
   const held = Number(earnings?.held_amount || 0);
-  const released = Number(earnings?.released_amount || 0);
+  // Solde réellement retirable : libéré, hors retrait déjà demandé et hors suspension (retour/litige).
+  const released = Number(earnings?.available_amount ?? earnings?.released_amount ?? 0);
+  const frozen = Number(earnings?.frozen_amount || 0);
+  const requested = Number(earnings?.requested_amount || 0);
   const paid = Number(earnings?.paid_amount || 0);
 
   const byOrder = new Map();
@@ -96,11 +124,14 @@ export default function VendorAnalytics() {
 
   const kpis = [
     { Icon: ShoppingCartIcon, label: "Commandes reçues", value: fmt(totalOrders) },
+    ...(Number(pendingOrders) > 0 ? [{ Icon: ClockIcon, label: "En attente de paiement", value: fmt(pendingOrders) }] : []),
     { Icon: CheckCircleIcon, label: "Livrées", value: fmt(countDel) },
     { Icon: TruckIcon, label: "En livraison", value: fmt(countShip) },
     { Icon: WalletIcon, label: "Chiffre d'affaires", value: `${fmt(totalGross)} FCFA` },
     { Icon: BarChartIcon, label: "Commissions (8%)", value: `${fmt(totalCommission)} FCFA` },
     { Icon: CreditCardIcon, label: "Solde disponible", value: `${fmt(released)} FCFA` },
+    ...(requested > 0 ? [{ Icon: ClockIcon, label: "Retrait demandé", value: `${fmt(requested)} FCFA` }] : []),
+    ...(frozen > 0 ? [{ Icon: ClockIcon, label: "Suspendu (retour/litige)", value: `${fmt(frozen)} FCFA` }] : []),
   ];
 
   return (

@@ -10,6 +10,7 @@ import {
   normalizeProviderEventStatus,
   isProviderInitiationFailureRetryable,
 } from "../lib/payment/financial-guards.mjs";
+import { isRecognizedRevenueOrder, isRecognizedLedgerRevenue } from "../lib/dashboard/revenue-rules.mjs";
 import {
   initiateLigdicash,
   confirmLigdicashPayment,
@@ -21,6 +22,36 @@ import {
   getLigdicashConfirmedAmount,
   getLigdicashConfirmedTransactionId,
 } from "../lib/payment/ligdicash-protocol.mjs";
+
+test("seules les commandes effectivement payées comptent dans le chiffre d'affaires", () => {
+  assert.equal(
+    isRecognizedRevenueOrder({ status: "pending", payment_method: "mobile_money", payment_status: "pending" }),
+    false
+  );
+  assert.equal(
+    isRecognizedRevenueOrder({ status: "paid", payment_method: "mobile_money", payment_status: "paid" }),
+    true
+  );
+  assert.equal(
+    isRecognizedRevenueOrder({ status: "delivered", payment_method: "cod", payment_status: "pending" }),
+    true
+  );
+  assert.equal(
+    isRecognizedRevenueOrder({ status: "shipped", payment_method: "cod", payment_status: "pending" }),
+    false
+  );
+  assert.equal(
+    isRecognizedRevenueOrder({ status: "cancelled", payment_method: "mobile_money", payment_status: "paid" }),
+    false
+  );
+});
+
+test("un ledger annulé ou voided ne compte pas dans le chiffre d'affaires", () => {
+  const order = { status: "delivered", payment_method: "mobile_money", payment_status: "paid" };
+  assert.equal(isRecognizedLedgerRevenue({ order, ledger: { status: "active" } }), true);
+  assert.equal(isRecognizedLedgerRevenue({ order, ledger: { status: "voided" } }), false);
+  assert.equal(isRecognizedLedgerRevenue({ order: { ...order, status: "pending" }, ledger: { status: "active" } }), false);
+});
 
 test("une tentative initiée empêche une seconde initiation", () => {
   assert.equal(getExistingPaymentAttemptState([{ status: "initiated" }]), "in_progress");
