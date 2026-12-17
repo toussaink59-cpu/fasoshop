@@ -1,11 +1,12 @@
 import TrustStrip from "@/app/components/TrustStrip";
 import RoleRedirect from "@/app/components/RoleRedirect";
 import { redirect } from "next/navigation";
+import { unstable_cache } from "next/cache";
 import { getCategoriesTree } from "@/lib/queries/categories";
 import { getCurrentUser } from "@/lib/session";
 import { getActiveFlashSales } from "@/lib/queries/flashSales";
 import { getNewArrivals } from "@/lib/queries/homepage";
-import { getProducts } from "@/lib/queries/products";
+import { getProducts, getFavoriteProductIds } from "@/lib/queries/products";
 import SiteHeader from "@/app/components/SiteHeader";
 import BottomNav from "@/app/components/BottomNav";
 import HeroCarousel from "@/app/components/HeroCarousel";
@@ -14,6 +15,52 @@ import FlashSaleSection from "@/app/components/FlashSaleSection";
 import HorizontalProductSection from "@/app/components/HorizontalProductSection";
 import CategoryPillBar from "@/app/components/CategoryPillBar";
 import HomeFeed from "@/app/components/HomeFeed";
+
+
+// Les données publiques de l'accueil sont communes à tous les visiteurs.
+// La session et les favoris restent volontairement hors cache.
+const getCachedHomepagePublicData = unstable_cache(
+  async () => {
+    const [categories, flashSales, newArrivals, feedResult] = await Promise.all([
+      getCategoriesTree(),
+      getActiveFlashSales(),
+      getNewArrivals(),
+      // Le total global n'est pas affiché sur l'accueil : on ne le calcule pas.
+      getProducts({ sort: "newest" }, 24, null, null, { includeTotal: false }),
+    ]);
+
+    return {
+      categories,
+      flashSales: flashSales.map((product) => ({
+        ...product,
+        flash_sale_ends_at:
+          product.flash_sale_ends_at instanceof Date
+            ? product.flash_sale_ends_at.toISOString()
+            : product.flash_sale_ends_at,
+      })),
+      newArrivals: newArrivals.map((product) => ({
+        ...product,
+        created_at:
+          product.created_at instanceof Date
+            ? product.created_at.toISOString()
+            : product.created_at,
+      })),
+      feedProducts: feedResult.products.map((product) => ({
+        ...product,
+        created_at:
+          product.created_at instanceof Date
+            ? product.created_at.toISOString()
+            : product.created_at,
+        is_favorited: false,
+      })),
+    };
+  },
+  ["homepage-public-data-v1"],
+  {
+    revalidate: 60,
+    tags: ["homepage-public-data"],
+  }
+);
 
 export const revalidate = 60;
 
@@ -24,21 +71,25 @@ export const metadata = {
 };
 
 export default async function HomePage() {
-  let categories, user, flashSales, newArrivals;
+  let categories = [];
+  let user = null;
+  let flashSales = [];
+  let newArrivals = [];
+  let feedProducts = [];
+
   try {
-    [categories, user, flashSales, newArrivals] = await Promise.all([
-    getCategoriesTree(),
-    getCurrentUser(),
-    getActiveFlashSales(),
-    getNewArrivals(),
+    const [homeData, currentUser] = await Promise.all([
+      getCachedHomepagePublicData(),
+      getCurrentUser(),
     ]);
+    categories = homeData.categories;
+    flashSales = homeData.flashSales;
+    newArrivals = homeData.newArrivals;
+    feedProducts = homeData.feedProducts;
+    user = currentUser;
   } catch (err) {
-    console.error('[page.js] Erreur chargement données accueil:', err.message);
-    // Fallback : valeurs par défaut pour permettre le démarrage
-    categories = [];
-    user = null;
-    flashSales = [];
-    newArrivals = [];
+    console.error("[page.js] Erreur chargement données accueil:", err.message);
+    // Fallback : valeurs par défaut pour permettre le démarrage.
   }
 
   // Redirection automatique selon le role (PWA, bookmark, lien direct)
@@ -60,8 +111,15 @@ export default async function HomePage() {
     ...newArrivals.map((p) => p.id),
   ]);
 
-  const feedResult = await getProducts({ sort: "newest" }, 24, null, user?.id ?? null);
-  const feed = feedResult.products;
+  // Les favoris sont propres à chaque utilisateur et ne sont jamais partagés
+  // dans le cache public de l'accueil.
+  const favoriteIds = user?.id
+    ? new Set(await getFavoriteProductIds(user.id, feedProducts.map((product) => product.id)))
+    : new Set();
+  const feed = feedProducts.map((product) => ({
+    ...product,
+    is_favorited: favoriteIds.has(Number(product.id)),
+  }));
 
   return (
     <div className="shell">
