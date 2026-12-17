@@ -100,7 +100,7 @@ test("le chiffrement précède l'upload Blob et l'échec DB déclenche le nettoy
   const uploadIndex = source.indexOf("blob = await put");
   assert.ok(encryptionIndex >= 0 && uploadIndex > encryptionIndex);
   assert.match(source, /import \{ del, put \} from "@vercel\/blob"/);
-  assert.match(source, /await del\(blob\.pathname, \{ token \}\)/);
+  assert.match(source, /await del\(blob\.pathname, \{ storeId \}\)/);
 });
 
 test("le script de chiffrement protège la base cible et ne lit pas les PII en dry-run", () => {
