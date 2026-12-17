@@ -4,12 +4,11 @@ import { Suspense, useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import KimoxaLogo from "@/app/components/KimoxaLogo";
-import PageReturnLink from "@/app/components/PageReturnLink";
 import { COUNTRIES } from "@/lib/countries";
 import { getRequiredLegalDocuments } from "@/lib/legal/documents.mjs";
+import "./register.css";
 import {
-  ShoppingCartIcon, StoreIcon, LockIcon,
-  ChevronRightIcon, UserIcon, MailIcon,
+  ShoppingCartIcon, StoreIcon, LockIcon, ChevronRightIcon,
 } from "@/app/components/Icons";
 
 function getPasswordStrength(pwd) {
@@ -24,7 +23,6 @@ function getPasswordStrength(pwd) {
 }
 
 const STRENGTH_LABELS = ["", "Faible", "Moyen", "Bon", "Excellent"];
-const STRENGTH_COLORS = ["", "#dc2626", "#f59e0b", "#16a34a", "#059669"];
 
 function RegisterForm() {
   const router = useRouter();
@@ -44,6 +42,11 @@ function RegisterForm() {
   const [shopName, setShopName] = useState("");
   const [mainCategoryId, setMainCategoryId] = useState("");
   const [city, setCity] = useState("");
+  const [sellerLegalType, setSellerLegalType] = useState("individual");
+  const [sellerActivityStatus, setSellerActivityStatus] = useState("");
+  const [businessLegalName, setBusinessLegalName] = useState("");
+  const [businessAddress, setBusinessAddress] = useState("");
+  const [regulatedActivity, setRegulatedActivity] = useState(false);
   const [categories, setCategories] = useState([]);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -79,6 +82,8 @@ function RegisterForm() {
     if (password.length < 8) { setError("Le mot de passe doit contenir au moins 8 caractères."); return; }
     if (password !== confirmPassword) { setError("Les deux mots de passe ne correspondent pas."); return; }
     if (role === "vendor" && !shopName.trim()) { setError("Le nom de la boutique est requis."); return; }
+    if (role === "vendor" && !sellerActivityStatus) { setError("Indiquez si votre activité de vente est professionnelle ou non professionnelle."); return; }
+    if (role === "vendor" && sellerLegalType === "company" && (!businessLegalName.trim() || !businessAddress.trim())) { setError("La dénomination et l’adresse de l’entreprise sont requises."); return; }
 
     submittingRef.current = true;
     setSubmitting(true);
@@ -94,6 +99,11 @@ function RegisterForm() {
           shopName: role === "vendor" ? shopName : undefined,
           mainCategoryId: role === "vendor" && mainCategoryId ? Number(mainCategoryId) : undefined,
           city: role === "vendor" ? city : undefined,
+          sellerLegalType: role === "vendor" ? sellerLegalType : undefined,
+          sellerActivityStatus: role === "vendor" ? sellerActivityStatus : undefined,
+          businessLegalName: role === "vendor" && sellerLegalType === "company" ? businessLegalName : undefined,
+          businessAddress: role === "vendor" && sellerLegalType === "company" ? businessAddress : undefined,
+          regulatedActivity: role === "vendor" ? regulatedActivity : undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -110,199 +120,258 @@ function RegisterForm() {
     }
   }
 
-  const inputStyle = {
-    width: "100%", padding: "12px 14px",
-    background: "#09090b", border: "1px solid #27272a",
-    borderRadius: 10, color: "#fff", fontSize: "0.95rem",
-    outline: "none", boxSizing: "border-box",
-  };
-  const labelStyle = { display: "block", marginBottom: 6, fontSize: "0.82rem", fontWeight: 600, color: "#a1a1aa" };
-
   return (
-    <div style={{
-      minHeight: "100vh",
-      background: "linear-gradient(135deg, #0a0a0a 0%, #1a1410 100%)",
-      padding: "32px 16px 60px",
-    }}>
-      <div style={{
-        maxWidth: 560, margin: "0 auto",
-        background: "#18181b", borderRadius: 16,
-        padding: "36px 32px",
-        boxShadow: "0 20px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04)",
-      }}>
-        <PageReturnLink dark />
+    <div className="register-page">
+      <main className="register-layout">
+        <aside className="register-aside">
+          <Link href="/" className="register-back">← Retour à l'accueil</Link>
 
-        <div style={{ textAlign: "center", marginBottom: 24, ["--ink-900"]: "#ffffff", ["--ink-800"]: "#ffffff" }}>
-          <KimoxaLogo size={42} light />
-        </div>
-
-        <h1 style={{ margin: "0 0 8px", fontSize: "1.75rem", fontWeight: 700, color: "#fff", textAlign: "center", letterSpacing: "-0.02em" }}>
-          Créer un compte
-        </h1>
-        <p style={{ margin: "0 0 24px", textAlign: "center", color: "#a1a1aa", fontSize: "0.95rem" }}>
-          Rejoignez Kimoxa
-        </p>
-
-        <p style={{ margin: "0 0 24px", textAlign: "center", color: "#a1a1aa", fontSize: "0.82rem" }}>
-          Pour créer un compte, utilisez le formulaire afin de prendre connaissance des documents et de les accepter.
-        </p>
-
-        {error && (
-          <div style={{
-            padding: "10px 14px", background: "rgba(239,68,68,0.1)",
-            border: "1px solid rgba(239,68,68,0.3)", borderRadius: 8,
-            color: "#fca5a5", fontSize: "0.87rem", marginBottom: 20,
-          }}>
-            {error}
-          </div>
-        )}
-
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 24 }}>
-          <button type="button" onClick={() => setRole("buyer")} style={{
-            padding: "16px 12px",
-            background: role === "buyer" ? "rgba(201,169,97,0.1)" : "#09090b",
-            border: role === "buyer" ? "2px solid #c9a961" : "1px solid #27272a",
-            borderRadius: 10, cursor: "pointer", textAlign: "left", color: "#fff",
-          }}>
-            <strong style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.95rem", color: role === "buyer" ? "#c9a961" : "#fff" }}>
-              <ShoppingCartIcon size={18} /> Je veux acheter
-            </strong>
-            <span style={{ display: "block", marginTop: 4, fontSize: "0.78rem", color: "#a1a1aa" }}>
-              Accès immédiat et gratuit
-            </span>
-          </button>
-          <button type="button" onClick={() => setRole("vendor")} style={{
-            padding: "16px 12px",
-            background: role === "vendor" ? "rgba(201,169,97,0.1)" : "#09090b",
-            border: role === "vendor" ? "2px solid #c9a961" : "1px solid #27272a",
-            borderRadius: 10, cursor: "pointer", textAlign: "left", color: "#fff",
-          }}>
-            <strong style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.95rem", color: role === "vendor" ? "#c9a961" : "#fff" }}>
-              <StoreIcon size={18} /> Je veux vendre
-            </strong>
-            <span style={{ display: "block", marginTop: 4, fontSize: "0.78rem", color: "#a1a1aa" }}>
-              Boutique vérifiée, sans limite
-            </span>
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit}>
-          <h2 style={{ fontSize: "0.9rem", fontWeight: 700, color: "#c9a961", margin: "0 0 16px", display: "flex", alignItems: "center", gap: 8, letterSpacing: "0.02em" }}>
-            <UserIcon size={16} /> Mon profil
-          </h2>
-
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12 }}>
-            <div><label htmlFor="r-firstname" style={labelStyle}>Prénom *</label><input id="r-firstname" required value={firstName} onChange={(e) => setFirstName(e.target.value)} style={inputStyle} /></div>
-            <div><label htmlFor="r-lastname" style={labelStyle}>Nom *</label><input id="r-lastname" required value={lastName} onChange={(e) => setLastName(e.target.value)} style={inputStyle} /></div>
+          <div className="register-brand">
+            <KimoxaLogo size={44} />
           </div>
 
-          <div style={{ marginBottom: 12 }}>
-            <label htmlFor="r-email" style={labelStyle}>Email *</label>
-            <div style={{ position: "relative" }}>
-              <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#71717a", display: "flex" }}><MailIcon size={16} /></span>
-              <input id="r-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} style={{ ...inputStyle, paddingLeft: 40 }} />
+          <div className="register-aside-copy">
+            <span className="register-kicker">LE COMMERCE QUI NOUS RAPPROCHE</span>
+            <h1>Achetez ici.<br />Vendez plus loin.</h1>
+            <p>Une seule plateforme pour découvrir les boutiques, soutenir les vendeurs et faire grandir vos activités.</p>
+          </div>
+
+          <div className="register-art" aria-hidden="true">
+            <div className="register-art-ring register-art-ring-one" />
+            <div className="register-art-ring register-art-ring-two" />
+            <div className="register-art-center">
+              <span className="register-art-mark">K</span>
+              <span className="register-art-caption">KIMOXA</span>
             </div>
+            <span className="register-art-dot register-art-dot-one" />
+            <span className="register-art-dot register-art-dot-two" />
           </div>
 
-          <div style={{ marginBottom: 12 }}>
-            <label htmlFor="r-phone" style={labelStyle}>Téléphone *</label>
-            <div style={{ position: "relative" }}>
-                            <input id="r-phone" required value={phone} onChange={(e) => setPhone(e.target.value)} style={inputStyle} />
+          <div className="register-aside-foot">
+            <span className="register-foot-line" />
+            <p>Le meilleur du commerce local, réuni au même endroit.</p>
+          </div>
+        </aside>
+
+        <section className="register-form-panel">
+          <div className="register-form-heading">
+            <span className="register-kicker">VOTRE ESPACE COMMENCE ICI</span>
+            <h2>Créer votre compte</h2>
+            <p>Quelques informations suffisent pour rejoindre Kimoxa.</p>
+          </div>
+
+          {error && (
+            <div className="register-error" role="alert">
+              {error}
             </div>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12, marginBottom: 24 }}>
-            <div><label htmlFor="r-dob" style={labelStyle}>Naissance *</label><input id="r-dob" type="date" required max={maxDateStr} value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} style={{ ...inputStyle, padding: "10px 12px" }} /></div>
-            <div><label htmlFor="r-nationality" style={labelStyle}>Nationalité *</label><select id="r-nationality" required value={nationalityCode} onChange={(e) => setNationalityCode(e.target.value)} style={inputStyle}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></div>
-            <div><label htmlFor="r-country" style={labelStyle}>Résidence *</label><select id="r-country" required value={countryOfResidenceCode} onChange={(e) => setCountryOfResidenceCode(e.target.value)} style={inputStyle}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></div>
-          </div>
-
-          <h2 style={{ fontSize: "0.9rem", fontWeight: 700, color: "#c9a961", margin: "0 0 16px", display: "flex", alignItems: "center", gap: 8, letterSpacing: "0.02em" }}>
-            <LockIcon size={16} /> Sécurité
-          </h2>
-
-          <div style={{ marginBottom: 12 }}>
-            <label htmlFor="r-password" style={labelStyle}>Mot de passe *</label>
-            <input id="r-password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="8 caractères minimum" style={inputStyle} />
-            {password && (
-              <div style={{ marginTop: 8 }}>
-                <div style={{ display: "flex", gap: 4, marginBottom: 4 }}>
-                  {[1, 2, 3, 4].map((i) => (
-                    <div key={i} style={{ flex: 1, height: 4, borderRadius: 2, background: i <= pwdStrength ? STRENGTH_COLORS[pwdStrength] : "#27272a", transition: "background 0.2s" }} />
-                  ))}
-                </div>
-                <small style={{ color: STRENGTH_COLORS[pwdStrength], fontSize: "0.75rem", fontWeight: 600 }}>
-                  Force : {STRENGTH_LABELS[pwdStrength]}
-                </small>
-              </div>
-            )}
-          </div>
-
-          <div style={{ marginBottom: 24 }}>
-            <label htmlFor="r-password-confirm" style={labelStyle}>Confirmer *</label>
-            <input id="r-password-confirm" type="password" required minLength={8} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} style={{ ...inputStyle, borderColor: pwdMismatch ? "#dc2626" : pwdMatch ? "#16a34a" : "#27272a" }} />
-            {pwdMatch && <small style={{ color: "#16a34a", fontSize: "0.75rem", marginTop: 4, display: "block" }}>✓ Les mots de passe correspondent</small>}
-            {pwdMismatch && <small style={{ color: "#dc2626", fontSize: "0.75rem", marginTop: 4, display: "block" }}>✗ Les mots de passe ne correspondent pas</small>}
-          </div>
-
-          {role === "vendor" && (
-            <>
-              <h2 style={{ fontSize: "0.9rem", fontWeight: 700, color: "#c9a961", margin: "0 0 8px", display: "flex", alignItems: "center", gap: 8, letterSpacing: "0.02em" }}>
-                <StoreIcon size={16} /> Ma boutique
-              </h2>
-              <p style={{ fontSize: "0.82rem", color: "#a1a1aa", margin: "0 0 16px", lineHeight: 1.6, padding: "10px 12px", background: "#09090b", borderRadius: 8, border: "1px solid #27272a" }}>
-                Votre boutique est créée immédiatement. Une fois connecté, votre tableau de bord
-                vous demandera votre <strong style={{ color: "#fff" }}>pièce d'identité</strong> pour tout débloquer —
-                après validation, vous vendez <strong style={{ color: "#c9a961" }}>sans aucune limite</strong>.
-              </p>
-              <div style={{ marginBottom: 12 }}>
-                <label htmlFor="r-shop-name" style={labelStyle}>Nom de la boutique *</label>
-                <input id="r-shop-name" required value={shopName} onChange={(e) => setShopName(e.target.value)} style={inputStyle} />
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 24 }}>
-                <div><label htmlFor="r-shop-city" style={labelStyle}>Ville</label><input id="r-shop-city" value={city} onChange={(e) => setCity(e.target.value)} style={inputStyle} /></div>
-                <div><label htmlFor="r-shop-category" style={labelStyle}>Catégorie principale</label><select id="r-shop-category" value={mainCategoryId} onChange={(e) => setMainCategoryId(e.target.value)} style={inputStyle}><option value="">Sélectionner...</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>)}</select></div>
-              </div>
-            </>
           )}
 
-          <label className="checkbox-row" style={{
-            padding: "12px 14px", background: "#09090b",
-            border: "1px solid #27272a", borderRadius: 10,
-            marginBottom: 20, fontSize: "0.85rem", color: "#a1a1aa", lineHeight: 1.5,
-          }}>
-            <input type="checkbox" checked={agreeTerms} onChange={(e) => setAgreeTerms(e.target.checked)} required style={{ accentColor: "#c9a961" }} />
-            <span>J'ai lu et j'accepte les <Link href="/cgu" target="_blank" style={{ color: "#c9a961" }}>CGU</Link>, les <Link href="/cgv" target="_blank" style={{ color: "#c9a961" }}>CGV</Link> et la <Link href="/politique-confidentialite" target="_blank" style={{ color: "#c9a961" }}>politique de confidentialité</Link>{role === "vendor" && <> ainsi que les <Link href="/conditions-financieres-vendeur" target="_blank" style={{ color: "#c9a961" }}>conditions financières vendeur</Link></>} de Kimoxa. *</span>
-          </label>
+          <div className="register-role-picker" aria-label="Type de compte">
+            <button
+              type="button"
+              onClick={() => setRole("buyer")}
+              className={role === "buyer" ? "register-role-card is-active" : "register-role-card"}
+              aria-pressed={role === "buyer"}
+            >
+              <span className="register-role-icon"><ShoppingCartIcon size={19} /></span>
+              <span className="register-role-copy">
+                <strong>Je veux acheter</strong>
+                <small>Découvrir et commander</small>
+              </span>
+              <span className="register-role-check" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setRole("vendor")}
+              className={role === "vendor" ? "register-role-card is-active" : "register-role-card"}
+              aria-pressed={role === "vendor"}
+            >
+              <span className="register-role-icon"><StoreIcon size={19} /></span>
+              <span className="register-role-copy">
+                <strong>Je veux vendre</strong>
+                <small>Ouvrir et gérer ma boutique</small>
+              </span>
+              <span className="register-role-check" aria-hidden="true" />
+            </button>
+          </div>
 
-          <button type="submit" disabled={submitting} style={{
-            width: "100%", padding: "13px 16px",
-            background: "linear-gradient(135deg, #c9a961 0%, #a88941 100%)",
-            color: "#0a0a0a", border: "none", borderRadius: 10,
-            fontSize: "0.95rem", fontWeight: 700,
-            cursor: submitting ? "not-allowed" : "pointer",
-            letterSpacing: "0.01em", boxShadow: "0 4px 14px rgba(201,169,97,0.3)",
-            display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-          }}>
-            {submitting ? "Création en cours..." : (<>{role === "vendor" ? "Ouvrir ma boutique" : "Créer mon compte"}<ChevronRightIcon size={16} /></>)}
-          </button>
-        </form>
+          <form onSubmit={handleSubmit} className="register-form">
+            <section className="register-form-section">
+              <div className="register-section-heading">
+                <span className="register-section-number">01</span>
+                <div>
+                  <h3>Vos informations</h3>
+                  <p>Pour vous identifier sur la plateforme.</p>
+                </div>
+              </div>
 
-        <p style={{ textAlign: "center", marginTop: 24, fontSize: "0.9rem", color: "#a1a1aa" }}>
-          Déjà inscrit ? <Link href="/login" style={{ color: "#c9a961", fontWeight: 600, textDecoration: "none" }}>Se connecter</Link>
-        </p>
+              <div className="register-field-grid">
+                <div className="register-field">
+                  <label htmlFor="r-firstname">Prénom <span>*</span></label>
+                  <input id="r-firstname" required autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} className="register-input" placeholder="Votre prénom" />
+                </div>
+                <div className="register-field">
+                  <label htmlFor="r-lastname">Nom <span>*</span></label>
+                  <input id="r-lastname" required autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} className="register-input" placeholder="Votre nom" />
+                </div>
+                <div className="register-field register-field-wide">
+                  <label htmlFor="r-email">Adresse e-mail <span>*</span></label>
+                  <input id="r-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="register-input" placeholder="exemple@domaine.com" />
+                </div>
+                <div className="register-field register-field-wide">
+                  <label htmlFor="r-phone">Téléphone <span>*</span></label>
+                  <input id="r-phone" type="tel" required autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="register-input" placeholder="+226 00 00 00 00" />
+                </div>
+                <div className="register-field">
+                  <label htmlFor="r-dob">Date de naissance <span>*</span></label>
+                  <input id="r-dob" type="date" required max={maxDateStr} value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} className="register-input" />
+                </div>
+                <div className="register-field">
+                  <label htmlFor="r-nationality">Nationalité <span>*</span></label>
+                  <select id="r-nationality" required value={nationalityCode} onChange={(e) => setNationalityCode(e.target.value)} className="register-input">
+                    {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                  </select>
+                </div>
+                <div className="register-field register-field-wide">
+                  <label htmlFor="r-country">Pays de résidence <span>*</span></label>
+                  <select id="r-country" required value={countryOfResidenceCode} onChange={(e) => setCountryOfResidenceCode(e.target.value)} className="register-input">
+                    {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                  </select>
+                </div>
+              </div>
+            </section>
 
-        <p style={{ textAlign: "center", marginTop: 20, fontSize: "0.75rem", color: "#a1a1aa", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-          <LockIcon size={11} /> Inscription sécurisée SSL — Données protégées
-        </p>
-      </div>
+            <section className="register-form-section">
+              <div className="register-section-heading">
+                <span className="register-section-number">02</span>
+                <div>
+                  <h3>Sécurisez votre compte</h3>
+                  <p>Choisissez un mot de passe personnel.</p>
+                </div>
+              </div>
+
+              <div className="register-field-grid">
+                <div className="register-field">
+                  <label htmlFor="r-password">Mot de passe <span>*</span></label>
+                  <input id="r-password" type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="8 caractères minimum" className="register-input" />
+                  {password && (
+                    <div className="register-password-strength">
+                      <div className="register-strength-bars">
+                        {[1, 2, 3, 4].map((i) => (
+                          <span key={i} className={i <= pwdStrength ? "is-filled" : ""} />
+                        ))}
+                      </div>
+                      <small>Force : <strong className={"register-strength-label level-" + pwdStrength}>{STRENGTH_LABELS[pwdStrength]}</strong></small>
+                    </div>
+                  )}
+                </div>
+                <div className="register-field">
+                  <label htmlFor="r-password-confirm">Confirmer le mot de passe <span>*</span></label>
+                  <input id="r-password-confirm" type="password" required minLength={8} autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className={pwdMismatch ? "register-input is-invalid" : pwdMatch ? "register-input is-valid" : "register-input"} placeholder="Répétez le mot de passe" />
+                  {pwdMatch && <small className="register-field-feedback is-success">Les mots de passe correspondent.</small>}
+                  {pwdMismatch && <small className="register-field-feedback is-error">Les mots de passe ne correspondent pas.</small>}
+                </div>
+              </div>
+            </section>
+
+            {role === "vendor" && (
+              <section className="register-form-section register-vendor-section">
+                <div className="register-section-heading">
+                  <span className="register-section-number">03</span>
+                  <div>
+                    <h3>Votre boutique</h3>
+                    <p>Présentez votre activité en quelques mots.</p>
+                  </div>
+                </div>
+
+                <p className="register-vendor-note">
+                  Déclarez votre profil et votre activité. Des justificatifs complémentaires pourront être demandés si les règles applicables l'exigent.
+                </p>
+
+                <div className="register-field-grid">
+                  <div className="register-field register-field-wide">
+                    <label htmlFor="r-shop-name">Nom de la boutique <span>*</span></label>
+                    <input id="r-shop-name" required value={shopName} onChange={(e) => setShopName(e.target.value)} className="register-input" placeholder="Le nom de votre boutique" />
+                  </div>
+                  <div className="register-field">
+                    <label htmlFor="r-shop-city">Ville</label>
+                    <input id="r-shop-city" value={city} onChange={(e) => setCity(e.target.value)} className="register-input" placeholder="Votre ville" />
+                  </div>
+                  <div className="register-field">
+                    <label htmlFor="r-shop-category">Catégorie principale</label>
+                    <select id="r-shop-category" value={mainCategoryId} onChange={(e) => setMainCategoryId(e.target.value)} className="register-input">
+                      <option value="">Sélectionner une catégorie</option>
+                      {categories.map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>)}
+                    </select>
+                  </div>
+                  <div className="register-field">
+                    <label htmlFor="r-seller-legal-type">Titulaire de la boutique <span>*</span></label>
+                    <select id="r-seller-legal-type" required value={sellerLegalType} onChange={(e) => setSellerLegalType(e.target.value)} className="register-input">
+                      <option value="individual">Personne physique</option>
+                      <option value="company">Entreprise / personne morale</option>
+                    </select>
+                  </div>
+                  <div className="register-field">
+                    <label htmlFor="r-seller-activity">Nature de l'activité <span>*</span></label>
+                    <select id="r-seller-activity" required value={sellerActivityStatus} onChange={(e) => setSellerActivityStatus(e.target.value)} className="register-input">
+                      <option value="">Sélectionner</option>
+                      <option value="non_professional">Vente non professionnelle / occasionnelle</option>
+                      <option value="professional">Activité professionnelle</option>
+                    </select>
+                  </div>
+                  {sellerLegalType === "company" && (
+                    <>
+                      <div className="register-field">
+                        <label htmlFor="r-business-legal-name">Dénomination de l'entreprise <span>*</span></label>
+                        <input id="r-business-legal-name" required value={businessLegalName} onChange={(e) => setBusinessLegalName(e.target.value)} className="register-input" placeholder="Nom légal de l'entreprise" />
+                      </div>
+                      <div className="register-field">
+                        <label htmlFor="r-business-address">Adresse du siège / établissement <span>*</span></label>
+                        <input id="r-business-address" required value={businessAddress} onChange={(e) => setBusinessAddress(e.target.value)} className="register-input" placeholder="Adresse complète" />
+                      </div>
+                    </>
+                  )}
+                  <label className="register-regulated-field register-field-wide">
+                    <input type="checkbox" checked={regulatedActivity} onChange={(e) => setRegulatedActivity(e.target.checked)} />
+                    <span className="register-custom-checkbox" aria-hidden="true" />
+                    <span className="register-regulated-copy">
+                      <strong>Activité réglementée</strong>
+                      <small>Mes produits ou services peuvent nécessiter une autorisation particulière.</small>
+                    </span>
+                  </label>
+                </div>
+              </section>
+            )}
+
+            <label className="register-terms">
+              <input type="checkbox" checked={agreeTerms} onChange={(e) => setAgreeTerms(e.target.checked)} required />
+              <span className="register-custom-checkbox" aria-hidden="true" />
+              <span className="register-terms-copy">
+                J'ai lu et j'accepte les <Link href="/cgu" target="_blank">CGU</Link>, les <Link href="/cgv" target="_blank">CGV</Link> et la <Link href="/politique-confidentialite" target="_blank">politique de confidentialité</Link>{role === "vendor" && <> ainsi que les <Link href="/conditions-financieres-vendeur" target="_blank">conditions financières vendeur</Link></>} de Kimoxa.
+              </span>
+            </label>
+
+            <button type="submit" disabled={submitting} className="register-submit">
+              {submitting ? "Création en cours..." : (<>{role === "vendor" ? "Ouvrir ma boutique" : "Créer mon compte"}<ChevronRightIcon size={18} /></>)}
+            </button>
+          </form>
+
+          <div className="register-login">
+            Déjà inscrit ? <Link href="/login">Se connecter</Link>
+          </div>
+          <div className="register-security-note">
+            <LockIcon size={14} />
+            <span>Vos informations sont utilisées pour gérer votre compte Kimoxa.</span>
+          </div>
+        </section>
+      </main>
     </div>
   );
 }
 
 export default function RegisterPage() {
   return (
-    <Suspense fallback={<div style={{ minHeight: "100vh", background: "#0a0a0a", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>Chargement...</div>}>
+    <Suspense fallback={<div className="register-loading">Préparation de votre espace…</div>}>
       <RegisterForm />
     </Suspense>
   );

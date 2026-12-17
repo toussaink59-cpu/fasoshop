@@ -7,6 +7,7 @@ import { COUNTRIES } from "@/lib/countries";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { sendVerificationEmail } from "@/lib/emailVerification";
 import { getRequiredLegalDocuments, hasRequiredLegalAcceptances } from "@/lib/legal/documents.mjs";
+import { isSellerLegalType, isSellerActivityStatus, normalizeOptionalText } from "@/lib/seller-profile.mjs";
 
 // POST /api/auth/register
 // Inscription simple. La pièce d'identité du vendeur est soumise
@@ -27,6 +28,7 @@ export async function POST(request) {
       firstName, lastName, email, password, confirmPassword, phone, role,
       dateOfBirth, nationalityCode, countryOfResidenceCode, agreeTerms, acceptedDocuments,
       shopName, mainCategoryId, city,
+      sellerLegalType, sellerActivityStatus, businessLegalName, businessAddress, regulatedActivity,
     } = body;
 
     if (!firstName?.trim() || !lastName?.trim() || !email || !phone?.trim()) {
@@ -90,6 +92,17 @@ export async function POST(request) {
     if (finalRole === "vendor" && !shopName?.trim()) {
       return NextResponse.json({ error: "Le nom de la boutique est requis." }, { status: 400 });
     }
+    if (finalRole === "vendor" && !isSellerLegalType(sellerLegalType)) {
+      return NextResponse.json({ error: "Indiquez si la boutique appartient à une personne physique ou à une entreprise." }, { status: 400 });
+    }
+    if (finalRole === "vendor" && !isSellerActivityStatus(sellerActivityStatus)) {
+      return NextResponse.json({ error: "Indiquez si votre activité de vente est professionnelle ou non professionnelle." }, { status: 400 });
+    }
+    const cleanBusinessLegalName = normalizeOptionalText(businessLegalName, 180);
+    const cleanBusinessAddress = normalizeOptionalText(businessAddress, 300);
+    if (finalRole === "vendor" && sellerLegalType === "company" && (!cleanBusinessLegalName || !cleanBusinessAddress)) {
+      return NextResponse.json({ error: "La dénomination et l'adresse de l'entreprise sont requises." }, { status: 400 });
+    }
 
  // CORRECTION : utiliser cleanEmail pour la vérification de doublon
     const existing = await sql`SELECT id FROM users WHERE email = ${cleanEmail}`;
@@ -119,8 +132,16 @@ export async function POST(request) {
 
       if (finalRole === "vendor") {
         await tx`
-          INSERT INTO shops (vendor_id, name, status, city, main_category_id)
-          VALUES (${createdUser.id}, ${shopName.trim()}, 'pending', ${city?.trim() || null}, ${mainCategoryId || null})
+          INSERT INTO shops (
+            vendor_id, name, status, city, main_category_id,
+            legal_entity_type, activity_nature, business_name,
+            business_address, is_regulated_activity
+          )
+          VALUES (
+            ${createdUser.id}, ${shopName.trim()}, 'pending', ${city?.trim() || null}, ${mainCategoryId || null},
+            ${sellerLegalType}, ${sellerActivityStatus}, ${sellerLegalType === "company" ? cleanBusinessLegalName : null},
+            ${sellerLegalType === "company" ? cleanBusinessAddress : null}, ${regulatedActivity === true}
+          )
         `;
       }
 
