@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import SalesSparkline from "@/app/components/SalesSparkline";
 import VendorBottomNav from "@/app/components/VendorBottomNav";
+import useUnreadMessages from "@/app/hooks/useUnreadMessages";
 import KimoxaLogo from "@/app/components/KimoxaLogo";
 import {
   ShoppingCartIcon, BarChartIcon, CheckCircleIcon, AlertTriangleIcon,
@@ -23,7 +24,7 @@ export default function VendorRevenuePage() {
   const router = useRouter();
   const [revenue, setRevenue] = useState(null);
   const [newOrdersCount, setNewOrdersCount] = useState(0);
-  const [unreadMessages, setUnreadMessages] = useState(0);
+  const unreadMessages = useUnreadMessages();
   const [requesting, setRequesting] = useState(false);
   const [requestMsg, setRequestMsg] = useState({ type: "", text: "" });
   const [loadError, setLoadError] = useState(false);
@@ -47,14 +48,7 @@ export default function VendorRevenuePage() {
     });
   }, [loadRevenue, router]);
 
-  useEffect(() => {
-    function loadUnread() {
-      fetch("/api/conversations/unread-count").then((r) => r.json()).then((d) => setUnreadMessages(d.unread || 0));
-    }
-    loadUnread();
-    const timer = setInterval(loadUnread, 15000);
-    return () => clearInterval(timer);
-  }, []);
+
 
   useEffect(() => {
     fetch("/api/vendor/orders").then(async (res) => {
