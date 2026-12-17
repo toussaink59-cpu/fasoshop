@@ -19,8 +19,6 @@ export default function BottomNav({ user }) {
     return () => window.removeEventListener("fasoshop-cart-updated", update);
   }, []);
 
-
-
   const accountHref = !user ? "/login" : user.role === "vendor" ? "/vendor/dashboard" : user.role === "admin" ? "/admin/dashboard" : "/account";
 
   const items = [
