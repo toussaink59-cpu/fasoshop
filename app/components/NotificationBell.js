@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { BellIcon } from "@/app/components/Icons";
+
+const HIDDEN_ROUTES = ["/login", "/register", "/cgu", "/cgv", "/confidentialite", "/mentions-legales", "/comment-ca-marche"];
+const POLL_INTERVAL_MS = 60_000;
 
 const TYPE_LABELS = {
   order_new: "Nouvelle commande",
@@ -86,25 +89,56 @@ export default function NotificationBell() {
   const [pushPerm, setPushPerm] = useState("unknown");
   const [pushBusy, setPushBusy] = useState(false);
   const panelRef = useRef(null);
+  const loadingRef = useRef(false);
+  const shouldPollRef = useRef(false);
 
-  async function load() {
+  const load = useCallback(async () => {
+    if (loadingRef.current) return false;
+    loadingRef.current = true;
+    setLoading(true);
+
     try {
-      setLoading(true);
-      const res = await fetch("/api/notifications?limit=15");
-      if (res.ok) {
-        const data = await res.json();
-        setItems(data.notifications || []);
-        setUnread(data.unread || 0);
+      const res = await fetch("/api/notifications?limit=15", { cache: "no-store" });
+      if (res.status === 401 || res.status === 403) {
+        shouldPollRef.current = false;
+        return false;
       }
-    } catch (e) {}
-    setLoading(false);
-  }
+      if (!res.ok) return false;
+
+      const data = await res.json();
+      setItems(data.notifications || []);
+      setUnread(data.unread || 0);
+      shouldPollRef.current = true;
+      return true;
+    } catch {
+      return false;
+    } finally {
+      loadingRef.current = false;
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    load();
-    const t = setInterval(load, 30000);
-    return () => clearInterval(t);
-  }, []);
+    if (HIDDEN_ROUTES.some((r) => pathname === r || pathname.startsWith(r + "/"))) {
+      shouldPollRef.current = false;
+      return;
+    }
+
+    function refreshWhenVisible() {
+      if (document.visibilityState === "visible") void load();
+    }
+
+    refreshWhenVisible();
+    const timer = window.setInterval(() => {
+      if (shouldPollRef.current) refreshWhenVisible();
+    }, POLL_INTERVAL_MS);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, [load, pathname]);
 
   // État push + auto-abonnement si déjà autorisé
   useEffect(() => {
@@ -125,8 +159,7 @@ export default function NotificationBell() {
     return () => document.removeEventListener("mousedown", onClick);
   }, [open]);
 
-  const hiddenRoutes = ["/login", "/register", "/cgu", "/cgv", "/confidentialite", "/mentions-legales", "/comment-ca-marche"];
-  if (hiddenRoutes.some((r) => pathname === r || pathname.startsWith(r + "/"))) return null;
+  if (HIDDEN_ROUTES.some((r) => pathname === r || pathname.startsWith(r + "/"))) return null;
 
   async function toggle() {
     if (!open) await load();

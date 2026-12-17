@@ -10,6 +10,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import VendorBottomNav from "@/app/components/VendorBottomNav";
+import useUnreadMessages from "@/app/hooks/useUnreadMessages";
 import KimoxaLogo from "@/app/components/KimoxaLogo";
 import "../../dashboard.css";
 
@@ -50,7 +51,7 @@ export default function VendorOrdersPage() {
   const [shopId, setShopId] = useState(null);
   const [contactingId, setContactingId] = useState(null);
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const unreadCount = useUnreadMessages();
   const [orderFilter, setOrderFilter] = useState("all");
 
   const load = useCallback(async () => {
@@ -72,15 +73,6 @@ export default function VendorOrdersPage() {
     load();
     fetch("/api/vendor/shop").then((r) => r.json()).then((d) => setShopId(d.shop?.id || null));
   }, [load]);
-
-  useEffect(() => {
-    function loadUnread() {
-      fetch("/api/conversations/unread-count").then((r) => r.json()).then((d) => setUnreadCount(d.unread || 0));
-    }
-    loadUnread();
-    const timer = setInterval(loadUnread, 15000);
-    return () => clearInterval(timer);
-  }, []);
 
   async function updateStatus(orderId, status, reason) {
     setError("");

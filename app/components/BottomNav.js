@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
+import useUnreadMessages from "@/app/hooks/useUnreadMessages";
 import { getCart, cartCount } from "@/lib/cart";
 import { HomeIcon, SearchIcon, ShoppingCartIcon, MessageIcon, UserIcon } from "@/app/components/Icons";
 
 export default function BottomNav({ user }) {
   const pathname = usePathname();
   const [count, setCount] = useState(0);
-  const [unread, setUnread] = useState(0);
+  const unread = useUnreadMessages(Boolean(user));
 
   useEffect(() => {
     const update = () => setCount(cartCount(getCart()));
@@ -17,22 +18,6 @@ export default function BottomNav({ user }) {
     window.addEventListener("fasoshop-cart-updated", update);
     return () => window.removeEventListener("fasoshop-cart-updated", update);
   }, []);
-
-  useEffect(() => {
-    if (!user) { setUnread(0); return; }
-    let alive = true;
-    const load = async () => {
-      try {
-        const res = await fetch("/api/conversations/unread-count");
-        if (!res.ok) return;
-        const data = await res.json();
-        if (alive) setUnread(data.unread || 0);
-      } catch {}
-    };
-    load();
-    const t = setInterval(load, 30000);
-    return () => { alive = false; clearInterval(t); };
-  }, [user]);
 
   const accountHref = !user ? "/login" : user.role === "vendor" ? "/vendor/dashboard" : user.role === "admin" ? "/admin/dashboard" : "/account";
 
