@@ -25,8 +25,10 @@ test("la liste admin masque le numéro de pièce et ne retourne pas le fichier",
 test("les nouveaux justificatifs vendeurs sont stockés dans le Blob privé", () => {
   const route = read("../app/api/vendor/shop/documents/route.js");
   assert.match(route, /access:\s*"private"/);
-  assert.match(route, /PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN\s*\|\|\s*process\.env\.BLOB_READ_WRITE_TOKEN/);
+  assert.match(route, /privateDocumentsWriteToken\(\)/);
+  assert.match(route, /PRIVATE_DOCUMENTS_PATH_PREFIX/);
   assert.match(route, /storage_path/);
+  assert.doesNotMatch(route, /PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN|process\.env\.BLOB_READ_WRITE_TOKEN/);
   assert.match(route, /document_subtype/);
   assert.match(route, /document_reference/);
   assert.doesNotMatch(route, /id_document_url\s*=/);
@@ -51,6 +53,7 @@ test("les justificatifs professionnels acceptent le PDF privé mais pas les piè
   assert.match(prepare, /054_shop_verification_private_pdf\.sql/);
   assert.match(adminFile, /actualContentType/);
   assert.match(adminFile, /Content-Disposition.*attachment/);
+  assert.match(adminFile, /privateDocumentsReadToken\(pathname\)/);
 });
 
 test("les nouvelles images de conversation sont privées et liées au participant", () => {
