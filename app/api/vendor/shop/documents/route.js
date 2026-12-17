@@ -10,7 +10,7 @@ import { sameOrigin } from "@/lib/csrf";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { inspectVerificationDocument } from "@/lib/safeImage";
 import { privateMediaUploadsEnabled } from "@/lib/private-media.mjs";
-import { privateDocumentsWriteToken, PRIVATE_DOCUMENTS_PATH_PREFIX } from "@/lib/private-documents-storage.mjs";
+import { privateDocumentsStoreId, PRIVATE_DOCUMENTS_PATH_PREFIX } from "@/lib/private-documents-storage.mjs";
 
 const DOCUMENT_TYPES = new Set(["identity", "business_registration", "tax_registration", "activity_authorization", "other"]);
 const IDENTITY_TYPES = new Set(["cni", "passeport", "permis"]);
@@ -46,8 +46,8 @@ export async function POST(request) {
   const allowed = await rateLimit(`vendor-documents:${user.id}:${clientKey(request)}`, { limit: 6, windowMs: 60_000 });
   if (!allowed) return NextResponse.json({ error: "Trop de justificatifs envoyés. Réessayez dans une minute." }, { status: 429 });
 
-  const token = privateDocumentsWriteToken();
-  if (!token) {
+  const storeId = privateDocumentsStoreId();
+  if (!storeId) {
     return NextResponse.json({
       error: "Le stockage privé des justificatifs n'est pas encore configuré. Aucun document n'a été envoyé."
     }, { status: 503 });
@@ -86,7 +86,7 @@ export async function POST(request) {
       blob = await put(path, file, {
         access: "private",
         contentType: inspection.type,
-        token,
+        storeId,
         addRandomSuffix: false,
         cacheControlMaxAge: 60,
       });
@@ -144,7 +144,7 @@ export async function POST(request) {
     } catch (error) {
       if (blob?.pathname) {
         try {
-          await del(blob.pathname, { token });
+          await del(blob.pathname, { storeId });
         } catch (cleanupError) {
           console.error("[vendor/shop/documents] Blob cleanup failed:", cleanupError?.name || "unknown");
         }
