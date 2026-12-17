@@ -62,6 +62,9 @@ const getCachedHomepagePublicData = unstable_cache(
   }
 );
 
+// Cette page dépend de la session et doit toujours être rendue à la requête.
+// Les données communes restent optimisées via unstable_cache ci-dessus.
+export const dynamic = "force-dynamic";
 export const revalidate = 60;
 
 export const metadata = {
