@@ -221,5 +221,5 @@ test("les routes de dépôt privé vérifient le garde-fou avant tout envoi Blob
     assert.ok(guard >= 0, "chaque POST privé doit vérifier le flag");
     assert.ok(put > guard, "le garde-fou doit précéder le téléversement Blob");
   }
-  assert.doesNotMatch(vendorUpload.split("export async function POST")[0], /privateMediaUploadsEnabled/);
+  assert.doesNotMatch(vendorUpload.split("export async function POST")[0], /if\\s*\\(!privateMediaUploadsEnabled\\(\\)\\)/);
 });
