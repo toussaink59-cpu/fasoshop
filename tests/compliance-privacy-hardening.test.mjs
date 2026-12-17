@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { isVendorKycRouteAllowed } from "../lib/vendor-kyc-access.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -226,4 +227,32 @@ test("les routes de dépôt privé vérifient le garde-fou avant tout envoi Blob
     assert.ok(put > guard, "le garde-fou doit précéder le téléversement Blob");
   }
   assert.doesNotMatch(vendorUpload.split("export async function POST")[0], /if\\s*\\(!privateMediaUploadsEnabled\\(\\)\\)/);
+});
+
+
+test("un vendeur non activé accède uniquement aux routes nécessaires à son KYC", () => {
+  const proxy = read("../proxy.js");
+  assert.ok(proxy.includes("const isKycAllowed = isVendorKycRouteAllowed(pathname, method);"));
+
+  const allowed = [
+    ["/api/vendor/shop", "GET"],
+    ["/api/vendor/shop", "PATCH"],
+    ["/api/vendor/shop/documents", "GET"],
+    ["/api/vendor/shop/documents", "POST"],
+  ];
+  for (const [pathname, method] of allowed) {
+    assert.equal(isVendorKycRouteAllowed(pathname, method), true, `${method} ${pathname} doit être autorisée pour le KYC`);
+  }
+
+  const denied = [
+    ["/api/vendor/shop", "POST"],
+    ["/api/vendor/shop/documents", "PATCH"],
+    ["/api/vendor/shop/documents", "DELETE"],
+    ["/api/vendor/shop/documents/123", "GET"],
+    ["/api/vendor/shop/profile", "POST"],
+    ["/api/vendor/orders", "GET"],
+  ];
+  for (const [pathname, method] of denied) {
+    assert.equal(isVendorKycRouteAllowed(pathname, method), false, `${method} ${pathname} doit rester bloquée avant activation`);
+  }
 });
