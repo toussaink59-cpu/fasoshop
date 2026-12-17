@@ -18,9 +18,6 @@ const PRIVATE_TOKEN = () => process.env.PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOK
 export async function GET() {
   const user = await getCurrentUser();
   if (!user || user.role !== "vendor") return NextResponse.json({ error: "Accès non autorisé." }, { status: 401 });
-  if (!privateMediaUploadsEnabled()) {
-    return NextResponse.json({ error: "Le dépôt de justificatifs privés est temporairement désactivé." }, { status: 503 });
-  }
   try {
     const rows = await sql`
       SELECT d.id, d.document_type, d.document_subtype,
@@ -43,6 +40,9 @@ export async function POST(request) {
   if (!sameOrigin(request)) return NextResponse.json({ error: "Origine non autorisée." }, { status: 403 });
   const user = await getCurrentUser();
   if (!user || user.role !== "vendor") return NextResponse.json({ error: "Accès non autorisé." }, { status: 401 });
+  if (!privateMediaUploadsEnabled()) {
+    return NextResponse.json({ error: "Le dépôt de justificatifs privés est temporairement désactivé." }, { status: 503 });
+  }
   const allowed = await rateLimit(`vendor-documents:${user.id}:${clientKey(request)}`, { limit: 6, windowMs: 60_000 });
   if (!allowed) return NextResponse.json({ error: "Trop de justificatifs envoyés. Réessayez dans une minute." }, { status: 429 });
 

@@ -212,10 +212,14 @@ test("les routes de dépôt privé vérifient le garde-fou avant tout envoi Blob
   const vendorUpload = read("../app/api/vendor/shop/documents/route.js");
   const conversationUpload = read("../app/api/conversations/[id]/upload/route.js");
 
-  for (const route of [vendorUpload, conversationUpload]) {
+  const vendorPost = vendorUpload.slice(vendorUpload.indexOf("export async function POST"));
+  const conversationPost = conversationUpload.slice(conversationUpload.indexOf("export async function POST"));
+
+  for (const route of [vendorPost, conversationPost]) {
     const guard = route.indexOf("if (!privateMediaUploadsEnabled())");
     const put = route.indexOf("await put(");
-    assert.ok(guard >= 0, "chaque route privée doit vérifier le flag");
+    assert.ok(guard >= 0, "chaque POST privé doit vérifier le flag");
     assert.ok(put > guard, "le garde-fou doit précéder le téléversement Blob");
   }
+  assert.doesNotMatch(vendorUpload.split("export async function POST")[0], /privateMediaUploadsEnabled/);
 });
