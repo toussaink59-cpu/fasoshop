@@ -433,9 +433,7 @@ export default function VendorComplianceProfile({ initialShop, onShopUpdated }) 
                 ref={fileInputRef}
                 id="vendor-verification-file"
                 type="file"
-                accept={documentType === "identity"
-                  ? "image/jpeg,image/png,image/webp"
-                  : "image/jpeg,image/png,image/webp,application/pdf"}
+                accept={documentType === "identity" ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"}
                 required
                 onChange={(event) => setFile(event.target.files?.[0] || null)}
               />
