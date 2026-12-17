@@ -119,9 +119,11 @@ export default function ProductCard({ p, user, compact = false }) {
 
       <div className="shop-card-shop-row">
         <span className="shop">{p.shop_name || p.shopName || "Kimoxa"}</span>
-        <span className="shop-card-verified" title="Vendeur vérifié" style={{ color: "var(--gold-600)", display: "inline-flex", alignItems: "center" }}>
-          <BadgeCheckIcon size={16} />
-        </span>
+        {p.shop_verified === true && (
+          <span className="shop-card-verified" title="Identité du vendeur vérifiée" aria-label="Identité du vendeur vérifiée" style={{ color: "#2563eb", display: "inline-flex", alignItems: "center" }}>
+            <BadgeCheckIcon size={16} />
+          </span>
+        )}
       </div>
 
       {Number(p.review_count) > 0 && (

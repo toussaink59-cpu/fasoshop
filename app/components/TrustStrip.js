@@ -13,8 +13,8 @@ const ITEMS = [
   },
   {
     Icon: BadgeCheckIcon,
-    title: "Vendeurs vérifiés",
-    desc: "Boutiques contrôlées par Kimoxa",
+    title: "Badge bleu",
+    desc: "Identité du vendeur vérifiée par Kimoxa",
   },
   {
     Icon: TruckIcon,

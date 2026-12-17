@@ -106,14 +106,7 @@ export async function PATCH(request) {
           professional_authorization_type = ${professionalAuthorizationType},
           professional_authorization_number = ${professionalAuthorizationNumber},
           professional_authorization_expires_at = ${authorizationExpiresAt},
-          identity_profile_submitted_at = NOW(),
-          identity_verification_status = CASE
-            WHEN identity_verification_status = 'verified' THEN 'pending'
-            ELSE 'pending'
-          END,
-          identity_reviewed_at = NULL,
-          identity_reviewed_by = NULL,
-          identity_review_note = NULL
+          identity_profile_submitted_at = NOW()
       WHERE vendor_id = ${user.id}
       RETURNING id, name, legal_entity_type, activity_nature, activity_description,
         business_name, business_address, is_regulated_activity, regulated_activity_details,

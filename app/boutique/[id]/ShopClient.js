@@ -56,9 +56,11 @@ export default function ShopClient({ shop, products, initialUser, categories }) 
           <div>
             <h1 style={{ margin: 0, fontSize: "1.4rem", color: "var(--ink-900)" }}>
               {shop.name}{" "}
-              <span style={{ color: "var(--gold-600, #c9a44c)", fontWeight: 700 }} title="Boutique vérifiée">
-                
-              </span>
+              {shop.shop_verified === true && (
+                <span style={{ color: "#2563eb", display: "inline-flex", verticalAlign: "middle" }} title="Identité du vendeur vérifiée" aria-label="Identité du vendeur vérifiée">
+                  <BadgeCheckIcon size={20} />
+                </span>
+              )}
             </h1>
             <div style={{ color: "var(--ink-600)", fontSize: "0.85rem", marginTop: 4 }}>
               {shop.city && <> {shop.city} · </>}

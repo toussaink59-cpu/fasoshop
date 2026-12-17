@@ -173,7 +173,7 @@ export default function HeroCarousel({ featuredProducts = [] }) {
                             <BadgeCheckIcon
                               size={13}
                               className={styles.verified}
-                              aria-label="Vendeur vérifié"
+                              aria-label="Identité du vendeur vérifiée"
                             />
                           )}
                         </span>

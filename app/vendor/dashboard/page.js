@@ -1,4 +1,5 @@
 ﻿"use client";
+import { PRODUCT_LIMIT_WITHOUT_KYC } from "@/lib/vendor-product-limit.mjs";
 
 // app/vendor/dashboard/page.js — RÉÉCRITURE PRO (dev full-stack)
 // Design system : app/dashboard.css
@@ -397,6 +398,9 @@ export default function VendorDashboard() {
   const lowStockProducts = products.filter((p) => p.stock_quantity <= p.low_stock_threshold);
   const lowStockCount = lowStockProducts.length;
   const isActive = shop?.status === "active";
+  const isKycVerified = shop?.identity_verification_status === "verified";
+  const productLimitReached = !isKycVerified && products.length >= PRODUCT_LIMIT_WITHOUT_KYC;
+  const productSlotsRemaining = Math.max(0, PRODUCT_LIMIT_WITHOUT_KYC - products.length);
   const outOfStockCount = products.filter((p) => p.stock_quantity === 0).length;
 
   const filteredProducts = products.filter((p) => {
@@ -515,14 +519,14 @@ export default function VendorDashboard() {
           <div className="panel" style={{ marginBottom: 20, borderColor: "var(--warning)", background: "var(--warning-soft)" }}>
             <div className="panel-body">
               <h3 className="panel-title" style={{ marginBottom: 8 }}>
-                <CreditCardIcon size={18} style={{ color: "var(--warning)" }} /> Vérifiez votre identité pour activer votre boutique
+                <ClockIcon size={18} style={{ color: "var(--warning)" }} /> Boutique en attente d'approbation
               </h3>
               <p style={{ marginTop: 0 }}>
-                Votre compte vendeur est créé ! Soumettez votre pièce d'identité pour commencer à vendre
-                <strong> sans aucune limite</strong> de produits ou de gains.
+                Notre équipe doit approuver votre boutique avant toute publication. Le KYC est facultatif au démarrage : après approbation, vous pourrez vendre avec un maximum de 10 produits sans KYC. La vérification d'identité lèvera ce plafond et attribuera le badge bleu.
               </p>
               {resubmitError && <div className="error-box">{resubmitError}</div>}
-              {kycForm("Soumettre pour vérification")}
+              <p style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>Vous pouvez transmettre votre pièce dès maintenant, ou compléter le KYC après l'approbation.</p>
+              {kycForm("Transmettre ma pièce (facultatif)")}
             </div>
           </div>
         )}
@@ -532,10 +536,25 @@ export default function VendorDashboard() {
             <div className="panel-body" style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <ClockIcon size={18} style={{ color: "var(--info)", flexShrink: 0 }} />
               <span style={{ fontSize: "0.9rem" }}>
-                <strong>Boutique en attente de vérification.</strong> Notre équipe contrôle votre
-                {DOC_LABELS[shop.id_document_type] || shop.id_document_type} n° ••••{String(shop.id_document_number_suffix || "").slice(-4)}.
-                Nous vous informerons dès que le contrôle sera terminé.
+                <strong>Boutique en attente d'approbation.</strong> Votre pièce d'identité a bien été transmise dans l'espace privé et sera examinée séparément.
+                Vous pourrez publier des produits après l'approbation de la boutique, même sans KYC (10 produits maximum).
               </span>
+            </div>
+          </div>
+        )}
+
+        {shop && shop.status === "active" && !isKycVerified && (
+          <div className="panel" style={{ marginBottom: 20, borderColor: "#bfdbfe" }}>
+            <div className="panel-body">
+              <h3 className="panel-title" style={{ color: "#1d4ed8", marginBottom: 8 }}>
+                <BadgeCheckIcon size={18} /> Vérification d'identité facultative
+              </h3>
+              <p style={{ marginTop: 0, fontSize: "0.9rem", color: "var(--text-muted)" }}>
+                Votre boutique est approuvée et peut vendre. Vous pouvez publier jusqu'à {PRODUCT_LIMIT_WITHOUT_KYC} produits sans KYC. Faites vérifier votre identité pour lever ce plafond et obtenir le badge bleu.
+              </p>
+              {shop.identity_verification_status === "pending" && shop.has_id_document
+                ? <p role="status">Votre justificatif est en cours d'examen par notre équipe.</p>
+                : <>{resubmitError && <div className="error-box">{resubmitError}</div>}{kycForm("Soumettre mon identité")}</>}
             </div>
           </div>
         )}
@@ -768,10 +787,23 @@ export default function VendorDashboard() {
             <button className={`ftab ${activeFilter === "out" ? "active" : ""}`} onClick={() => setActiveFilter("out")}>
               Rupture <span className="ftab-count">{outOfStockCount}</span>
             </button>
-            <button className="btn btn-primary btn-sm" style={{ marginLeft: "auto" }} onClick={() => setShowForm((s) => !s)} disabled={!isActive}>
-              {showForm ? <><XCircleIcon size={14} /> Annuler</> : <><PlusIcon size={14} /> Ajouter un produit</>}
+            <button className="btn btn-primary btn-sm" style={{ marginLeft: "auto" }} onClick={() => setShowForm((s) => !s)} disabled={!isActive || productLimitReached}>
+              {showForm ? <><XCircleIcon size={14} /> Annuler</> : productLimitReached ? "Plafond atteint" : <><PlusIcon size={14} /> Ajouter un produit</>}
             </button>
           </div>
+
+          {isActive && !isKycVerified && (
+            <div role="status" style={{ padding: "12px 14px", marginBottom: 16, border: "1px solid #bfdbfe", background: "#eff6ff", color: "#1e40af", borderRadius: 10, fontSize: "0.86rem" }}>
+              {productLimitReached
+                ? <>Plafond de {PRODUCT_LIMIT_WITHOUT_KYC} produits atteint. Faites vérifier votre identité pour publier davantage et obtenir le badge bleu.</>
+                : <>Sans KYC, vous pouvez publier {productSlotsRemaining} produit(s) supplémentaire(s) ({products.length}/{PRODUCT_LIMIT_WITHOUT_KYC}). La vérification d'identité est facultative et lèvera le plafond.</>}
+            </div>
+          )}
+          {isActive && isKycVerified && (
+            <div role="status" style={{ padding: "10px 14px", marginBottom: 16, border: "1px solid #bfdbfe", background: "#eff6ff", color: "#1e40af", borderRadius: 10, fontSize: "0.86rem" }}>
+              Identité vérifiée : badge bleu attribué et plafond de produits levé.
+            </div>
+          )}
 
           {!isActive && (
             <p style={{ fontSize: "0.85rem", color: "var(--text-faint)", marginBottom: 16 }}>
@@ -779,7 +811,7 @@ export default function VendorDashboard() {
             </p>
           )}
 
-          {showForm && isActive && (
+          {showForm && isActive && !productLimitReached && (
             <div className="panel" style={{ marginBottom: 20 }}>
               <div className="panel-head"><h3 className="panel-title"><PlusIcon size={18} /> Nouveau produit</h3></div>
               <div className="panel-body">

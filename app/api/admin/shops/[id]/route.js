@@ -35,11 +35,6 @@ export async function PATCH(request, { params }) {
     if (status === "active") {
       const [eligibility] = await sql`
         SELECT
-          (s.id_document_url IS NOT NULL OR EXISTS (
-            SELECT 1 FROM shop_verification_documents d
-            WHERE d.shop_id = s.id AND d.document_type = 'identity'
-              AND d.status IN ('pending', 'approved')
-          )) AS has_identity_document,
           (s.is_regulated_activity = TRUE) AS is_regulated_activity,
           s.activity_nature,
           s.public_seller_information_acknowledged,
@@ -48,19 +43,13 @@ export async function PATCH(request, { params }) {
           EXISTS (
             SELECT 1 FROM shop_verification_documents d
             WHERE d.shop_id = s.id AND d.document_type = 'activity_authorization'
-              AND d.status IN ('pending', 'approved')
+              AND d.status = 'approved'
           ) AS has_activity_authorization
         FROM shops s WHERE s.id = ${id}
       `;
       if (!eligibility) return Response.json({ error: "Boutique introuvable." }, { status: 404 });
       if (!eligibility.activity_nature || eligibility.activity_nature === "to_review") {
         return Response.json({ error: "Le vendeur doit préciser si son activité est professionnelle ou non professionnelle avant l'activation." }, { status: 409 });
-      }
-      if (!eligibility.public_seller_information_acknowledged) {
-        return Response.json({ error: "Le vendeur doit confirmer la prise de connaissance des informations professionnelles visibles aux acheteurs avant l'activation." }, { status: 409 });
-      }
-      if (!eligibility.has_identity_document) {
-        return Response.json({ error: "Aucune pièce d'identité n'a été transmise. Examinez le dossier avant d'activer la boutique." }, { status: 409 });
       }
       if (eligibility.is_regulated_activity &&
           (!eligibility.has_activity_authorization || !eligibility.activity_authorization_not_expired)) {
@@ -72,30 +61,16 @@ export async function PATCH(request, { params }) {
       UPDATE shops
       SET status = ${status},
           rejection_reason = ${status === "rejected" ? rejectionReason.trim() : null},
-          verified_at = CASE WHEN ${status} IN ('active', 'rejected') THEN NOW()::timestamp ELSE verified_at END,
-          identity_verification_status = CASE
-            WHEN ${status} = 'active' THEN 'verified'
-            WHEN ${status} = 'rejected' THEN 'rejected'
-            ELSE identity_verification_status
-          END,
-          identity_reviewed_at = CASE WHEN ${status} IN ('active', 'rejected') THEN NOW() ELSE identity_reviewed_at END,
-          identity_review_note = CASE WHEN ${status} = 'rejected' THEN ${rejectionReason?.trim() || null} ELSE NULL END
+          verified_at = CASE
+            WHEN ${status} = 'active' THEN COALESCE(verified_at, NOW()::timestamp)
+            ELSE verified_at
+          END
       WHERE id = ${id}
       RETURNING id, name, status, vendor_id, rejection_reason
     `;
 
     if (!shop) {
       return Response.json({ error: "Boutique introuvable." }, { status: 404 });
-    }
-
-    if (status === "active" || status === "rejected") {
-      await sql`
-        UPDATE shop_verification_documents
-        SET status = ${status === "active" ? "approved" : "rejected"},
-            reviewed_at = NOW(),
-            review_note = ${status === "rejected" ? rejectionReason.trim() : null}
-        WHERE shop_id = ${shop.id} AND status = 'pending'
-      `;
     }
 
  // Notifier le vendeur avec templates HTML professionnels
@@ -144,7 +119,7 @@ export async function PATCH(request, { params }) {
           ? 'Boutique approuvée ✅'
           : (status === "rejected" ? 'Boutique refusée' : 'Boutique mise à jour'),
         body: status === "active"
-          ? 'Votre boutique ' + shop.name + ' est vérifiée — vente sans limite activée'
+          ? 'Votre boutique ' + shop.name + ' est approuvée. Vous pouvez publier jusqu’à 10 produits sans KYC. La vérification d’identité est facultative : elle permet de lever le plafond et d’obtenir le badge bleu.'
           : (status === "rejected"
               ? 'Motif : ' + (shop.rejection_reason || 'non précisé') + ' — corrigez et resoumettez'
               : 'Statut mis à jour : ' + status),

@@ -15,7 +15,7 @@ import {
 const DOC_LABELS = { cni: "CNI", passeport: "Passeport", permis: "Permis" };
 const STATUS_LABELS = { active: "Active", pending: "En attente", suspended: "Suspendue", rejected: "Rejetée" };
 
-function DocumentModal({ shop, onClose, onApprove, onReject, isBusy }) {
+function DocumentModal({ shop, onClose, onApprove, onReject, onReviewDocument, isBusy }) {
   const [documents, setDocuments] = useState([]);
   const [loadingDocuments, setLoadingDocuments] = useState(true);
   const [documentError, setDocumentError] = useState("");
@@ -61,7 +61,8 @@ function DocumentModal({ shop, onClose, onApprove, onReject, isBusy }) {
           <div className="doc-modal-info">
             <div className="doc-modal-info-row"><span className="doc-modal-label">Titulaire</span><strong>{shop.legal_entity_type === "company" ? "Entreprise / personne morale" : shop.legal_entity_type === "individual" ? "Personne physique" : "Non renseigné"}</strong></div>
             <div className="doc-modal-info-row"><span className="doc-modal-label">Nature de l'activité</span><strong>{shop.activity_nature === "professional" ? "Professionnelle" : shop.activity_nature === "non_professional" ? "Non professionnelle" : "À examiner"}</strong></div>
-            <div className="doc-modal-info-row"><span className="doc-modal-label">Prise de connaissance de l'affichage public</span><strong>{shop.public_seller_information_acknowledged ? "Confirmée" : "Non confirmée"}</strong></div>
+            <div className="doc-modal-info-row"><span className="doc-modal-label">Prise de connaissance de l'affichage public</span><strong>{shop.public_seller_information_acknowledged ? "Confirmée" : "Non confirmée — informations publiques masquées"}</strong></div>
+            <div className="doc-modal-info-row"><span className="doc-modal-label">Vérification d'identité (KYC)</span><strong>{shop.identity_verification_status === "verified" ? "Vérifiée — badge bleu attribué" : shop.identity_verification_status || "Non commencée"}</strong></div>
             <div className="doc-modal-info-row"><span className="doc-modal-label">Nom commercial</span><span>{shop.business_name || "—"}</span></div>
             <div className="doc-modal-info-row"><span className="doc-modal-label">Adresse de l'activité</span><span>{shop.business_address || "—"}</span></div>
             <div className="doc-modal-info-row"><span className="doc-modal-label">Description</span><span>{shop.activity_description || "—"}</span></div>
@@ -90,6 +91,26 @@ function DocumentModal({ shop, onClose, onApprove, onReject, isBusy }) {
                     Ouvrir le document privé
                   </a>
                   {doc.uploaded_at && <p className="cell-muted" style={{ marginBottom: 0 }}>Transmis le {new Date(doc.uploaded_at).toLocaleString("fr-FR")}</p>}
+                  {(doc.status === "pending" || (doc.status === "legacy" && doc.document_type === "identity")) && (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+                      <button type="button" className="btn btn-primary" disabled={isBusy}
+                        onClick={async () => {
+                          const ok = await onReviewDocument(shop.id, doc.id, "approved");
+                          if (ok) setDocuments((current) => current.map((item) => item.id === doc.id ? { ...item, status: "approved" } : item));
+                        }}>
+                        {doc.document_type === "identity" ? "Valider l'identité · badge bleu" : doc.document_type === "activity_authorization" ? "Approuver l'autorisation" : "Approuver le justificatif"}
+                      </button>
+                      <button type="button" className="btn btn-danger" disabled={isBusy}
+                        onClick={async () => {
+                          const reason = window.prompt("Motif du refus (au moins 5 caractères) :");
+                          if (!reason || reason.trim().length < 5) return;
+                          const ok = await onReviewDocument(shop.id, doc.id, "rejected", reason);
+                          if (ok) setDocuments((current) => current.map((item) => item.id === doc.id ? { ...item, status: "rejected" } : item));
+                        }}>
+                        Refuser
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -110,7 +131,7 @@ function DocumentModal({ shop, onClose, onApprove, onReject, isBusy }) {
           <button className="btn btn-danger" onClick={() => onReject(shop.id)} disabled={isBusy || shop.status === "rejected"} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
             <XCircleIcon size={16} /> Rejeter
           </button>
-          <button className="btn btn-primary" onClick={() => onApprove(shop.id)} disabled={isBusy || shop.status === "active" || !shop.has_id_document} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <button className="btn btn-primary" onClick={() => onApprove(shop.id)} disabled={isBusy || shop.status === "active"} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
             <CheckCircleIcon size={16} /> Valider la boutique
           </button>
         </div>
@@ -206,6 +227,38 @@ export default function AdminShopsPage() {
     setUpdatingShopId(null);
     if (!res.ok) { setError(data.error || "Erreur lors du rejet."); return; }
     setInspectingShop(null); setRejectingShop(null); setRejectReason(""); loadShops(page);
+  }
+
+  async function handleReviewDocument(shopId, documentId, status, reviewNote = "") {
+    setError("");
+    setUpdatingShopId(shopId);
+    try {
+      const res = await fetch(`/api/admin/shops/${shopId}/documents/${documentId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, reviewNote }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Impossible d'enregistrer la décision.");
+        return false;
+      }
+      if (data.identityVerificationStatus) {
+        setInspectingShop((current) => current?.id === shopId
+          ? { ...current, identity_verification_status: data.identityVerificationStatus }
+          : current);
+      }
+      await loadShops(page);
+      toast.success(status === "approved"
+        ? (data.identityVerificationStatus ? "Identité vérifiée : badge bleu attribué." : "Justificatif approuvé.")
+        : "Justificatif refusé.");
+      return true;
+    } catch {
+      setError("Erreur réseau lors de l'examen du justificatif.");
+      return false;
+    } finally {
+      setUpdatingShopId(null);
+    }
   }
 
   async function handleSuspend(shopId) {
@@ -321,12 +374,12 @@ export default function AdminShopsPage() {
                   </div>
 
                   <div className="admin-shop-actions">
-                    <button className="btn btn-ghost" onClick={() => setInspectingShop(s)} disabled={!s.has_id_document} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      <SearchIcon size={14} /> {s.has_id_document ? "Voir les justificatifs" : "Pas de pièce"}
+                    <button className="btn btn-ghost" onClick={() => setInspectingShop(s)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <SearchIcon size={14} /> Examiner le dossier
                     </button>
                     {s.status === "pending" && (
                       <>
-                        <button className="btn btn-primary" disabled={updatingShopId === s.id || !s.has_id_document} onClick={() => handleApprove(s.id)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <button className="btn btn-primary" disabled={updatingShopId === s.id} onClick={() => handleApprove(s.id)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                           {updatingShopId === s.id ? "..." : <><CheckCircleIcon size={14} /> Valider</>}
                         </button>
                         <button className="btn btn-danger" disabled={updatingShopId === s.id} onClick={() => { setRejectingShop(s); setRejectReason(""); }} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -345,7 +398,7 @@ export default function AdminShopsPage() {
                       </button>
                     )}
                     {s.status === "rejected" && (
-                      <button className="btn btn-primary" disabled={updatingShopId === s.id || !s.has_id_document} onClick={() => handleApprove(s.id)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <button className="btn btn-primary" disabled={updatingShopId === s.id} onClick={() => handleApprove(s.id)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                         <RotateCcwIcon size={14} /> Réactiver
                       </button>
                     )}
@@ -371,6 +424,7 @@ export default function AdminShopsPage() {
         shop={inspectingShop} onClose={() => setInspectingShop(null)}
         onApprove={handleApprove}
         onReject={(id) => { setInspectingShop(null); setRejectingShop(shops.find((s) => s.id === id) || null); setRejectReason(""); }}
+        onReviewDocument={handleReviewDocument}
         isBusy={updatingShopId !== null}
       />
 

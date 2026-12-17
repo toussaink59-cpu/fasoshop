@@ -14,8 +14,8 @@ import {
 const DOC_LABELS = { cni: "CNI", passeport: "Passeport", permis: "Permis de conduire" };
 
 const STATUS_CONFIG = {
-  pending: { label: "En attente de vérification", color: "#f59e0b", Icon: ClockIcon },
-  active: { label: "Boutique vérifiée", color: "var(--millet-600, #2f7a3d)", Icon: CheckCircleIcon },
+  pending: { label: "En attente d'approbation", color: "#f59e0b", Icon: ClockIcon },
+  active: { label: "Boutique approuvée", color: "var(--millet-600, #2f7a3d)", Icon: CheckCircleIcon },
   suspended: { label: "Boutique suspendue", color: "#dc2626", Icon: ShieldXIcon },
   rejected: { label: "Demande non validée", color: "var(--bissap-600, #b91c3c)", Icon: XCircleIcon },
 };
@@ -317,7 +317,7 @@ export default function VendorAccountPage() {
                 Notre équipe vérifie votre pièce : <strong>{DOC_LABELS[shop.id_document_type]} n° ••••{String(shop.id_document_number_suffix || "").slice(-4)}</strong>
               </p>
               <p className="vendor-setting-hint">
-                Vous pourrez publier des produits dès validation.
+                Vous pourrez publier des produits dès que la boutique sera approuvée. La vérification d'identité est distincte et facultative.
               </p>
             </div>
           )}

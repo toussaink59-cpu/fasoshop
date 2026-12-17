@@ -215,6 +215,7 @@ export default function CartClient({ initialUser, categories }) {
         byShop[key] = {
           key,
           shopId: item.shopId,
+          identityVerified: live?.identity_verified === true,
           shopName: live?.name || item.shopName || "Boutique partenaire",
           vendorDisplayName: live?.vendor_display_name || "",
           legalEntityType: live?.legal_entity_type || "",
@@ -466,9 +467,11 @@ export default function CartClient({ initialUser, categories }) {
                         <span style={{ color: "var(--gold-600)", display: "inline-flex" }}><StoreIcon size={24} /></span>
                         <div>
                           <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>{shop.shopName}</div>
-                          <div style={{ fontSize: "0.75rem", color: "var(--gold-600)", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}>
-                            <BadgeCheckIcon size={12} /> Vendeur vérifié
-                          </div>
+                          {shop.identityVerified && (
+                            <div style={{ fontSize: "0.75rem", color: "#2563eb", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}>
+                              <BadgeCheckIcon size={12} /> Identité vérifiée
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div style={{ textAlign: "right", fontSize: "0.85rem" }}>
@@ -497,7 +500,11 @@ export default function CartClient({ initialUser, categories }) {
                           <div className="cart-item-shop" style={{ display: "flex", alignItems: "center", gap: 6 }}>
                             <StoreIcon size={14} />
                             <span>{item.shopName}</span>
-                            <span style={{ color: "var(--gold-600)", display: "inline-flex" }}><BadgeCheckIcon size={14} /></span>
+                            {liveShops[String(item.shopId)]?.identity_verified === true && (
+                              <span style={{ color: "#2563eb", display: "inline-flex" }} title="Identité du vendeur vérifiée">
+                                <BadgeCheckIcon size={14} />
+                              </span>
+                            )}
                           </div>
                         )}
                         <div className="cart-item-price">{item.price.toLocaleString("fr-FR")} FCFA</div>

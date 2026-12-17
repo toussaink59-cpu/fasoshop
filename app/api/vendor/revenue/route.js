@@ -17,7 +17,7 @@ export async function GET(request) {
       return NextResponse.json({ error: "Trop de requêtes. Réessayez dans une minute." }, { status: 429 });
     }
 
-    const rows = await sql`SELECT id, status, mobile_money_number, mobile_money_provider FROM shops WHERE vendor_id = ${user.id}`;
+    const rows = await sql`SELECT id, status, identity_verification_status, mobile_money_number, mobile_money_provider FROM shops WHERE vendor_id = ${user.id}`;
     if (!rows[0]) return NextResponse.json({ revenue: null });
     const shopId = rows[0].id;
     const shopStatus = rows[0].status;
@@ -155,6 +155,7 @@ export async function GET(request) {
     return NextResponse.json({
       revenue: {
         shopStatus,
+        identityVerificationStatus: rows[0].identity_verification_status || "not_started",
         payoutMethodConfigured: Boolean(rows[0].mobile_money_number && rows[0].mobile_money_provider),
         sequestre: {
           amount: Number(sequestre?.amount || 0),

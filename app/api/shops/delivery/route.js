@@ -17,6 +17,7 @@ export async function GET(request) {
 
     const rows = await sql`
       SELECT s.id, s.name, s.delivery_fee, s.offers_delivery, s.offers_pickup,
+             (s.identity_verification_status = 'verified') AS identity_verified,
              CASE WHEN s.public_seller_information_acknowledged THEN u.full_name END AS vendor_display_name,
              CASE WHEN s.public_seller_information_acknowledged THEN s.legal_entity_type END AS legal_entity_type,
              CASE WHEN s.public_seller_information_acknowledged THEN s.activity_nature END AS activity_nature,

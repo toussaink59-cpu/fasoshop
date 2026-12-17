@@ -11,10 +11,11 @@ export default async function DevenirVendeurPage() {
   const [user, categories] = await Promise.all([getCurrentUser(), getCategoriesTree()]);
 
   const steps = [
-    { title: "Créez votre compte", desc: "Renseignez le nom de votre boutique, vos coordonnées et votre pièce d'identité." },
-    { title: "Vérification", desc: "Notre équipe vérifie vos informations sous peu de temps pour protéger tous les acheteurs." },
-    { title: "Publiez vos produits", desc: "Ajoutez vos produits avec photos, prix et stock, en quelques minutes." },
-    { title: "Vendez et soyez payé", desc: "Recevez vos commandes et votre part des ventes via Mobile Money, moins 8% de commission." },
+    { title: "Créez votre boutique", desc: "Renseignez le nom de votre boutique et vos informations de base. Le dépôt de votre pièce d'identité n'est pas obligatoire pour commencer." },
+    { title: "Attendez l'approbation", desc: "Notre équipe examine et approuve votre boutique avant toute publication de produit ou vente." },
+    { title: "Publiez jusqu'à 10 produits", desc: "Après approbation, ajoutez vos produits, photos, prix et stock. Vous pouvez vendre sans KYC dans la limite de 10 produits." },
+    { title: "Obtenez le badge bleu (facultatif)", desc: "Faites vérifier votre identité par Kimoxa pour afficher le badge bleu et lever la limite de produits." },
+    { title: "Vendez et soyez payé", desc: "Recevez vos commandes et le reversement de vos ventes via Mobile Money, selon les règles Kimoxa." },
   ];
 
   return (
@@ -29,7 +30,7 @@ export default async function DevenirVendeurPage() {
         </div>
 
         <div className="trust-strip">
-          <div className="trust-item"><span className="trust-icon" style={{ color: "var(--gold-600)", display: "inline-flex" }}><StoreIcon size={20} /></span> Boutiques vérifiées</div>
+          <div className="trust-item"><span className="trust-icon" style={{ color: "var(--gold-600)", display: "inline-flex" }}><StoreIcon size={20} /></span> Boutiques approuvées</div>
           <div className="trust-item"><span className="trust-icon" style={{ color: "var(--gold-600)", display: "inline-flex" }}><WalletIcon size={20} /></span> Paiement Mobile Money</div>
           <div className="trust-item"><span className="trust-icon" style={{ color: "var(--gold-600)", display: "inline-flex" }}><BarChartIcon size={20} /></span> Tableau de bord de vente</div>
           <div className="trust-item"><span className="trust-icon" style={{ color: "var(--gold-600)", display: "inline-flex" }}><PercentIcon size={20} /></span> Commission unique de 8%</div>
@@ -100,7 +101,7 @@ export default async function DevenirVendeurPage() {
               <div style={{ marginBottom: 6, color: "var(--gold-600)" }}><ShieldCheckIcon size={26} /></div>
               <div style={{ fontWeight: 700, marginBottom: 4 }}>Confiance vérifiée</div>
               <p style={{ color: "var(--ink-400)", margin: 0, fontSize: "0.9rem" }}>
-                Le badge "boutique vérifiée" rassure vos acheteurs et vous distingue des profils non contrôlés.
+                Après contrôle de votre pièce d'identité, le badge bleu confirme aux acheteurs que votre identité a été vérifiée par Kimoxa.
               </p>
             </div>
             <div>

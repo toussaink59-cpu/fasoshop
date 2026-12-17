@@ -185,7 +185,11 @@ export default function ProductDetailClient({ id, product, initialReviews, initi
             >
               <StoreIcon size={18} />
               <span style={{ fontWeight: 600 }}>{product.shop_name || "Boutique partenaire"}</span>
-              <span style={{ color: "var(--gold-600, #c9a44c)", display: "inline-flex" }}><BadgeCheckIcon size={16} /></span>
+              {product.shop_verified === true && (
+                <span style={{ color: "#2563eb", display: "inline-flex" }} title="Identité du vendeur vérifiée" aria-label="Identité du vendeur vérifiée">
+                  <BadgeCheckIcon size={16} />
+                </span>
+              )}
             </Link>
 
             {product.category_name && (

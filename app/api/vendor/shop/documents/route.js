@@ -95,12 +95,7 @@ export async function POST(request) {
         if (documentType === "activity_authorization") {
           await tx`
             UPDATE shops
-            SET status = 'pending',
-                identity_verification_status = 'pending',
-                identity_profile_submitted_at = NOW(),
-                identity_reviewed_at = NULL,
-                identity_reviewed_by = NULL,
-                identity_review_note = NULL
+            SET status = 'pending'
             WHERE id = ${shop.id}
           `;
         }
@@ -116,9 +111,7 @@ export async function POST(request) {
                 identity_profile_submitted_at = NOW(),
                 identity_reviewed_at = NULL,
                 identity_reviewed_by = NULL,
-                identity_review_note = NULL,
-                status = 'pending',
-                rejection_reason = NULL
+                identity_review_note = NULL
             WHERE id = ${shop.id}
           `;
         }
