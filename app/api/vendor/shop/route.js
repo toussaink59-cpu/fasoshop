@@ -23,11 +23,11 @@ export async function GET() {
           s.id_document_type
         ) AS id_document_type,
         COALESCE(
-          (SELECT RIGHT(COALESCE(d.document_reference, ''), 4) FROM shop_verification_documents d
+          (SELECT COALESCE(d.document_reference_last4, '') FROM shop_verification_documents d
            WHERE d.shop_id = s.id AND d.document_type = 'identity'
              AND d.status IN ('pending', 'approved')
            ORDER BY d.uploaded_at DESC LIMIT 1),
-          RIGHT(COALESCE(s.id_document_number, ''), 4)
+          COALESCE(s.id_document_number_last4, '')
         ) AS id_document_number_suffix,
         s.rejection_reason, s.verified_at, s.city,
         s.main_category_id, s.mobile_money_provider, s.delivers_own_orders,
@@ -178,7 +178,7 @@ export async function PATCH(request) {
          WHERE id = $${idx}
          RETURNING id, vendor_id, name, description, status, created_at,
            mobile_money_number, mobile_money_operator, id_document_type,
-           id_document_number, rejection_reason, verified_at, city,
+           id_document_number_last4, rejection_reason, verified_at, city,
            main_category_id, mobile_money_provider, delivers_own_orders,
            delivery_fee, offers_delivery, offers_pickup,
            legal_entity_type, activity_nature, activity_description,

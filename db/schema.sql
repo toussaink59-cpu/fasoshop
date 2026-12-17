@@ -64,7 +64,8 @@ CREATE TABLE shops (
   mobile_money_number VARCHAR,
   mobile_money_operator VARCHAR,  -- DEPRECATED : conservé pour compat, lire mobile_money_provider
   id_document_type VARCHAR,
-  id_document_number VARCHAR,
+  id_document_number TEXT,
+  id_document_number_last4 VARCHAR(4),
   rejection_reason TEXT,
   verified_at TIMESTAMP,
   city VARCHAR,
@@ -117,7 +118,8 @@ CREATE TABLE shop_verification_documents (
   document_type VARCHAR(40) NOT NULL
     CHECK (document_type IN ('identity','business_registration','tax_registration','activity_authorization','other')),
   document_subtype VARCHAR(40),
-  document_reference VARCHAR(100),
+  document_reference TEXT,
+  document_reference_last4 VARCHAR(4),
   storage_path TEXT NOT NULL UNIQUE,
   content_type VARCHAR(80) NOT NULL
     CHECK (content_type IN ('image/jpeg','image/png','image/webp','application/pdf')),
@@ -364,8 +366,10 @@ CREATE TABLE courier_payouts (
   status TEXT NOT NULL DEFAULT 'due',
   payment_reference TEXT,
   paid_at TIMESTAMP,
+  voided_at TIMESTAMP,
+  void_reason TEXT,
   created_at TIMESTAMP DEFAULT now(),
-  CONSTRAINT courier_status_check CHECK (status IN ('due','paid')) -- [M001]
+  CONSTRAINT courier_status_check CHECK (status IN ('due','paid','voided')) -- [M001]
 );
 CREATE INDEX idx_courier_status ON courier_payouts(status);
 CREATE INDEX idx_courier_order_id ON courier_payouts(order_id); -- [M001]

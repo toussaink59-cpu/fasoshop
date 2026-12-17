@@ -22,11 +22,11 @@ export async function GET(request) {
              s.id_document_type
            ) AS id_document_type,
            COALESCE(
-             (SELECT RIGHT(COALESCE(d.document_reference, ''), 4) FROM shop_verification_documents d
+             (SELECT COALESCE(d.document_reference_last4, '') FROM shop_verification_documents d
               WHERE d.shop_id = s.id AND d.document_type = 'identity'
                 AND d.status IN ('pending', 'approved')
               ORDER BY d.uploaded_at DESC LIMIT 1),
-             RIGHT(COALESCE(s.id_document_number, ''), 4)
+             COALESCE(s.id_document_number_last4, '')
            ) AS id_document_number_suffix,
            (s.id_document_url IS NOT NULL OR EXISTS (
              SELECT 1 FROM shop_verification_documents d
@@ -47,7 +47,7 @@ export async function GET(request) {
     FROM shops s
     JOIN users u ON u.id = s.vendor_id
     LEFT JOIN products p ON p.shop_id = s.id
-    GROUP BY s.id, s.name, s.status, s.id_document_type, s.id_document_number,
+    GROUP BY s.id, s.name, s.status, s.id_document_type, s.id_document_number_last4,
              s.id_document_url, s.rejection_reason, s.verified_at, s.city,
              s.legal_entity_type, s.activity_nature, s.activity_description,
              s.business_name, s.business_address, s.is_regulated_activity,

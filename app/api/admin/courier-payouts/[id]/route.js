@@ -60,6 +60,7 @@ export async function POST(request, { params }) {
         FOR UPDATE OF c
       `;
       if (!row) throw Object.assign(new Error("Payout livreur introuvable."), { code: "not_found" });
+      if (row.status === "voided") throw Object.assign(new Error("Ce versement livreur a été annulé (commande annulée)."), { code: "already_paid" });
       if (row.status !== "due") throw Object.assign(new Error("Ce payout livreur a déjà été traité."), { code: "already_paid" });
       const delivered = row.shop_id !== null
         ? row.delivery_status === "delivered"
