@@ -7220,7 +7220,9 @@ main {
    Palette : navy #0d1220 / blanc chaud #f7f5f2 / or #d4af37 / orange #e8590c
    ===================================================== */
 body { background: #f7f5f2 !important; font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif !important; }
-h1, h2, h3, h4 { font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif !important; font-weight: 800 !important; letter-spacing: -0.02em !important; color: #0d1220 !important; }
+h1, h2, h3, h4 { font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif !important; font-weight: 800 !important; letter-spacing: -0.02em !important; }
+/* Couleur par défaut, sauf si la page définit déjà une couleur en ligne (ex. titre clair sur carte sombre). */
+h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:not([style*="color"])), h4:where(:not([style*="color"])) { color: #0d1220 !important; }
 
 /* --- Header navy pro --- */
 .site-header { background: #0d1220 !important; border-bottom: 1px solid rgba(212, 175, 55, 0.25) !important; }
@@ -7527,3 +7529,27 @@ h1, h2, h3, h4 { font-family: var(--font-inter), ui-sans-serif, system-ui, sans-
   align-items: center;
   border-radius: 999px;
 }
+
+
+/* =====================================================
+   CORRECTIFS LISIBILITE (audit visuel du 17/12/2026)
+   ===================================================== */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* Bandeau de confiance de /devenir-vendeur : texte lisible (clair sur fond marine). */
+.trust-strip--seller .trust-item { color: #fff !important; font-weight: 600; }
+.trust-strip--seller .trust-icon { color: #d4af37 !important; }
+
+/* Montants des cartes analytiques : jamais coupés sur deux lignes. */
+.va-kpi-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)) !important; }
+.va-kpi .value { white-space: nowrap; font-size: clamp(1rem, 1.35vw, 1.3rem) !important; }
+
+/* Page 404 de marque */
+.not-found { max-width: 520px; margin: 0 auto; padding: 72px 20px 96px; text-align: center; }
+.not-found-code { font-family: var(--font-mono), monospace; font-size: 3.5rem; font-weight: 700; color: var(--gold-600, #a1730f); margin: 0 0 8px; }
+.not-found p { color: var(--ink-700, #4a362c); margin: 12px 0 28px; line-height: 1.5; }
+.not-found-cta { display: inline-block; background: var(--cta, #e8590c) !important; color: #fff !important; font-weight: 700; padding: 12px 24px; border-radius: 10px; text-decoration: none; }
+.not-found-cta:hover { background: var(--cta-hover, #cf4d08); }
