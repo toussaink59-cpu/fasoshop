@@ -21,6 +21,7 @@ import { useToast } from "@/lib/toast";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import VendorBottomNav from "@/app/components/VendorBottomNav";
+import useUnreadMessages from "@/app/hooks/useUnreadMessages";
 import KimoxaLogo from "@/app/components/KimoxaLogo";
 import VendorAnalytics from "@/app/components/VendorAnalytics";
 import VendorInsights from "@/app/components/VendorInsights";
@@ -64,7 +65,7 @@ export default function VendorDashboard() {
   const [flashSaleInputs, setFlashSaleInputs] = useState({});
   const [shop, setShop] = useState(null);
   const [newOrdersCount, setNewOrdersCount] = useState(0);
-  const [unreadMessages, setUnreadMessages] = useState(0);
+  const unreadMessages = useUnreadMessages();
   const [sponsorRequests, setSponsorRequests] = useState({});
   const [sponsorBusy, setSponsorBusy] = useState(null);
   const [sponsorPickerFor, setSponsorPickerFor] = useState(null);
@@ -104,14 +105,7 @@ export default function VendorDashboard() {
         .catch(() => {});
     }
     loadCockpit();
-    function loadUnread() {
-      fetch("/api/conversations/unread-count")
-        .then((r) => r.json())
-        .then((d) => setUnreadMessages(d.unread || 0));
-    }
-    loadUnread();
-    const timer = setInterval(loadUnread, 15000);
-    return () => clearInterval(timer);
+
   }, []);
 
   useEffect(() => {
