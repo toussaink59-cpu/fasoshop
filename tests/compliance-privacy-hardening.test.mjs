@@ -188,3 +188,34 @@ test("l'ouverture d'un justificatif par un admin est journalisée avant d'être 
   const served = src.indexOf("legacyDataUrl) {");
   assert.ok(audit > 0 && served > audit, "le journal doit précéder l'envoi du fichier");
 });
+
+
+test("les dépôts privés sont fermés par défaut et seule la valeur exacte true les active", async () => {
+  const { privateMediaUploadsEnabled } = await import("../lib/private-media.mjs");
+  const previous = process.env.KIMOXA_PRIVATE_MEDIA_ENABLED;
+  try {
+    delete process.env.KIMOXA_PRIVATE_MEDIA_ENABLED;
+    assert.equal(privateMediaUploadsEnabled(), false);
+    process.env.KIMOXA_PRIVATE_MEDIA_ENABLED = "false";
+    assert.equal(privateMediaUploadsEnabled(), false);
+    process.env.KIMOXA_PRIVATE_MEDIA_ENABLED = "TRUE";
+    assert.equal(privateMediaUploadsEnabled(), false);
+    process.env.KIMOXA_PRIVATE_MEDIA_ENABLED = "true";
+    assert.equal(privateMediaUploadsEnabled(), true);
+  } finally {
+    if (previous === undefined) delete process.env.KIMOXA_PRIVATE_MEDIA_ENABLED;
+    else process.env.KIMOXA_PRIVATE_MEDIA_ENABLED = previous;
+  }
+});
+
+test("les routes de dépôt privé vérifient le garde-fou avant tout envoi Blob", () => {
+  const vendorUpload = read("../app/api/vendor/shop/documents/route.js");
+  const conversationUpload = read("../app/api/conversations/[id]/upload/route.js");
+
+  for (const route of [vendorUpload, conversationUpload]) {
+    const guard = route.indexOf("if (!privateMediaUploadsEnabled())");
+    const put = route.indexOf("await put(");
+    assert.ok(guard >= 0, "chaque route privée doit vérifier le flag");
+    assert.ok(put > guard, "le garde-fou doit précéder le téléversement Blob");
+  }
+});

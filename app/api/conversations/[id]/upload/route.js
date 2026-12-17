@@ -6,6 +6,7 @@ import { sameOrigin } from "@/lib/csrf";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { inspectImage } from "@/lib/safeImage";
 import { getConversationAccess } from "@/lib/queries/conversationThread";
+import { privateMediaUploadsEnabled } from "@/lib/private-media.mjs";
 
 export async function POST(request, { params }) {
   if (!sameOrigin(request)) return Response.json({ error: "Origine non autorisée." }, { status: 403 });
@@ -22,6 +23,9 @@ export async function POST(request, { params }) {
   }
   const access = await getConversationAccess(conversationId, userId);
   if (!access) return Response.json({ error: "Accès non autorisé." }, { status: 403 });
+  if (!privateMediaUploadsEnabled()) {
+    return Response.json({ error: "Le dépôt de pièces jointes privées est temporairement désactivé." }, { status: 503 });
+  }
 
   const token = process.env.PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN;
   if (!token) {

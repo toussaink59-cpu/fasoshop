@@ -9,6 +9,7 @@ import { getCurrentUser } from "@/lib/session";
 import { sameOrigin } from "@/lib/csrf";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { inspectVerificationDocument } from "@/lib/safeImage";
+import { privateMediaUploadsEnabled } from "@/lib/private-media.mjs";
 
 const DOCUMENT_TYPES = new Set(["identity", "business_registration", "tax_registration", "activity_authorization", "other"]);
 const IDENTITY_TYPES = new Set(["cni", "passeport", "permis"]);
@@ -17,6 +18,9 @@ const PRIVATE_TOKEN = () => process.env.PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOK
 export async function GET() {
   const user = await getCurrentUser();
   if (!user || user.role !== "vendor") return NextResponse.json({ error: "Accès non autorisé." }, { status: 401 });
+  if (!privateMediaUploadsEnabled()) {
+    return NextResponse.json({ error: "Le dépôt de justificatifs privés est temporairement désactivé." }, { status: 503 });
+  }
   try {
     const rows = await sql`
       SELECT d.id, d.document_type, d.document_subtype,
