@@ -74,8 +74,6 @@ export default function VendorOrdersPage() {
     fetch("/api/vendor/shop").then((r) => r.json()).then((d) => setShopId(d.shop?.id || null));
   }, [load]);
 
-
-
   async function updateStatus(orderId, status, reason) {
     setError("");
     setUpdatingOrderId(orderId);
