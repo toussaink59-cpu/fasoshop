@@ -119,8 +119,6 @@ export default function VendorAccountPage() {
       .catch(() => setChangeRequests([]));
   }, [shop?.id]);
 
-
-
   useEffect(() => {
     fetch("/api/vendor/orders").then(async (res) => {
       if (!res.ok) return;
