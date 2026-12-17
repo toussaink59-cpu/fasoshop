@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const DOCUMENT_LABELS = {
   identity: "Pièce d'identité",
@@ -9,12 +9,23 @@ const DOCUMENT_LABELS = {
   activity_authorization: "Autorisation professionnelle",
   other: "Autre justificatif",
 };
+
 const DOCUMENT_STATUS = {
-  pending: "En attente de vérification",
-  approved: "Vérifié",
+  pending: "En cours de vérification",
+  approved: "Validé",
   rejected: "À remplacer",
   superseded: "Remplacé",
-  legacy: "Ancien dossier",
+  legacy: "Dossier précédent",
+};
+
+const IDENTITY_STATUS = {
+  not_started: "Informations à compléter",
+  pending: "En cours de vérification",
+  needs_information: "Complément demandé",
+  verified: "Profil vérifié",
+  restricted: "Vérification complémentaire",
+  rejected: "Correction demandée",
+  legacy_review: "Dossier à examiner",
 };
 
 function profileFromShop(shop = {}) {
@@ -57,15 +68,12 @@ export default function VendorComplianceProfile({ initialShop, onShopUpdated }) 
   }, [initialShop]);
 
   const identityStatus = initialShop?.identity_verification_status || "not_started";
-  const identityStatusLabel = useMemo(() => ({
-    not_started: "Informations à compléter",
-    pending: "Dossier en cours de vérification",
-    needs_information: "Informations complémentaires demandées",
-    verified: "Profil vérifié",
-    restricted: "Vérification complémentaire nécessaire",
-    rejected: "Dossier à corriger",
-    legacy_review: "Ancien dossier à examiner",
-  }[identityStatus] || "Statut à vérifier"), [identityStatus]);
+  const identityStatusLabel = IDENTITY_STATUS[identityStatus] || "Statut à vérifier";
+  const statusTone = identityStatus === "verified"
+    ? "is-success"
+    : ["rejected", "restricted", "needs_information"].includes(identityStatus)
+      ? "is-attention"
+      : "is-pending";
 
   useEffect(() => {
     let active = true;
@@ -88,6 +96,18 @@ export default function VendorComplianceProfile({ initialShop, onShopUpdated }) 
     setForm((previous) => ({ ...previous, [field]: value }));
   }
 
+  async function refreshShop() {
+    const response = await fetch("/api/vendor/shop", { cache: "no-store" });
+    const data = await response.json();
+    if (response.ok && data.shop && onShopUpdated) onShopUpdated(data.shop);
+  }
+
+  async function refreshDocuments() {
+    const response = await fetch("/api/vendor/shop/documents", { cache: "no-store" });
+    const data = await response.json();
+    if (response.ok) setDocuments(data.documents || []);
+  }
+
   async function saveProfile(event) {
     event.preventDefault();
     setError("");
@@ -101,9 +121,8 @@ export default function VendorComplianceProfile({ initialShop, onShopUpdated }) 
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Impossible d'enregistrer le profil.");
-      const refreshed = await fetch("/api/vendor/shop", { cache: "no-store" }).then((result) => result.json());
-      if (refreshed.shop && onShopUpdated) onShopUpdated(refreshed.shop);
-      setSuccess("Votre profil professionnel a été enregistré.");
+      await refreshShop();
+      setSuccess("Vos informations ont bien été enregistrées.");
     } catch (err) {
       setError(err.message || "Une erreur est survenue.");
     } finally {
@@ -115,14 +134,16 @@ export default function VendorComplianceProfile({ initialShop, onShopUpdated }) 
     event.preventDefault();
     setError("");
     setSuccess("");
+
     if (!file) {
-      setError("Sélectionnez une image à envoyer.");
+      setError("Veuillez sélectionner un fichier.");
       return;
     }
     if (documentType === "identity" && !documentNumber.trim()) {
-      setError("Le numéro de la pièce d'identité est requis.");
+      setError("Veuillez renseigner le numéro de votre pièce.");
       return;
     }
+
     setUploading(true);
     try {
       const formData = new FormData();
@@ -132,17 +153,19 @@ export default function VendorComplianceProfile({ initialShop, onShopUpdated }) 
         formData.append("identityType", identityType);
         formData.append("documentNumber", documentNumber.trim());
       }
-      const response = await fetch("/api/vendor/shop/documents", { method: "POST", body: formData });
+
+      const response = await fetch("/api/vendor/shop/documents", {
+        method: "POST",
+        body: formData,
+      });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Impossible d'envoyer le justificatif.");
+
       setFile(null);
+      setDocumentNumber("");
       if (fileInputRef.current) fileInputRef.current.value = "";
-      const documentsResponse = await fetch("/api/vendor/shop/documents", { cache: "no-store" });
-      const documentsData = await documentsResponse.json();
-      if (documentsResponse.ok) setDocuments(documentsData.documents || []);
-      const refreshedShop = await fetch("/api/vendor/shop", { cache: "no-store" }).then((result) => result.json());
-      if (refreshedShop.shop && onShopUpdated) onShopUpdated(refreshedShop.shop);
-      setSuccess("Justificatif transmis dans l'espace privé. Il reste à vérifier par Kimoxa.");
+      await Promise.all([refreshDocuments(), refreshShop()]);
+      setSuccess("Document envoyé. Il sera examiné par notre équipe.");
     } catch (err) {
       setError(err.message || "Une erreur est survenue.");
     } finally {
@@ -150,193 +173,323 @@ export default function VendorComplianceProfile({ initialShop, onShopUpdated }) 
     }
   }
 
-  const inputStyle = { width: "100%", marginTop: 5 };
-  const cardStyle = {
-    background: "var(--surface, #fff)",
-    border: "1px solid var(--border, #e5e0d8)",
-    borderRadius: 12,
-    padding: 18,
-    minWidth: 0,
-  };
+  const acceptedFormats = documentType === "identity"
+    ? "Formats acceptés : JPG, PNG ou WEBP. 5 Mo maximum."
+    : "Formats acceptés : JPG, PNG, WEBP ou PDF. 5 Mo maximum.";
 
   return (
-    <section className="vendor-setting-card" style={{ gridColumn: "1 / -1" }}>
-      <div className="vendor-setting-header">
-        <span className="vendor-setting-icon" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, borderRadius: 8, background: "var(--cream-100, #f5f0e8)", fontSize: 20 }}>♧</span>
-        <h3>Profil professionnel et justificatifs</h3>
-      </div>
-      <p className="vendor-setting-desc">
-        Ces informations permettent d'identifier votre boutique et de déterminer les justificatifs adaptés à votre situation.
-        Les informations professionnelles utiles peuvent être affichées aux acheteurs sur la vitrine et au moment de la commande.
-        Les pièces d'identité et images de justificatifs restent privées et ne sont jamais affichées publiquement.
-      </p>
-      <div style={{ ...cardStyle, marginBottom: 16 }}>
-        <strong>État du dossier : {identityStatusLabel}</strong>
-        <p className="vendor-setting-hint" style={{ marginBottom: 0 }}>
-          « Vendeur indépendant » ne signifie pas nécessairement « vendeur non professionnel ». Déclarez séparément la nature réelle de votre activité.
-        </p>
-      </div>
+    <section className="vendor-setting-card vendor-profile" aria-labelledby="vendor-profile-title">
+      <header className="vendor-profile__header">
+        <div>
+          <p className="vendor-profile__eyebrow">Espace vendeur</p>
+          <h3 id="vendor-profile-title">Profil professionnel</h3>
+          <p className="vendor-profile__intro">
+            Gérez les informations de votre activité et vos documents de vérification.
+          </p>
+        </div>
+        <span className={`vendor-profile__status ${statusTone}`} role="status">
+          {identityStatusLabel}
+        </span>
+      </header>
 
       {error && <div className="error-box" role="alert">{error}</div>}
       {success && <div className="success-box" role="status">{success}</div>}
 
-      <form onSubmit={saveProfile} style={{ display: "grid", gap: 14 }}>
-        <div className="vendor-form-row">
-          <div>
-            <label htmlFor="vendor-legal-entity">Titulaire de la boutique</label>
-            <select id="vendor-legal-entity" value={form.legalEntityType} onChange={(e) => update("legalEntityType", e.target.value)} style={inputStyle}>
-              <option value="individual">Personne physique</option>
-              <option value="company">Entreprise / personne morale</option>
-            </select>
+      <form onSubmit={saveProfile} className="vendor-profile__form">
+        <section className="vendor-profile__section" aria-labelledby="vendor-profile-business-title">
+          <div className="vendor-profile__section-heading">
+            <h4 id="vendor-profile-business-title">Informations sur votre activité</h4>
+            <p>Les informations marquées d’un astérisque sont obligatoires.</p>
           </div>
-          <div>
-            <label htmlFor="vendor-activity-nature">Nature de l'activité</label>
-            <select id="vendor-activity-nature" value={form.activityNature} onChange={(e) => update("activityNature", e.target.value)} style={inputStyle}>
-              <option value="to_review">À déterminer avec Kimoxa</option>
-              <option value="non_professional">Vente non professionnelle</option>
-              <option value="professional">Activité professionnelle</option>
-            </select>
-          </div>
-        </div>
 
-        <div>
-          <label htmlFor="vendor-activity-description">Décrivez votre activité</label>
-          <textarea id="vendor-activity-description" required minLength={10} maxLength={1500} rows={3} value={form.activityDescription} onChange={(e) => update("activityDescription", e.target.value)} placeholder="Ex. : vente de vêtements, fabrication artisanale, commerce de produits alimentaires…" style={inputStyle} />
-        </div>
-
-        <div className="vendor-form-row">
-          <div>
-            <label htmlFor="vendor-business-name">Nom commercial ou raison sociale (si applicable)</label>
-            <input id="vendor-business-name" maxLength={200} value={form.businessName} onChange={(e) => update("businessName", e.target.value)} placeholder="Nom de votre activité" style={inputStyle} />
-          </div>
-          <div>
-            <label htmlFor="vendor-business-address">Adresse ou localisation de l'activité</label>
-            <input id="vendor-business-address" required maxLength={500} value={form.businessAddress} onChange={(e) => update("businessAddress", e.target.value)} placeholder="Quartier, ville, adresse…" style={inputStyle} />
-          </div>
-        </div>
-
-        <div className="vendor-form-row">
-          <div>
-            <label htmlFor="vendor-rccm">RCCM / immatriculation (si applicable)</label>
-            <input id="vendor-rccm" maxLength={100} value={form.rccmNumber} onChange={(e) => update("rccmNumber", e.target.value)} style={inputStyle} />
-          </div>
-          <div>
-            <label htmlFor="vendor-ifu">IFU (si applicable)</label>
-            <input id="vendor-ifu" maxLength={100} value={form.ifuNumber} onChange={(e) => update("ifuNumber", e.target.value)} style={inputStyle} />
-          </div>
-        </div>
-
-        <label style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <input type="checkbox" checked={form.isRegulatedActivity} onChange={(e) => update("isRegulatedActivity", e.target.checked)} />
-          Mon activité ou certains produits nécessitent une autorisation, un agrément ou un titre professionnel.
-        </label>
-        {form.isRegulatedActivity && (
-          <>
-            <div>
-              <label htmlFor="vendor-regulated-details">Précisez l'activité ou les produits concernés</label>
-              <textarea id="vendor-regulated-details" required rows={2} maxLength={800} value={form.regulatedActivityDetails} onChange={(e) => update("regulatedActivityDetails", e.target.value)} style={inputStyle} />
-            </div>
-            <div className="vendor-form-row">
-              <div>
-                <label htmlFor="vendor-auth-type">Type d'autorisation</label>
-                <input id="vendor-auth-type" maxLength={120} value={form.professionalAuthorizationType} onChange={(e) => update("professionalAuthorizationType", e.target.value)} style={inputStyle} />
-              </div>
-              <div>
-                <label htmlFor="vendor-auth-number">Numéro d'autorisation</label>
-                <input id="vendor-auth-number" maxLength={120} value={form.professionalAuthorizationNumber} onChange={(e) => update("professionalAuthorizationNumber", e.target.value)} style={inputStyle} />
-              </div>
-            </div>
-            <div style={{ maxWidth: 320 }}>
-              <label htmlFor="vendor-auth-expiry">Date d'expiration (si applicable)</label>
-              <input id="vendor-auth-expiry" type="date" value={form.professionalAuthorizationExpiresAt} onChange={(e) => update("professionalAuthorizationExpiresAt", e.target.value)} style={inputStyle} />
-            </div>
-          </>
-        )}
-
-        <label htmlFor="vendor-public-information-ack" style={{ display: "flex", alignItems: "flex-start", gap: 10, border: "1px solid var(--border)", borderRadius: 10, padding: 12 }}>
-          <input
-            id="vendor-public-information-ack"
-            type="checkbox"
-            required
-            checked={form.publicSellerInformationAcknowledged}
-            onChange={(e) => update("publicSellerInformationAcknowledged", e.target.checked)}
-            style={{ marginTop: 4 }}
-          />
-          <span style={{ fontSize: "0.88rem" }}>
-            Je reconnais que les informations nécessaires à l'identification de ma boutique — mon nom de vendeur, le nom commercial, la nature de l'activité, la localisation et les identifiants professionnels applicables — pourront être consultées par les acheteurs sur la vitrine et au moment de la commande. Les pièces justificatives restent privées.
-          </span>
-        </label>
-
-        <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? "Enregistrement…" : "Enregistrer mon profil professionnel"}
-        </button>
-      </form>
-
-      <div style={{ borderTop: "1px solid var(--border, #e5e0d8)", margin: "22px 0" }} />
-
-      <h4 style={{ marginBottom: 6 }}>Transmettre un justificatif</h4>
-      <p className="vendor-setting-hint">
-        N'envoyez que les pièces pertinentes à votre statut ou à l'activité déclarée. Pièce d'identité : JPG, PNG ou WEBP. Justificatifs professionnels : JPG, PNG, WEBP ou PDF. 5 Mo maximum.
-      </p>
-      <form onSubmit={uploadDocument} style={{ display: "grid", gap: 12 }}>
-        <div className="vendor-form-row">
-          <div>
-            <label htmlFor="vendor-document-type">Type de justificatif</label>
-            <select id="vendor-document-type" value={documentType} onChange={(e) => setDocumentType(e.target.value)} style={inputStyle}>
-              <option value="identity">Pièce d'identité</option>
-              <option value="business_registration">Immatriculation / RCCM</option>
-              <option value="tax_registration">IFU / identification fiscale</option>
-              <option value="activity_authorization">Autorisation professionnelle</option>
-              <option value="other">Autre justificatif demandé</option>
-            </select>
-          </div>
-          {documentType === "identity" && (
-            <div>
-              <label htmlFor="vendor-identity-type">Type de pièce</label>
-              <select id="vendor-identity-type" value={identityType} onChange={(e) => setIdentityType(e.target.value)} style={inputStyle}>
-                <option value="cni">CNI</option>
-                <option value="passeport">Passeport</option>
-                <option value="permis">Permis de conduire</option>
+          <div className="vendor-profile__fields">
+            <div className="vendor-profile__field">
+              <label htmlFor="vendor-legal-entity">Titulaire de la boutique *</label>
+              <select
+                id="vendor-legal-entity"
+                required
+                value={form.legalEntityType}
+                onChange={(event) => update("legalEntityType", event.target.value)}
+              >
+                <option value="individual">Personne physique</option>
+                <option value="company">Entreprise / personne morale</option>
               </select>
             </div>
-          )}
-        </div>
-        {documentType === "identity" && (
-          <div style={{ maxWidth: 420 }}>
-            <label htmlFor="vendor-identity-number">Numéro de la pièce</label>
-            <input id="vendor-identity-number" required maxLength={100} value={documentNumber} onChange={(e) => setDocumentNumber(e.target.value)} style={inputStyle} />
+
+            <div className="vendor-profile__field">
+              <label htmlFor="vendor-activity-nature">Nature de l’activité *</label>
+              <select
+                id="vendor-activity-nature"
+                required
+                value={form.activityNature}
+                onChange={(event) => update("activityNature", event.target.value)}
+              >
+                <option value="to_review">À préciser</option>
+                <option value="non_professional">Vente non professionnelle</option>
+                <option value="professional">Activité professionnelle</option>
+              </select>
+            </div>
+
+            <div className="vendor-profile__field vendor-profile__field--full">
+              <label htmlFor="vendor-activity-description">Description de l’activité *</label>
+              <textarea
+                id="vendor-activity-description"
+                required
+                minLength={10}
+                maxLength={1500}
+                rows={3}
+                value={form.activityDescription}
+                onChange={(event) => update("activityDescription", event.target.value)}
+                placeholder="Décrivez simplement les produits ou services proposés."
+              />
+            </div>
+
+            <div className="vendor-profile__field">
+              <label htmlFor="vendor-business-name">Nom commercial ou raison sociale</label>
+              <input
+                id="vendor-business-name"
+                maxLength={200}
+                value={form.businessName}
+                onChange={(event) => update("businessName", event.target.value)}
+                placeholder="Nom de votre activité"
+              />
+            </div>
+
+            <div className="vendor-profile__field">
+              <label htmlFor="vendor-business-address">Adresse ou localisation *</label>
+              <input
+                id="vendor-business-address"
+                required
+                minLength={5}
+                maxLength={500}
+                value={form.businessAddress}
+                onChange={(event) => update("businessAddress", event.target.value)}
+                placeholder="Quartier, ville"
+              />
+            </div>
+
+            <div className="vendor-profile__field">
+              <label htmlFor="vendor-rccm">RCCM / immatriculation</label>
+              <input
+                id="vendor-rccm"
+                maxLength={100}
+                value={form.rccmNumber}
+                onChange={(event) => update("rccmNumber", event.target.value)}
+                placeholder="Numéro, si applicable"
+              />
+            </div>
+
+            <div className="vendor-profile__field">
+              <label htmlFor="vendor-ifu">IFU</label>
+              <input
+                id="vendor-ifu"
+                maxLength={100}
+                value={form.ifuNumber}
+                onChange={(event) => update("ifuNumber", event.target.value)}
+                placeholder="Numéro, si applicable"
+              />
+            </div>
           </div>
-        )}
-        <div>
-          <label htmlFor="vendor-verification-file">Fichier justificatif</label>
-          <input ref={fileInputRef} id="vendor-verification-file" type="file" accept={documentType === "identity" ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"} required onChange={(e) => setFile(e.target.files?.[0] || null)} style={inputStyle} />
-          {file && <p className="vendor-setting-hint">{file.name} · {(file.size / 1024 / 1024).toFixed(2)} Mo</p>}
-        </div>
-        <button type="submit" className="btn btn-primary" disabled={uploading || loading}>
-          {uploading ? "Envoi sécurisé…" : "Envoyer le justificatif"}
-        </button>
+
+          <div className="vendor-profile__regulated">
+            <label className="vendor-profile__toggle" htmlFor="vendor-regulated-activity">
+              <input
+                id="vendor-regulated-activity"
+                type="checkbox"
+                checked={form.isRegulatedActivity}
+                onChange={(event) => update("isRegulatedActivity", event.target.checked)}
+              />
+              <span>
+                <strong>Mon activité nécessite une autorisation</strong>
+                <small>À cocher si votre activité ou certains produits sont réglementés.</small>
+              </span>
+            </label>
+          </div>
+
+          {form.isRegulatedActivity && (
+            <div className="vendor-profile__fields vendor-profile__regulated-fields">
+              <div className="vendor-profile__field vendor-profile__field--full">
+                <label htmlFor="vendor-regulated-details">Activité ou produits concernés *</label>
+                <textarea
+                  id="vendor-regulated-details"
+                  required
+                  minLength={5}
+                  rows={2}
+                  maxLength={800}
+                  value={form.regulatedActivityDetails}
+                  onChange={(event) => update("regulatedActivityDetails", event.target.value)}
+                />
+              </div>
+              <div className="vendor-profile__field">
+                <label htmlFor="vendor-auth-type">Type d’autorisation</label>
+                <input
+                  id="vendor-auth-type"
+                  maxLength={120}
+                  value={form.professionalAuthorizationType}
+                  onChange={(event) => update("professionalAuthorizationType", event.target.value)}
+                />
+              </div>
+              <div className="vendor-profile__field">
+                <label htmlFor="vendor-auth-number">Numéro d’autorisation</label>
+                <input
+                  id="vendor-auth-number"
+                  maxLength={120}
+                  value={form.professionalAuthorizationNumber}
+                  onChange={(event) => update("professionalAuthorizationNumber", event.target.value)}
+                />
+              </div>
+              <div className="vendor-profile__field">
+                <label htmlFor="vendor-auth-expiry">Date d’expiration</label>
+                <input
+                  id="vendor-auth-expiry"
+                  type="date"
+                  value={form.professionalAuthorizationExpiresAt}
+                  onChange={(event) => update("professionalAuthorizationExpiresAt", event.target.value)}
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="vendor-profile__consent">
+            <input
+              id="vendor-public-information-ack"
+              type="checkbox"
+              required
+              checked={form.publicSellerInformationAcknowledged}
+              onChange={(event) => update("publicSellerInformationAcknowledged", event.target.checked)}
+            />
+            <label htmlFor="vendor-public-information-ack">
+              Je reconnais que mon nom de vendeur, le nom commercial, l’activité, la localisation et les identifiants professionnels applicables de ma boutique pourront être visibles par les acheteurs. Mes justificatifs ne sont pas publiés.
+            </label>
+          </div>
+
+          <div className="vendor-profile__actions">
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? "Enregistrement…" : "Enregistrer les informations"}
+            </button>
+          </div>
+        </section>
       </form>
 
-      <div style={{ marginTop: 20 }}>
-        <strong>Justificatifs transmis</strong>
-        {loading ? <p className="vendor-setting-hint">Chargement…</p> : documents.length === 0 ? (
-          <p className="vendor-setting-hint">Aucun justificatif transmis dans le nouveau registre.</p>
-        ) : (
-          <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
-            {documents.map((doc) => (
-              <div key={doc.id} style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8, border: "1px solid var(--border, #e5e0d8)", borderRadius: 8, padding: 10 }}>
-                <span>{doc.document_type === "identity" ? (doc.document_subtype === "passeport" ? "Passeport" : doc.document_subtype === "permis" ? "Permis de conduire" : "CNI") : DOCUMENT_LABELS[doc.document_type] || doc.document_type}</span>
-                <span style={{ color: "var(--ink-500, #666)", fontSize: "0.85rem" }}>
-                  {DOCUMENT_STATUS[doc.status] || doc.status} · {doc.document_reference_suffix ? `n° ••••${doc.document_reference_suffix} · ` : ""}{new Date(doc.uploaded_at).toLocaleDateString("fr-FR")}
-                </span>
+      <section className="vendor-profile__section vendor-profile__documents" aria-labelledby="vendor-profile-documents-title">
+        <div className="vendor-profile__section-heading">
+          <h4 id="vendor-profile-documents-title">Documents de vérification</h4>
+          <p>Ajoutez les documents nécessaires à la vérification de votre boutique.</p>
+        </div>
+
+        <form onSubmit={uploadDocument} className="vendor-profile__form">
+          <div className="vendor-profile__fields">
+            <div className="vendor-profile__field">
+              <label htmlFor="vendor-document-type">Type de document *</label>
+              <select
+                id="vendor-document-type"
+                value={documentType}
+                onChange={(event) => {
+                  setDocumentType(event.target.value);
+                  setFile(null);
+                  if (fileInputRef.current) fileInputRef.current.value = "";
+                }}
+              >
+                <option value="identity">Pièce d’identité</option>
+                <option value="business_registration">Immatriculation / RCCM</option>
+                <option value="tax_registration">Identification fiscale / IFU</option>
+                <option value="activity_authorization">Autorisation professionnelle</option>
+                <option value="other">Autre justificatif</option>
+              </select>
+            </div>
+
+            {documentType === "identity" && (
+              <div className="vendor-profile__field">
+                <label htmlFor="vendor-identity-type">Type de pièce *</label>
+                <select
+                  id="vendor-identity-type"
+                  value={identityType}
+                  onChange={(event) => setIdentityType(event.target.value)}
+                >
+                  <option value="cni">Carte nationale d’identité</option>
+                  <option value="passeport">Passeport</option>
+                  <option value="permis">Permis de conduire</option>
+                </select>
               </div>
-            ))}
+            )}
+
+            {documentType === "identity" && (
+              <div className="vendor-profile__field vendor-profile__field--full">
+                <label htmlFor="vendor-identity-number">Numéro de la pièce *</label>
+                <input
+                  id="vendor-identity-number"
+                  required
+                  maxLength={100}
+                  value={documentNumber}
+                  onChange={(event) => setDocumentNumber(event.target.value)}
+                  autoComplete="off"
+                />
+              </div>
+            )}
+
+            <div className="vendor-profile__field vendor-profile__field--full">
+              <label htmlFor="vendor-verification-file">Fichier justificatif *</label>
+              <input
+                ref={fileInputRef}
+                id="vendor-verification-file"
+                type="file"
+                accept={documentType === "identity" ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"}
+                required
+                onChange={(event) => setFile(event.target.files?.[0] || null)}
+              />
+              <p className="vendor-profile__field-note">{acceptedFormats}</p>
+              {file && (
+                <p className="vendor-profile__selected-file">
+                  {file.name} · {(file.size / 1024 / 1024).toFixed(2)} Mo
+                </p>
+              )}
+            </div>
           </div>
-        )}
-      </div>
-      <p className="vendor-setting-hint" style={{ marginTop: 14 }}>
-        Les pièces sont conservées dans un stockage privé lorsqu'il est configuré. Kimoxa ne les affiche pas publiquement. La transmission sera bloquée si le stockage privé n'est pas opérationnel.
-      </p>
+
+          <div className="vendor-profile__actions">
+            <button type="submit" className="btn btn-primary" disabled={uploading || loading}>
+              {uploading ? "Envoi en cours…" : "Envoyer le document"}
+            </button>
+          </div>
+        </form>
+
+        <div className="vendor-profile__history">
+          <div className="vendor-profile__history-heading">
+            <h5>Documents transmis</h5>
+            {!loading && <span>{documents.length}</span>}
+          </div>
+          {loading ? (
+            <p className="vendor-profile__empty">Chargement des documents…</p>
+          ) : documents.length === 0 ? (
+            <p className="vendor-profile__empty">Aucun document transmis pour le moment.</p>
+          ) : (
+            <ul className="vendor-profile__document-list">
+              {documents.map((doc) => (
+                <li key={doc.id} className="vendor-profile__document-item">
+                  <div>
+                    <strong>
+                      {doc.document_type === "identity"
+                        ? (doc.document_subtype === "passeport"
+                          ? "Passeport"
+                          : doc.document_subtype === "permis"
+                            ? "Permis de conduire"
+                            : "Carte nationale d’identité")
+                        : DOCUMENT_LABELS[doc.document_type] || doc.document_type}
+                    </strong>
+                    <small>
+                      {new Date(doc.uploaded_at).toLocaleDateString("fr-FR")}
+                      {doc.document_reference_suffix ? ` · ••••${doc.document_reference_suffix}` : ""}
+                    </small>
+                  </div>
+                  <span className={`vendor-profile__document-status status-${doc.status}`}>
+                    {DOCUMENT_STATUS[doc.status] || "Reçu"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
     </section>
   );
 }

@@ -10,7 +10,12 @@ on:
   push:
     branches: [main, fix/kimoxa-buyer-vendor-audit-followup]
   pull_request:
-    branches: [main, fix/kimoxa-buyer-vendor-audit-followup]
+    # Cibles des PR directes et empilées Kimoxa (#45 et #46 incluses).
+    branches:
+      - main
+      - fix/kimoxa-buyer-vendor-audit-followup
+      - feat/kimoxa-compliance-onboarding-privacy
+      - fix/kimoxa-consolidation-43-44
 
 env:
   ALLOW_TEST_HELPERS: "1"
@@ -61,7 +66,7 @@ jobs:
       - name: Test sandbox secret is runtime-only
         run: node --test tests/sandbox-auth.test.mjs
       - name: Test hardening confidentialité et justificatifs
-        run: node --test tests/compliance-privacy-hardening.test.mjs tests/seller-profile.test.mjs
+        run: node --test tests/compliance-privacy-hardening.test.mjs tests/seller-profile.test.mjs tests/pii-crypto.test.mjs
       - name: Run financial, rate-limit and preview-account unit tests
         run: node --test tests/payment-financial-guards.test.mjs tests/rate-limit-policy.test.mjs tests/preview-test-account-access.test.mjs tests/legal-document-acceptance.test.mjs tests/return-request-rules.test.mjs tests/return-payout-block.test.mjs tests/order-payment-expiration.test.mjs
       - name: Disable unavailable Microsoft apt source on hosted runner

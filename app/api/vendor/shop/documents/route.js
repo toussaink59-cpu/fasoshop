@@ -1,7 +1,8 @@
 export const runtime = "nodejs";
 
+import { encryptPii, lastFour } from "@/lib/pii-crypto.mjs";
 import { randomUUID } from "node:crypto";
-import { put } from "@vercel/blob";
+import { del, put } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import sql from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
@@ -19,7 +20,7 @@ export async function GET() {
   try {
     const rows = await sql`
       SELECT d.id, d.document_type, d.document_subtype,
-             RIGHT(COALESCE(d.document_reference, ''), 4) AS document_reference_suffix,
+             COALESCE(d.document_reference_last4, '') AS document_reference_suffix,
              d.content_type, d.size_bytes, d.status,
              d.uploaded_at, d.reviewed_at, d.review_note
       FROM shop_verification_documents d
@@ -70,65 +71,87 @@ export async function POST(request) {
     const [shop] = await sql`SELECT id FROM shops WHERE vendor_id = ${user.id} LIMIT 1`;
     if (!shop) return NextResponse.json({ error: "Boutique introuvable." }, { status: 404 });
 
+    // Préparer le numéro chiffré AVANT tout téléversement externe.
+    // En Preview comme en Production, l'absence de clé bloque donc l'opération sans Blob orphelin.
+    const encryptedDocumentNumber = documentType === "identity" ? encryptPii(documentNumber) : null;
+    const documentNumberLast4 = documentType === "identity" ? lastFour(documentNumber) : null;
     const path = `shops/${shop.id}/verification/${documentType}/${randomUUID()}.${inspection.ext}`;
-    const blob = await put(path, file, {
-      access: "private",
-      contentType: inspection.type,
-      token,
-      addRandomSuffix: false,
-      cacheControlMaxAge: 60,
-    });
 
-    const inserted = await sql.begin(async (tx) => {
-      if (documentType === "activity_authorization") {
-        await tx`
-          UPDATE shops
-          SET status = 'pending',
-              identity_verification_status = 'pending',
-              identity_profile_submitted_at = NOW(),
-              identity_reviewed_at = NULL,
-              identity_reviewed_by = NULL,
-              identity_review_note = NULL
-          WHERE id = ${shop.id}
-        `;
-      }
-      if (documentType === "identity") {
-        await tx`
-          UPDATE shop_verification_documents
-          SET status = 'superseded'
-          WHERE shop_id = ${shop.id} AND document_type = 'identity' AND status IN ('pending', 'approved')
-        `;
-        await tx`
-          UPDATE shops
-          SET identity_verification_status = 'pending',
-              identity_profile_submitted_at = NOW(),
-              identity_reviewed_at = NULL,
-              identity_reviewed_by = NULL,
-              identity_review_note = NULL,
-              status = 'pending',
-              rejection_reason = NULL
-          WHERE id = ${shop.id}
-        `;
-      }
-      const [doc] = await tx`
-        INSERT INTO shop_verification_documents
-          (shop_id, document_type, document_subtype, document_reference,
-           storage_path, content_type, size_bytes, original_filename, uploaded_by)
-        VALUES
-          (${shop.id}, ${documentType},
-           ${documentType === "identity" ? identityType : null},
-           ${documentType === "identity" ? documentNumber : null},
-           ${blob.pathname}, ${inspection.type}, ${file.size},
-           ${String(file.name || "document").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 180)}, ${user.id})
-        RETURNING id, document_type, document_subtype,
-          RIGHT(COALESCE(document_reference, ''), 4) AS document_reference_suffix,
-          content_type, size_bytes, status, uploaded_at
-      `;
-      return doc;
-    });
+    let blob = null;
+    try {
+      blob = await put(path, file, {
+        access: "private",
+        contentType: inspection.type,
+        token,
+        addRandomSuffix: false,
+        cacheControlMaxAge: 60,
+      });
 
-    return NextResponse.json({ document: inserted }, { status: 201 });
+      const inserted = await sql.begin(async (tx) => {
+        if (documentType === "activity_authorization") {
+          await tx`
+            UPDATE shops
+            SET status = 'pending',
+                identity_verification_status = 'pending',
+                identity_profile_submitted_at = NOW(),
+                identity_reviewed_at = NULL,
+                identity_reviewed_by = NULL,
+                identity_review_note = NULL
+            WHERE id = ${shop.id}
+          `;
+        }
+        if (documentType === "identity") {
+          await tx`
+            UPDATE shop_verification_documents
+            SET status = 'superseded'
+            WHERE shop_id = ${shop.id} AND document_type = 'identity' AND status IN ('pending', 'approved')
+          `;
+          await tx`
+            UPDATE shops
+            SET identity_verification_status = 'pending',
+                identity_profile_submitted_at = NOW(),
+                identity_reviewed_at = NULL,
+                identity_reviewed_by = NULL,
+                identity_review_note = NULL,
+                status = 'pending',
+                rejection_reason = NULL
+            WHERE id = ${shop.id}
+          `;
+        }
+        const [doc] = await tx`
+          INSERT INTO shop_verification_documents
+            (shop_id, document_type, document_subtype, document_reference,
+             document_reference_last4, storage_path, content_type, size_bytes, original_filename, uploaded_by)
+          VALUES
+            (${shop.id}, ${documentType},
+             ${documentType === "identity" ? identityType : null},
+             ${encryptedDocumentNumber},
+             ${documentNumberLast4},
+             ${blob.pathname}, ${inspection.type}, ${file.size},
+             ${String(file.name || "document").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 180)}, ${user.id})
+          RETURNING id, document_type, document_subtype,
+            COALESCE(document_reference_last4, '') AS document_reference_suffix,
+            content_type, size_bytes, status, uploaded_at
+        `;
+        return doc;
+      });
+
+      return NextResponse.json({ document: inserted }, { status: 201 });
+    } catch (error) {
+      if (blob?.pathname) {
+        try {
+          await del(blob.pathname, { token });
+        } catch (cleanupError) {
+          console.error("[vendor/shop/documents] Blob cleanup failed:", cleanupError?.name || "unknown");
+        }
+      }
+      throw error;
+    }
   } catch (error) {
+    if (error?.code === "pii_key_missing" || error?.code === "pii_key_invalid") {
+      console.error("[vendor/shop/documents] chiffrement indisponible:", error.code);
+      return NextResponse.json({ error: "Enregistrement des pièces temporairement indisponible." }, { status: 503 });
+    }
     console.error("[vendor/shop/documents] upload failed:", error?.message || error);
     return NextResponse.json({ error: "Impossible d'enregistrer ce justificatif." }, { status: 500 });
   }

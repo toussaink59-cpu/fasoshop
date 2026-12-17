@@ -8,13 +8,13 @@ export async function GET(request, { params }) {
   try {
     const [shop] = await sql`
       SELECT id, id_document_url, id_document_type,
-             RIGHT(COALESCE(id_document_number, ''), 4) AS document_reference_suffix
+             COALESCE(id_document_number_last4, '') AS document_reference_suffix
       FROM shops WHERE id = ${id}
     `;
     if (!shop) return Response.json({ error: "Boutique introuvable." }, { status: 404 });
 
     const rows = await sql`
-      SELECT id, document_type, document_subtype, document_reference,
+      SELECT id, document_type, document_subtype, document_reference_last4,
              storage_path, content_type, size_bytes, status, uploaded_at, reviewed_at, review_note
       FROM shop_verification_documents
       WHERE shop_id = ${id}
@@ -32,8 +32,8 @@ export async function GET(request, { params }) {
       id: document.id,
       document_type: document.document_type,
       identity_type: document.document_subtype,
-      document_reference_suffix: document.document_reference
-        ? String(document.document_reference).slice(-4)
+      document_reference_suffix: document.document_reference_last4
+        ? String(document.document_reference_last4)
         : null,
       content_type: document.content_type,
       size_bytes: document.size_bytes,

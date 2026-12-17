@@ -349,6 +349,22 @@ try {
     throw new Error("Table des justificatifs privés absente après préparation E2E.");
   }
 
+  // 055 (4 derniers caractères du numéro de pièce) et 056 (statut 'voided' des
+  // versements coursier) : idempotentes, limitées à la branche CI par la garde ci-dessus.
+  for (const file of ["055_identity_number_last4_encryption.sql", "056_courier_payout_voided_status.sql"]) {
+    await db.begin(async (tx) => {
+      const applied = await tx.unsafe("SELECT filename FROM schema_migrations WHERE filename = $1", [file]);
+      if (applied.length === 0) {
+        const migrationSql = fs.readFileSync(new URL("../migrations/" + file, import.meta.url), "utf8");
+        await tx.unsafe(migrationSql);
+        await tx.unsafe("INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT (filename) DO NOTHING", [file]);
+        console.log("[e2e-db] Migration appliquée :", file);
+      } else {
+        console.log("[e2e-db] Migration déjà enregistrée :", file);
+      }
+    });
+  }
+
   const handoverColumns = await db.unsafe(
     "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'shop_commission_ledger' AND column_name IN ('handover_notified_at', 'auto_release_at', 'issue_reported_at')"
   );
