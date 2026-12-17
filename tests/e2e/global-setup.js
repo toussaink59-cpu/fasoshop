@@ -1,6 +1,7 @@
 import postgres from "postgres";
+import { warmUpServer } from "./warmup.js";
 
-export default async function globalSetup() {
+export default async function globalSetup(config) {
   const url = process.env.E2E_DATABASE_URL || process.env.DATABASE_URL;
   if (!url) {
     console.warn("[global-setup] DATABASE_URL absente, skip");
@@ -167,4 +168,8 @@ export default async function globalSetup() {
       await sql.end();
     } catch {}
   }
+
+  // Une fois la base prête, compiler les routes avant le premier test (voir warmup.js).
+  await warmUpServer(config?.projects?.[0]?.use?.baseURL || "http://localhost:3001")
+    .catch((error) => console.warn("[warmup] ignoré :", error?.message));
 }
