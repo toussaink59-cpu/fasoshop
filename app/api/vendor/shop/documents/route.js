@@ -10,10 +10,10 @@ import { sameOrigin } from "@/lib/csrf";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { inspectVerificationDocument } from "@/lib/safeImage";
 import { privateMediaUploadsEnabled } from "@/lib/private-media.mjs";
+import { privateDocumentsWriteToken, PRIVATE_DOCUMENTS_PATH_PREFIX } from "@/lib/private-documents-storage.mjs";
 
 const DOCUMENT_TYPES = new Set(["identity", "business_registration", "tax_registration", "activity_authorization", "other"]);
 const IDENTITY_TYPES = new Set(["cni", "passeport", "permis"]);
-const PRIVATE_TOKEN = () => process.env.PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN;
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -46,7 +46,7 @@ export async function POST(request) {
   const allowed = await rateLimit(`vendor-documents:${user.id}:${clientKey(request)}`, { limit: 6, windowMs: 60_000 });
   if (!allowed) return NextResponse.json({ error: "Trop de justificatifs envoyés. Réessayez dans une minute." }, { status: 429 });
 
-  const token = PRIVATE_TOKEN();
+  const token = privateDocumentsWriteToken();
   if (!token) {
     return NextResponse.json({
       error: "Le stockage privé des justificatifs n'est pas encore configuré. Aucun document n'a été envoyé."
@@ -79,7 +79,7 @@ export async function POST(request) {
     // En Preview comme en Production, l'absence de clé bloque donc l'opération sans Blob orphelin.
     const encryptedDocumentNumber = documentType === "identity" ? encryptPii(documentNumber) : null;
     const documentNumberLast4 = documentType === "identity" ? lastFour(documentNumber) : null;
-    const path = `shops/${shop.id}/verification/${documentType}/${randomUUID()}.${inspection.ext}`;
+    const path = `${PRIVATE_DOCUMENTS_PATH_PREFIX}shops/${shop.id}/verification/${documentType}/${randomUUID()}.${inspection.ext}`;
 
     let blob = null;
     try {
