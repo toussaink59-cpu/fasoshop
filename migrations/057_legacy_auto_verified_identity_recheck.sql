@@ -11,8 +11,10 @@
 --
 -- Idempotente : seules les boutiques encore marquées verified sans preuve
 -- d'examen nominatif sont reclassées.
-
-BEGIN;
+--
+-- La transaction est gérée par db/migrate.js (une transaction par migration).
+-- Ne pas ajouter BEGIN/COMMIT ici : le runner inscrit aussi la migration dans
+-- schema_migrations avant de valider cette même transaction.
 
 WITH legacy_auto_verified AS (
   SELECT s.id
@@ -56,5 +58,3 @@ SET status = 'pending',
 WHERE d.shop_id IN (SELECT id FROM reset_shops)
   AND d.document_type = 'identity'
   AND d.status = 'approved';
-
-COMMIT;
