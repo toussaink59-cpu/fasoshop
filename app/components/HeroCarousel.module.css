@@ -106,7 +106,7 @@
 .verified { color: #2563eb; flex-shrink: 0; }
 
 .rating { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
-.star { color: var(--gold-500, #d4af37); }
+.star { color: var(--gold-500, var(--gold)); }
 .reviews { font-weight: 400; opacity: 0.75; }
 
 .priceRow {
@@ -121,7 +121,7 @@
   font-family: var(--font-mono), ui-monospace, monospace;
   font-weight: 800;
   font-size: 1rem;
-  color: #e8590c;
+  color: var(--cta);
 }
 
 .priceOld {
@@ -133,7 +133,7 @@
 .cta {
   align-self: flex-start;
   margin-top: 4px;
-  background: #0d1220;
+  background: var(--surface-dark);
   color: #fff;
   font-size: 0.72rem;
   font-weight: 700;
@@ -143,7 +143,7 @@
   transition: background 0.15s ease, color 0.15s ease;
 }
 
-.cta:hover { background: #d4af37; color: #0d1220; }
+.cta:hover { background: var(--gold); color: var(--surface-dark); }
 
 .visual {
   flex: 0.9;
@@ -239,13 +239,13 @@
   transition: width 0.2s ease, background 0.2s ease;
 }
 
-.dotActive::before { width: 18px; background: #e8590c; }
+.dotActive::before { width: 18px; background: var(--cta); }
 
 /* Focus visible au clavier sur tous les contrôles interactifs. */
 .cta:focus-visible,
 .arrow:focus-visible,
 .dot:focus-visible {
-  outline: 2px solid #0d1220;
+  outline: 2px solid var(--surface-dark);
   outline-offset: 2px;
 }
 
