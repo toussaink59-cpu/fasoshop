@@ -7940,6 +7940,8 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
     flex-direction: column;
     gap: 8px;
   }
+}
+
 /* =====================================================
    CORRECTIFS LISIBILITE (audit visuel du 17/12/2026)
    ===================================================== */
