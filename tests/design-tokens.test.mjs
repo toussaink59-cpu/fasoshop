@@ -34,3 +34,8 @@ test("tokens.css définit les valeurs de marque", () => {
     assert.match(tokens, new RegExp(name + "\\s*:\\s*" + value, "i"));
   }
 });
+
+test("cliquet : le nombre de !important de globals.css ne peut que baisser", () => {
+  const count = (strip(fs.readFileSync("app/globals.css", "utf8")).match(/!important/g) || []).length;
+  assert.ok(count <= 546, `${count} !important (plafond 546) : ne pas en ajouter, corriger la règle d'origine`);
+});

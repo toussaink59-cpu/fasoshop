@@ -3587,7 +3587,7 @@ footer, .site-footer { padding: 16px 14px; font-size: 0.8rem; }
   color: var(--ink-700, #4a3f38);
 }
 /* Prix en géant sur la fiche produit */
-.content .price-display { font-size: 1.6rem !important; font-weight: 900 !important; }
+.content .price-display { font-size: 1.6rem; font-weight: 900; }
 /* ===== FICHE PRODUIT PRO : 2 colonnes PC, galerie interactive ===== */
 .pdp-back { display: inline-block; font-size: 0.85rem; color: var(--gold-600); margin: 8px 0; }
 .pdp-main {
@@ -4167,11 +4167,11 @@ footer, .site-footer { padding: 16px 14px; font-size: 0.8rem; }
 }
 /* ===== FIX : champ Ville écrasé par le bouton ===== */
 .vendor-setting-card form[style*="flex"] .btn {
-  width: auto !important;
+  width: auto;
   flex-shrink: 0;
 }
 .vendor-setting-card form[style*="flex"] input {
-  flex: 1 !important;
+  flex: 1;
   min-width: 0;
 }
 /* ===== PAGE MON COMPTE ===== */
@@ -6808,10 +6808,10 @@ a.side-menu-link:hover::after {
 
 /* --- 4. Trois colonnes de liens égales, titres sur UNE ligne --- */
 .footer-cols.temu-footer-cols {
-  display: grid !important;
-  grid-template-columns: repeat(3, 1fr) !important;
-  gap: 20px !important;
-  padding: 0 !important;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  padding: 0;
 }
 .site-footer-col {
   display: flex !important;
@@ -7208,8 +7208,8 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
 
 /* --- Header navy pro --- */
 .site-header { background: var(--surface-dark) !important; border-bottom: 1px solid rgba(212, 175, 55, 0.25) !important; }
-.site-header-logo svg, .site-header-logo svg * { fill: var(--gold) !important; stroke: var(--gold) !important; }
-.site-header-logo span, .site-header-logo div { color: var(--gold) !important; }
+.site-header-logo svg, .site-header-logo svg * { fill: var(--gold); stroke: var(--gold); }
+.site-header-logo span, .site-header-logo div { color: var(--gold); }
 .btn-header-link {
   background: transparent !important;
   color: #fff !important;
@@ -7271,7 +7271,7 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
   color: var(--surface-dark) !important;
 }
 .shop-card-condition { background: #f0ece5 !important; color: #5a5148 !important; }
-.shop-card [class*="price"]:not([class*="old"]):not([class*="was"]) { color: var(--cta) !important; font-weight: 800 !important; }
+.shop-card [class*="price"]:not([class*="old"]):not([class*="was"]) { color: var(--cta); font-weight: 800; }
 /* Le style du bouton "Ajouter au panier" des cartes est désormais hérité de
    la règle canonique .btn-primary (L.232) - correctif PC-3, plus de doublon
    ici pour éviter toute nouvelle divergence future. */
@@ -7306,16 +7306,16 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
 
 /* 3) Bandeau confiance : NAVY + or */
 .trust-strip-wrap {
-  background: var(--surface-dark) !important;
-  border-radius: 14px !important;
-  padding: 14px !important;
+  background: var(--surface-dark);
+  border-radius: 14px;
+  padding: 14px;
 }
 .trust-item {
   background: #121828 !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 .trust-item-title { color: #fff !important; }
-.trust-item-desc { color: rgba(255, 255, 255, 0.68) !important; }
+.trust-item-desc { color: rgba(255, 255, 255, 0.68); }
 .trust-item-icon {
   background: rgba(212, 175, 55, 0.15) !important;
   color: var(--gold) !important;
@@ -7461,10 +7461,10 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
 .shop-card-badges .badge-discount,
 .shop-card-badges .shop-card-badge-sponsored,
 .shop-card-badges .shop-card-badge-new {
-  position: static !important;
-  inset: auto !important;
-  margin: 0 !important;
-  transform: none !important;
+  position: static;
+  inset: auto;
+  margin: 0;
+  transform: none;
   flex: 0 0 auto;
   white-space: nowrap;
 }
@@ -7713,7 +7713,7 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
 .vendor-profile .vendor-profile__toggle input[type="checkbox"],
 .vendor-profile .vendor-profile__consent input[type="checkbox"] {
   display: block;
-  width: 18px !important;
+  width: 18px;
   min-width: 18px;
   height: 18px;
   margin: 2px 0 0;
@@ -7933,7 +7933,7 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
 }
 
 /* Bandeau de confiance de /devenir-vendeur : texte lisible (clair sur fond marine). */
-.trust-strip--seller .trust-item { color: #fff !important; font-weight: 600; }
+.trust-strip--seller .trust-item { color: #fff; font-weight: 600; }
 .trust-strip--seller .trust-icon { color: var(--gold) !important; }
 
 /* Montants des cartes analytiques : jamais coupés sur deux lignes. */
