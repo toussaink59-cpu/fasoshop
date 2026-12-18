@@ -29,7 +29,7 @@ export default async function DevenirVendeurPage() {
           <p>Rejoignez les boutiques qui vendent déjà partout au Burkina Faso, sans frais d'inscription.</p>
         </div>
 
-        <div className="trust-strip">
+        <div className="trust-strip trust-strip--seller">
           <div className="trust-item"><span className="trust-icon" style={{ color: "var(--gold-600)", display: "inline-flex" }}><StoreIcon size={20} /></span> Boutiques approuvées</div>
           <div className="trust-item"><span className="trust-icon" style={{ color: "var(--gold-600)", display: "inline-flex" }}><WalletIcon size={20} /></span> Paiement Mobile Money</div>
           <div className="trust-item"><span className="trust-icon" style={{ color: "var(--gold-600)", display: "inline-flex" }}><BarChartIcon size={20} /></span> Tableau de bord de vente</div>

@@ -264,6 +264,7 @@ export default function VendorAccountPage() {
 
   return (
     <div className="shell">
+      <h1 className="sr-only">Mon compte vendeur</h1>
       <div className="topbar">
         <div className="brand">
           <ShoppingCartIcon size={20} style={{ marginRight: 6, verticalAlign: "middle" }} />

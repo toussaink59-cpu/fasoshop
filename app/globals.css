@@ -7220,7 +7220,9 @@ main {
    Palette : navy #0d1220 / blanc chaud #f7f5f2 / or #d4af37 / orange #e8590c
    ===================================================== */
 body { background: #f7f5f2 !important; font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif !important; }
-h1, h2, h3, h4 { font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif !important; font-weight: 800 !important; letter-spacing: -0.02em !important; color: #0d1220 !important; }
+h1, h2, h3, h4 { font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif !important; font-weight: 800 !important; letter-spacing: -0.02em !important; }
+/* Couleur par défaut, sauf si la page définit déjà une couleur en ligne (ex. titre clair sur carte sombre). */
+h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:not([style*="color"])), h4:where(:not([style*="color"])) { color: #0d1220 !important; }
 
 /* --- Header navy pro --- */
 .site-header { background: #0d1220 !important; border-bottom: 1px solid rgba(212, 175, 55, 0.25) !important; }
@@ -7938,4 +7940,74 @@ h1, h2, h3, h4 { font-family: var(--font-inter), ui-sans-serif, system-ui, sans-
     flex-direction: column;
     gap: 8px;
   }
+/* =====================================================
+   CORRECTIFS LISIBILITE (audit visuel du 17/12/2026)
+   ===================================================== */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* Bandeau de confiance de /devenir-vendeur : texte lisible (clair sur fond marine). */
+.trust-strip--seller .trust-item { color: #fff !important; font-weight: 600; }
+.trust-strip--seller .trust-icon { color: #d4af37 !important; }
+
+/* Montants des cartes analytiques : jamais coupés sur deux lignes. */
+.va-kpi-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)) !important; }
+.va-kpi .value { white-space: nowrap; font-size: clamp(1rem, 1.35vw, 1.3rem) !important; }
+
+/* Page 404 de marque */
+.not-found { max-width: 520px; margin: 0 auto; padding: 72px 20px 96px; text-align: center; }
+.not-found-code { font-family: var(--font-mono), monospace; font-size: 3.5rem; font-weight: 700; color: var(--gold-600, #a1730f); margin: 0 0 8px; }
+.not-found p { color: var(--ink-700, #4a362c); margin: 12px 0 28px; line-height: 1.5; }
+.not-found-cta { display: inline-block; background: var(--cta, #e8590c) !important; color: #fff !important; font-weight: 700; padding: 12px 24px; border-radius: 10px; text-decoration: none; }
+.not-found-cta:hover { background: var(--cta-hover, #cf4d08); }
+
+/* =====================================================
+   COHERENCE DE MISE EN PAGE (audit visuel, etape 2)
+   ===================================================== */
+
+/* Le gabarit .shell espace tous ses enfants de 8px (règle générale conservée).
+   En-tête, pied de page, bandeaux et menus doivent rester collés aux bords :
+   sinon un liseré apparaît au-dessus de l'en-tête et sous le pied de page,
+   et le fond du menu latéral ne couvre pas toute la hauteur. */
+.shell > .site-header,
+.shell > .topbar,
+.shell > .woven-strip,
+.shell > .site-footer,
+.shell > footer,
+.shell > .bottom-nav,
+.shell > .side-menu,
+.shell > .side-menu-overlay {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* La réserve de 80px sous le contenu sert uniquement à la barre de navigation
+   mobile (fixe) : inutile sur ordinateur, où elle laissait une bande sous le pied de page. */
+.shell { padding-bottom: 0; }
+@media (max-width: 767px) {
+  .shell { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+}
+
+/* Carrousel d'accueil : même largeur de contenu que les sections (1080px). */
+.shell > section[class*="hero"] {
+  width: min(1080px, calc(100% - 32px));
+  margin: 12px auto 14px;
+}
+
+/* Grille du catalogue : 6 colonnes dès que le conteneur atteint 1080px,
+   comme le rail « Nouveautés » juste au-dessus (6 cartes visibles). */
+@media (min-width: 1160px) {
+  .temu-shop-grid { grid-template-columns: repeat(6, 1fr); gap: 14px; }
+}
+
+/* Lien « Voir tout » des tableaux de bord : couleur de la charte, plus de bleu hors palette. */
+.va-seeall { color: var(--gold-600, #a1730f); }
+.va-seeall:hover { color: var(--ink-900, #241712); }
+
+/* Bandeau de confiance de l'accueil : même largeur de contenu que le carrousel et le catalogue. */
+.shell > .trust-strip-wrap {
+  width: min(1080px, calc(100% - 32px));
+  margin: 0 auto;
 }

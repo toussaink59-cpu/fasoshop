@@ -92,7 +92,7 @@ export async function GET(request) {
         `;
 
     const [avgBasket] = await sql`
-      SELECT COALESCE(AVG(total), 0)::float AS avg
+      SELECT COALESCE(ROUND(AVG(total)), 0)::float AS avg
       FROM orders o
       WHERE ${sql.unsafe(RECOGNIZED_ORDER_REVENUE_SQL)}
         AND COALESCE(o.sequestre_at, o.created_at) >= CURRENT_DATE - INTERVAL '29 days'
