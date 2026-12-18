@@ -10,7 +10,7 @@ test("les titres ne forcent plus leur couleur par-dessus un style en ligne", () 
 });
 
 test("bandeau vendeur lisible, 404 de marque, h1 présents, panier moyen arrondi", () => {
-  assert.match(css, /\.trust-strip--seller \.trust-item \{ color: #fff !important/);
+  assert.match(css, /\.trust-strip--seller \.trust-item \{ color: #fff;/);
   assert.match(fs.readFileSync("app/devenir-vendeur/page.js", "utf8"), /trust-strip trust-strip--seller/);
   assert.ok(fs.existsSync("app/not-found.js"));
   assert.match(fs.readFileSync("app/not-found.js", "utf8"), /Page introuvable/);

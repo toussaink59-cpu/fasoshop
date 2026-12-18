@@ -394,7 +394,7 @@ a.kpi { text-decoration: none; color: inherit; display: block; }
   display: inline-flex; align-items: center; justify-content: center;
   color: #fff; font-weight: 800; font-size: 0.8rem;
 }
-.medal--1 { background: linear-gradient(135deg, #f5d76e, #d4af37); }
+.medal--1 { background: linear-gradient(135deg, #f5d76e, var(--gold)); }
 .medal--2 { background: linear-gradient(135deg, #d7dce2, #9aa3ad); }
 .medal--3 { background: linear-gradient(135deg, #e0a878, #b06f3b); }
 .medal--n { background: var(--sand-300); color: var(--text-muted); }

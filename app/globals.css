@@ -1,19 +1,6 @@
 :root {
-  --ink-900: #241712;
-  --ink-700: #4a362c;
-  --ink-400: #7d6a5f;
-  --sand-50: #fcfaf6;
-  --sand-100: #f3ede2;
-  --gold-500: #c08a1e;
-  --gold-600: #a1730f;
-  --bissap-600: #9e2b3e;
-  --bissap-100: #f6e3e6;
-  --millet-600: #3f6b3f;
-  --millet-100: #e5ede2;
-  --border: #e5ddcd;
-  --radius: 10px;
-  --font-display: var(--font-fraunces), serif;
-  --font-body: var(--font-work-sans), sans-serif;
+  /* Seule variable conservée ici : sa valeur dépend de l'ordre de chargement avec next/font (voir layout.js).
+     Toutes les autres variables sont définies dans tokens.css (source unique). */
   --font-mono: var(--font-ibm-plex-mono), monospace;
 }
 
@@ -230,15 +217,15 @@ input:focus, select:focus, button:focus-visible {
    fichier, ce qui donnait une couleur différente selon la page.
    Audit KIMOXA - correctif PC-3. */
 .btn-primary {
-  background: #0d1220;
+  background: var(--surface-dark);
   color: #fff;
   border-radius: 8px;
   font-weight: 700;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #d4af37;
-  color: #0d1220;
+  background: var(--gold);
+  color: var(--surface-dark);
 }
 
 .btn-danger {
@@ -521,7 +508,7 @@ tbody tr:hover {
 
 .status-pending { background: var(--sand-100); color: var(--ink-700); }
 .status-paid { background: var(--millet-100); color: var(--millet-600); }
-.status-shipped { background: #e2ecf5; color: #2b587e; }
+.status-shipped { background: #e2ecf5; color: var(--info); }
 .status-delivered { background: var(--millet-100); color: var(--millet-600); }
 .payment-options {
   display: flex;
@@ -1461,11 +1448,6 @@ tbody tr:hover {
    À€ coller à la fin de app/globals.css
    ============================================ */
 
-:root {
-  --orange-500: #e8720c;
-  --orange-600: #c25e08;
-  --orange-100: #fdead9;
-}
 
 /* .btn-primary : couleur désormais centralisée L.227 (Audit KIMOXA - PC-3).
    .btn-hero reste un composant distinct (bannière hero), inchangé. */
@@ -3376,7 +3358,7 @@ tbody tr:hover {
 .pill-bar-head { text-align: center; margin-bottom: 14px; padding: 0 16px; }
 .pill-bar-tag {
   display: inline-block;
-  color: var(--gold-600, #e8590c);
+  color: var(--gold-600, var(--cta));
   font-size: .8rem;
   font-weight: 600;
   font-style: italic;
@@ -3605,7 +3587,7 @@ footer, .site-footer { padding: 16px 14px; font-size: 0.8rem; }
   color: var(--ink-700, #4a3f38);
 }
 /* Prix en géant sur la fiche produit */
-.content .price-display { font-size: 1.6rem !important; font-weight: 900 !important; }
+.content .price-display { font-size: 1.6rem; font-weight: 900; }
 /* ===== FICHE PRODUIT PRO : 2 colonnes PC, galerie interactive ===== */
 .pdp-back { display: inline-block; font-size: 0.85rem; color: var(--gold-600); margin: 8px 0; }
 .pdp-main {
@@ -4185,11 +4167,11 @@ footer, .site-footer { padding: 16px 14px; font-size: 0.8rem; }
 }
 /* ===== FIX : champ Ville écrasé par le bouton ===== */
 .vendor-setting-card form[style*="flex"] .btn {
-  width: auto !important;
+  width: auto;
   flex-shrink: 0;
 }
 .vendor-setting-card form[style*="flex"] input {
-  flex: 1 !important;
+  flex: 1;
   min-width: 0;
 }
 /* ===== PAGE MON COMPTE ===== */
@@ -4658,7 +4640,7 @@ footer, .site-footer { padding: 16px 14px; font-size: 0.8rem; }
 .kimoxa-logo-text { display: flex; flex-direction: column; line-height: 1.15; }
 .kimoxa-wordmark { font-weight: 800; letter-spacing: 0.14em; font-size: 1.05rem; color: #0F172A; }
 .kimoxa-wordmark.is-light { color: #FFFFFF; }
-.kimoxa-tagline { font-size: 0.58rem; letter-spacing: 0.16em; text-transform: uppercase; color: #D4AF37; }
+.kimoxa-tagline { font-size: 0.58rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); }
 /* Statuts admin manquants */
 .status-pending { background: #fef3c7; color: #92400e; }
 .status-paid { background: #e0e7ff; color: #3730a3; }
@@ -6826,10 +6808,10 @@ a.side-menu-link:hover::after {
 
 /* --- 4. Trois colonnes de liens égales, titres sur UNE ligne --- */
 .footer-cols.temu-footer-cols {
-  display: grid !important;
-  grid-template-columns: repeat(3, 1fr) !important;
-  gap: 20px !important;
-  padding: 0 !important;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  padding: 0;
 }
 .site-footer-col {
   display: flex !important;
@@ -7217,17 +7199,17 @@ main {
 
 /* =====================================================
    RE-SKIN PRO MARKETPLACE (structure ancienne conservee)
-   Palette : navy #0d1220 / blanc chaud #f7f5f2 / or #d4af37 / orange #e8590c
+   Palette : navy var(--surface-dark) / blanc chaud var(--surface) / or var(--gold) / orange var(--cta)
    ===================================================== */
-body { background: #f7f5f2 !important; font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif !important; }
+body { background: var(--surface) !important; font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif !important; }
 h1, h2, h3, h4 { font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif !important; font-weight: 800 !important; letter-spacing: -0.02em !important; }
 /* Couleur par défaut, sauf si la page définit déjà une couleur en ligne (ex. titre clair sur carte sombre). */
-h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:not([style*="color"])), h4:where(:not([style*="color"])) { color: #0d1220 !important; }
+h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:not([style*="color"])), h4:where(:not([style*="color"])) { color: var(--surface-dark) !important; }
 
 /* --- Header navy pro --- */
-.site-header { background: #0d1220 !important; border-bottom: 1px solid rgba(212, 175, 55, 0.25) !important; }
-.site-header-logo svg, .site-header-logo svg * { fill: #d4af37 !important; stroke: #d4af37 !important; }
-.site-header-logo span, .site-header-logo div { color: #d4af37 !important; }
+.site-header { background: var(--surface-dark) !important; border-bottom: 1px solid rgba(212, 175, 55, 0.25) !important; }
+.site-header-logo svg, .site-header-logo svg * { fill: var(--gold); stroke: var(--gold); }
+.site-header-logo span, .site-header-logo div { color: var(--gold); }
 .btn-header-link {
   background: transparent !important;
   color: #fff !important;
@@ -7236,22 +7218,22 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
   padding: 8px 16px !important;
   font-weight: 600 !important;
 }
-.btn-header-link:hover { color: #d4af37 !important; border-color: #d4af37 !important; }
+.btn-header-link:hover { color: var(--gold) !important; border-color: var(--gold) !important; }
 .site-header-icon-btn { color: #fff !important; background: rgba(255, 255, 255, 0.08) !important; border-radius: 10px !important; }
-.site-header-icon-btn:hover { color: #d4af37 !important; }
-.site-header-badge { background: #d4af37 !important; color: #0d1220 !important; }
+.site-header-icon-btn:hover { color: var(--gold) !important; }
+.site-header-badge { background: var(--gold) !important; color: var(--surface-dark) !important; }
 .search-bar-standalone {
   background: #fff !important;
   border: none !important;
   border-radius: 999px !important;
   height: 40px !important;
 }
-.search-bar-standalone input { background: transparent !important; color: #0d1220 !important; }
+.search-bar-standalone input { background: transparent !important; color: var(--surface-dark) !important; }
 
 /* --- Trust strip pro --- */
 .trust-item { background: #fff !important; border: 1px solid #e7e3da !important; border-radius: 12px !important; }
 .trust-item-icon { background: #f7ecd2 !important; color: #a1730f !important; }
-.trust-item-title { color: #0d1220 !important; font-family: var(--font-inter), sans-serif !important; }
+.trust-item-title { color: var(--surface-dark) !important; font-family: var(--font-inter), sans-serif !important; }
 
 /* --- Cartes produits pro : plus grandes, epurees ---
    Audit KIMOXA - correctif R-1 : un `min-width: 210px` non scoppé était
@@ -7286,16 +7268,16 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
   font-family: var(--font-inter), sans-serif !important;
   font-size: 13px !important;
   font-weight: 600 !important;
-  color: #0d1220 !important;
+  color: var(--surface-dark) !important;
 }
 .shop-card-condition { background: #f0ece5 !important; color: #5a5148 !important; }
-.shop-card [class*="price"]:not([class*="old"]):not([class*="was"]) { color: #e8590c !important; font-weight: 800 !important; }
+.shop-card [class*="price"]:not([class*="old"]):not([class*="was"]) { color: var(--cta); font-weight: 800; }
 /* Le style du bouton "Ajouter au panier" des cartes est désormais hérité de
    la règle canonique .btn-primary (L.232) - correctif PC-3, plus de doublon
    ici pour éviter toute nouvelle divergence future. */
 
 /* --- Hero CTA or pro --- */
-[class*="cta"] { background: #d4af37 !important; color: #241712 !important; font-weight: 800 !important; border-radius: 9px !important; }
+[class*="cta"] { background: var(--gold) !important; color: #241712 !important; font-weight: 800 !important; border-radius: 9px !important; }
 [class*="cta"]:hover { background: #e3c34f !important; }
 
 
@@ -7308,13 +7290,13 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
 .pill-bar-head {
   background: #fff !important;
   border: 1px solid #e2ddd2 !important;
-  color: #0d1220 !important;
+  color: var(--surface-dark) !important;
   font-weight: 600 !important;
 }
 .pill-bar-head.active, .pill-bar-head[class*="active"], .pill-bar-head[class*="selected"] {
-  background: #0d1220 !important;
+  background: var(--surface-dark) !important;
   color: #fff !important;
-  border-color: #0d1220 !important;
+  border-color: var(--surface-dark) !important;
 }
 
 /* 2) Hero carrousel : CREME chaud */
@@ -7324,32 +7306,32 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
 
 /* 3) Bandeau confiance : NAVY + or */
 .trust-strip-wrap {
-  background: #0d1220 !important;
-  border-radius: 14px !important;
-  padding: 14px !important;
+  background: var(--surface-dark);
+  border-radius: 14px;
+  padding: 14px;
 }
 .trust-item {
   background: #121828 !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 .trust-item-title { color: #fff !important; }
-.trust-item-desc { color: rgba(255, 255, 255, 0.68) !important; }
+.trust-item-desc { color: rgba(255, 255, 255, 0.68); }
 .trust-item-icon {
   background: rgba(212, 175, 55, 0.15) !important;
-  color: #d4af37 !important;
+  color: var(--gold) !important;
 }
 
 
 /* === MOBILE PRO : active navy + bottom nav navy === */
-.pill-bar:first-child { background: #0d1220 !important; color: #fff !important; }
+.pill-bar:first-child { background: var(--surface-dark) !important; color: #fff !important; }
 
 .bottom-nav {
-  background: #0d1220 !important;
+  background: var(--surface-dark) !important;
   border-top: 1px solid rgba(212, 175, 55, 0.25) !important;
 }
 .bottom-nav-item { color: rgba(255, 255, 255, 0.65) !important; }
-.bottom-nav-item.is-active { color: #d4af37 !important; }
-.bottom-nav-badge { background: #d4af37 !important; color: #0d1220 !important; }
+.bottom-nav-item.is-active { color: var(--gold) !important; }
+.bottom-nav-badge { background: var(--gold) !important; color: var(--surface-dark) !important; }
 
 
 /* === FIX PILLS : active navy + bottom navy === */
@@ -7357,21 +7339,21 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
 .pill {
   background: #fff !important;
   border: 1px solid #e2ddd2 !important;
-  color: #0d1220 !important;
+  color: var(--surface-dark) !important;
   font-weight: 600 !important;
 }
 .pill.is-active, .pill[class*="active"] {
-  background: #0d1220 !important;
+  background: var(--surface-dark) !important;
   color: #fff !important;
-  border-color: #0d1220 !important;
+  border-color: var(--surface-dark) !important;
 }
 .bottom-nav {
-  background: #0d1220 !important;
+  background: var(--surface-dark) !important;
   border-top: 1px solid rgba(212, 175, 55, 0.25) !important;
 }
 .bottom-nav-item { color: rgba(255, 255, 255, 0.65) !important; }
-.bottom-nav-item.is-active { color: #d4af37 !important; }
-.bottom-nav-badge { background: #d4af37 !important; color: #0d1220 !important; }
+.bottom-nav-item.is-active { color: var(--gold) !important; }
+.bottom-nav-badge { background: var(--gold) !important; color: var(--surface-dark) !important; }
 
 /* ============================================================
    KIMOXA — Alignement canonique des cartes produit
@@ -7479,10 +7461,10 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
 .shop-card-badges .badge-discount,
 .shop-card-badges .shop-card-badge-sponsored,
 .shop-card-badges .shop-card-badge-new {
-  position: static !important;
-  inset: auto !important;
-  margin: 0 !important;
-  transform: none !important;
+  position: static;
+  inset: auto;
+  margin: 0;
+  transform: none;
   flex: 0 0 auto;
   white-space: nowrap;
 }
@@ -7731,7 +7713,7 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
 .vendor-profile .vendor-profile__toggle input[type="checkbox"],
 .vendor-profile .vendor-profile__consent input[type="checkbox"] {
   display: block;
-  width: 18px !important;
+  width: 18px;
   min-width: 18px;
   height: 18px;
   margin: 2px 0 0;
@@ -7951,8 +7933,8 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
 }
 
 /* Bandeau de confiance de /devenir-vendeur : texte lisible (clair sur fond marine). */
-.trust-strip--seller .trust-item { color: #fff !important; font-weight: 600; }
-.trust-strip--seller .trust-icon { color: #d4af37 !important; }
+.trust-strip--seller .trust-item { color: #fff; font-weight: 600; }
+.trust-strip--seller .trust-icon { color: var(--gold) !important; }
 
 /* Montants des cartes analytiques : jamais coupés sur deux lignes. */
 .va-kpi-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)) !important; }
@@ -7962,8 +7944,8 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
 .not-found { max-width: 520px; margin: 0 auto; padding: 72px 20px 96px; text-align: center; }
 .not-found-code { font-family: var(--font-mono), monospace; font-size: 3.5rem; font-weight: 700; color: var(--gold-600, #a1730f); margin: 0 0 8px; }
 .not-found p { color: var(--ink-700, #4a362c); margin: 12px 0 28px; line-height: 1.5; }
-.not-found-cta { display: inline-block; background: var(--cta, #e8590c) !important; color: #fff !important; font-weight: 700; padding: 12px 24px; border-radius: 10px; text-decoration: none; }
-.not-found-cta:hover { background: var(--cta-hover, #cf4d08); }
+.not-found-cta { display: inline-block; background: var(--cta) !important; color: #fff !important; font-weight: 700; padding: 12px 24px; border-radius: 10px; text-decoration: none; }
+.not-found-cta:hover { background: var(--cta-hover); }
 
 /* =====================================================
    COHERENCE DE MISE EN PAGE (audit visuel, etape 2)
