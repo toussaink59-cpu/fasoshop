@@ -12,6 +12,7 @@ import { NextResponse } from "next/server";
 
 import { verifyToken, AUTH_COOKIE_NAME } from "./lib/auth";
 import { getSessionStatus } from "./lib/session-status";
+import { isVendorKycRouteAllowed } from "./lib/vendor-kyc-access.mjs";
 
 const AUTH_ERROR = { error: "Accès refusé." };
 
@@ -197,9 +198,7 @@ export async function proxy(request) {
   // le vendeur peut consulter/modifier son propre dossier boutique
   // pour effectuer son KYC.
   if (isVendorRoute && payload.role === "vendor") {
-    const isKycAllowed =
-      pathname === "/api/vendor/shop" &&
-      (method === "GET" || method === "PATCH");
+    const isKycAllowed = isVendorKycRouteAllowed(pathname, method);
 
     if (!isKycAllowed && st.shop_status !== "active") {
       return NextResponse.json(KYC_ERROR, { status: 403 });

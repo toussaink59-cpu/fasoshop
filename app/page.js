@@ -65,6 +65,7 @@ export default async function HomePage() {
 
   return (
     <div className="shell">
+      <h1 className="sr-only">Kimoxa, la marketplace des commerçants du Burkina Faso</h1>
       <SiteHeader initialUser={user} categories={categories} />
       <CategoryPillBar categories={categories} />
       <div className="woven-strip" />

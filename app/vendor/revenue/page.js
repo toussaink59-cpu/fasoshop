@@ -1,4 +1,5 @@
 ﻿"use client";
+import { PRODUCT_LIMIT_WITHOUT_KYC } from "@/lib/vendor-product-limit.mjs";
 
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -102,8 +103,9 @@ export default function VendorRevenuePage() {
     );
   }
 
-  const isVerified = revenue.shopStatus === 'active';
-  const productLimit = 5;
+  const isVerified = revenue.identityVerificationStatus === "verified";
+  const isShopApproved = revenue.shopStatus === "active";
+  const productLimit = PRODUCT_LIMIT_WITHOUT_KYC;
 
   return (
     <div className="shell">
@@ -128,7 +130,7 @@ export default function VendorRevenuePage() {
           </p>
         </div>
 
-        {!isVerified && (
+        {isShopApproved && !isVerified && (
           <div style={{
             padding: "14px 16px", marginBottom: 20,
             background: "#fef9ee", border: "1px solid #fcd34d",
@@ -136,9 +138,9 @@ export default function VendorRevenuePage() {
           }}>
             <AlertTriangleIcon size={18} style={{ color: "#92400e", flexShrink: 0, marginTop: 1 }} />
             <div style={{ flex: 1, fontSize: "0.88rem", color: "#92400e", lineHeight: 1.5 }}>
-              <strong>Boutique non vérifiée</strong><br />
+              <strong>Identité non vérifiée</strong><br />
               Vous avez publié <strong>{revenue.productsCount || 0}/{productLimit}</strong> produits.
-              Vérifiez votre identité pour publier sans limite et activer les reversements.
+              Vérifiez votre identité pour publier sans limite et obtenir le badge bleu.
               <div style={{ marginTop: 8 }}>
                 <Link href="/vendor/account" style={{ color: "#92400e", fontWeight: 600, textDecoration: "underline" }}>
                   Vérifier ma boutique →
@@ -233,14 +235,14 @@ export default function VendorRevenuePage() {
             </div>
             <div style={{ fontSize: "0.75rem", color: "var(--ink-400)", marginTop: 4 }}>
               Seules les ventes payées et livrées peuvent être retirées. Minimum : 1 000 FCFA.
-              {!isVerified ? " La boutique doit être vérifiée." : ""}
-              {isVerified && !revenue.payoutMethodConfigured ? " Configurez votre moyen de paiement." : ""}
+              {!isShopApproved ? " La boutique doit être approuvée." : ""}
+              {isShopApproved && !revenue.payoutMethodConfigured ? " Configurez votre moyen de paiement." : ""}
               {revenue.pendingRequest?.count ? " Une demande est déjà en cours de traitement." : ""}
             </div>
           </div>
           <button
             onClick={handleRequestPayout}
-            disabled={requesting || !isVerified || !revenue.payoutMethodConfigured || Number(revenue.disponible?.amount || 0) < 1000 || !!revenue.pendingRequest?.count}
+            disabled={requesting || !isShopApproved || !revenue.payoutMethodConfigured || Number(revenue.disponible?.amount || 0) < 1000 || !!revenue.pendingRequest?.count}
             className="btn btn-primary"
             style={{ padding: "10px 20px", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 8 }}
           >

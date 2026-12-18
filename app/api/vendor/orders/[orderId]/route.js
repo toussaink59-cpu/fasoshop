@@ -157,10 +157,11 @@ export async function PATCH(request, { params }) {
           WHERE order_id = ${orderId} AND shop_id = ${shop.id}
         `;
 
-        // Aucun paiement n'a été encaissé : supprimer le frais livreur réservé
-        // pour cette boutique avant paiement, sans toucher aux lignes déjà payées.
+        // Aucun paiement n'a été encaissé : annuler le frais livreur réservé
+        // pour cette boutique (trace conservée), sans toucher aux lignes déjà payées.
         await tx`
-          DELETE FROM courier_payouts
+          UPDATE courier_payouts
+          SET status = 'voided', voided_at = NOW(), void_reason = 'vendor_cancelled'
           WHERE order_id = ${orderId}
             AND shop_id = ${shop.id}
             AND status = 'due'

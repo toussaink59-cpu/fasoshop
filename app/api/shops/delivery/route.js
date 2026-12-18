@@ -16,12 +16,24 @@ export async function GET(request) {
     }
 
     const rows = await sql`
-      SELECT id, name, delivery_fee, offers_delivery, offers_pickup
-      FROM shops
-      WHERE id = ANY(${ids}) AND status = 'active'
+      SELECT s.id, s.name, s.delivery_fee, s.offers_delivery, s.offers_pickup,
+             (s.identity_verification_status = 'verified') AS identity_verified,
+             CASE WHEN s.public_seller_information_acknowledged THEN u.full_name END AS vendor_display_name,
+             CASE WHEN s.public_seller_information_acknowledged THEN s.legal_entity_type END AS legal_entity_type,
+             CASE WHEN s.public_seller_information_acknowledged THEN s.activity_nature END AS activity_nature,
+             CASE WHEN s.public_seller_information_acknowledged THEN s.business_name END AS business_name,
+             CASE WHEN s.public_seller_information_acknowledged THEN s.business_address END AS business_address,
+             s.city,
+             CASE WHEN s.public_seller_information_acknowledged THEN s.rccm_number END AS rccm_number,
+             CASE WHEN s.public_seller_information_acknowledged THEN s.ifu_number END AS ifu_number,
+             CASE WHEN s.public_seller_information_acknowledged THEN s.professional_authorization_type END AS professional_authorization_type,
+             CASE WHEN s.public_seller_information_acknowledged THEN s.professional_authorization_number END AS professional_authorization_number
+      FROM shops s
+      JOIN users u ON u.id = s.vendor_id
+      WHERE s.id = ANY(${ids}) AND s.status = 'active'
     `;
 
-    return NextResponse.json({ shops: rows });
+    return NextResponse.json({ shops: rows }, { headers: { "Cache-Control": "public, max-age=60" } });
   } catch (err) {
     console.error("[shops/delivery] GET error:", err);
     return NextResponse.json({ shops: [] });

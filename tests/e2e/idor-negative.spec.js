@@ -3,6 +3,10 @@
 
 import { test, expect } from "@playwright/test";
 import postgres from "postgres";
+import { LEGAL_DOCUMENT_VERSIONS } from "../../lib/legal/documents.mjs";
+
+// Acceptation des CGV exigée côté serveur pour toute commande.
+const CGV = { acceptCgv: true, cgvVersion: LEGAL_DOCUMENT_VERSIONS.cgv };
 
 // ===== Fixtures =====
 async function createUser(request, { email, password, role, full_name }) {
@@ -82,12 +86,12 @@ test.describe("1. Acheteur A ≠ Commande B", () => {
     const product = await createProductForTest(request, { stock: 10 });
 
     const cashOnDelivery = await request.post("/api/orders", {
-      data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "cod", deliveryMethod: "pickup" },
+      data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "cod", deliveryMethod: "pickup", ...CGV },
     });
     expect(cashOnDelivery.status()).toBe(400);
 
     const orderRes = await request.post("/api/orders", {
-      data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "mobile_money", deliveryMethod: "pickup" },
+      data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "mobile_money", deliveryMethod: "pickup", ...CGV },
     });
     expect(orderRes.ok(), `orderRes failed: ${await orderRes.text()}`).toBeTruthy();
     const orderData = await orderRes.json();
@@ -121,6 +125,7 @@ test.describe("2. Vendeur A ≠ Boutique B", () => {
         phone: "+22600000000",
         paymentMethod: "mobile_money",
         deliveryMethod: "pickup",
+        ...CGV,
       },
     });
     expect(orderRes.ok(), "order creation failed: " + await orderRes.text()).toBeTruthy();
@@ -207,7 +212,7 @@ test.describe("7. Webhook montant erroné", () => {
     let orderRes;
     for (let attempt = 0; attempt < 3; attempt++) {
       orderRes = await request.post("/api/orders", {
-        data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "mobile_money", deliveryMethod: "pickup" },
+        data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "mobile_money", deliveryMethod: "pickup", ...CGV },
       });
       if (orderRes.ok()) break;
       await new Promise((res) => setTimeout(res, 1000));
@@ -238,7 +243,7 @@ test.describe("8. Webhook idempotent", () => {
     let orderRes;
     for (let attempt = 0; attempt < 3; attempt++) {
       orderRes = await request.post("/api/orders", {
-        data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "mobile_money", deliveryMethod: "pickup" },
+        data: { items: [{ productId: product.id, quantity: 1 }], phone: "+22600000000", paymentMethod: "mobile_money", deliveryMethod: "pickup", ...CGV },
       });
       if (orderRes.ok()) break;
       await new Promise((res) => setTimeout(res, 1000));
