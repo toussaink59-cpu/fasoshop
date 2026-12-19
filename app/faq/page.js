@@ -12,7 +12,7 @@ const FAQS = [
   },
   {
     q: "Comment savoir si une boutique est fiable ?",
-    a: "Toutes les boutiques actives sur Kimoxa ont été vérifiées manuellement par notre équipe à partir d'une pièce d'identité officielle avant validation.",
+    a: "Toutes les boutiques actives ont été approuvées par notre équipe avant de pouvoir vendre. Le badge bleu distingue les vendeurs dont l'identité a également été vérifiée par Kimoxa. Une boutique approuvée peut vendre sans KYC avec une limite de 10 produits.",
   },
   {
     q: "Combien de temps prend la livraison ?",
@@ -20,7 +20,7 @@ const FAQS = [
   },
   {
     q: "Comment devenir vendeur sur Kimoxa ?",
-    a: "Rendez-vous sur la page 'Devenir vendeur', créez votre compte avec le nom de votre boutique et votre pièce d'identité, puis attendez la validation de notre équipe.",
+    a: "Rendez-vous sur la page 'Devenir vendeur' et créez votre boutique. Notre équipe doit l'approuver avant toute publication. Après approbation, vous pouvez vendre jusqu'à 10 produits sans KYC. La vérification d'identité est facultative : elle permet d'obtenir le badge bleu et de lever le plafond.",
   },
   {
     q: "Quels sont les frais pour un vendeur ?",

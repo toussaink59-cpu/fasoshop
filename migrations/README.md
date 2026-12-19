@@ -153,3 +153,39 @@ tant que leur issue n'est pas connue.
 
 Le Cron protégé par CRON_SECRET s'exécute toutes les 15 minutes. La règle
 s'applique donc dès l'échéance de 24 heures au prochain passage du Cron.
+
+## Migration 050 — profil professionnel vendeur et justificatifs privés
+
+`050_vendor_profiles_private_documents.sql` ajoute à `shops` les champs de qualification du titulaire et de l'activité : personne physique/morale, nature professionnelle ou non, description, adresse professionnelle, références RCCM/IFU lorsqu'elles sont applicables, activité réglementée et suivi de vérification. Elle crée `shop_verification_documents`, qui ne conserve que les métadonnées et le chemin opaque d'un objet Blob privé ; les fichiers ne sont pas stockés en clair dans cette table.
+
+La migration est additive. Les anciennes colonnes `id_document_type`, `id_document_number` et `id_document_url` sont conservées pour la compatibilité. Les boutiques qui ont déjà une pièce historique passent au statut `legacy_review` afin que leur dossier soit revu dans le nouveau parcours ; aucune pièce historique n'est supprimée par cette migration.
+
+Les nouvelles pièces doivent être téléversées vers un store Vercel Blob **privé**. Le store public des images produits ne doit jamais être utilisé pour des pièces d'identité ou des images de conversation. L'application lit le token privé depuis `PRIVATE_USER_CONTENT_BLOB_READ_WRITE_TOKEN` ou, à défaut, depuis `BLOB_READ_WRITE_TOKEN` qui est relié au store privé `fasoshop-image`. Sans token privé disponible dans l'environnement, l'API refuse l'upload avec une réponse 503.
+
+La préparation CI applique cette migration uniquement après avoir confirmé l'identifiant de la branche Neon dédiée aux tests `br-plain-dawn-ab04q0h1`. Ne pas appliquer directement à Production sans revue, sauvegarde, validation de la branche de test et autorisation explicite.
+
+## Migration 051 — preuve d'acceptation des CGV au checkout
+
+`051_order_cgv_acceptance.sql` ajoute à `orders` la version des CGV acceptée, l'horodatage et le mode d'acceptation. L'API de création de commande exige une case explicitement cochée et une version identique à celle configurée côté serveur dans `lib/legal/documents.mjs`. Les trois valeurs sont enregistrées dans la même transaction que la commande.
+
+Les commandes historiques gardent les trois champs à NULL : aucune acceptation rétroactive n'est inventée. La preuve n'atteste que l'acceptation de la version transmise au checkout ; elle ne certifie pas à elle seule la validité juridique du texte ni l'exécution d'un paiement.
+
+La préparation CI applique cette migration uniquement sur la branche Neon dédiée `br-plain-dawn-ab04q0h1`, après contrôle de son identifiant. Ne pas l'appliquer directement sur Production sans validation, sauvegarde et autorisation explicite.
+
+## Migration 052 — prise de connaissance de l'affichage des informations vendeur
+
+`052_public_seller_information_acknowledgement.sql` ajoute un booléen et un horodatage qui tracent le fait que le vendeur a pris connaissance de l'affichage public des informations professionnelles pertinentes : identité du vendeur, nom commercial, nature de l'activité, localisation et références professionnelles applicables. Cette trace est un accusé de prise de connaissance, et non une prétendue renonciation aux droits du vendeur.
+
+Les nouvelles réponses publiques de la boutique et du checkout n'exposent ces informations qu'après cette confirmation. Les pièces d'identité et les images de justificatifs ne sont jamais incluses dans les réponses publiques. L'activation administrative d'une boutique exige cette confirmation, une pièce d'identité et, lorsque l'activité est déclarée réglementée, une autorisation valide.
+
+Les anciens vendeurs ne sont pas réputés avoir confirmé rétroactivement : leur valeur reste à `false` jusqu'à ce qu'ils utilisent le nouveau formulaire. La préparation CI applique cette migration exclusivement sur la branche Neon dédiée `br-plain-dawn-ab04q0h1`.
+
+## Migration 053 — métadonnées documentaires sans écrasement de l'historique
+
+`053_shop_verification_document_metadata.sql` ajoute au registre privé des justificatifs les champs de sous-type et de référence documentaire. Les nouvelles pièces d'identité (CNI, passeport, permis) conservent ainsi leur type et leur numéro dans leur propre ligne de registre, avec seulement le suffixe du numéro exposé dans les listes d'administration.
+
+Les colonnes historiques `shops.id_document_type`, `shops.id_document_number` et `shops.id_document_url` restent intactes pendant la transition. Le dépôt d'une nouvelle pièce ne remplace donc pas l'ancien chemin ou la data URL ; l'administration peut consulter l'ancien dossier et les nouveaux justificatifs séparément. La migration est ajoutée à la préparation Neon CI isolée.
+
+## Migration 054 — PDF pour les justificatifs professionnels privés
+
+`054_shop_verification_private_pdf.sql` élargit la contrainte de type MIME du registre privé afin d'accepter `application/pdf`. Le serveur vérifie la signature `%PDF-` et limite la taille à 5 Mo. Les pièces d'identité restent limitées aux images JPG, PNG et WEBP ; les justificatifs d'immatriculation, fiscaux et d'autorisation peuvent être transmis en PDF. Aucun document n'est rendu public.

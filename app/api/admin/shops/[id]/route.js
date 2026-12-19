@@ -32,11 +32,39 @@ export async function PATCH(request, { params }) {
       );
     }
 
+    if (status === "active") {
+      const [eligibility] = await sql`
+        SELECT
+          (s.is_regulated_activity = TRUE) AS is_regulated_activity,
+          s.activity_nature,
+          s.public_seller_information_acknowledged,
+          (s.professional_authorization_expires_at IS NULL OR
+            s.professional_authorization_expires_at >= CURRENT_DATE) AS activity_authorization_not_expired,
+          EXISTS (
+            SELECT 1 FROM shop_verification_documents d
+            WHERE d.shop_id = s.id AND d.document_type = 'activity_authorization'
+              AND d.status = 'approved'
+          ) AS has_activity_authorization
+        FROM shops s WHERE s.id = ${id}
+      `;
+      if (!eligibility) return Response.json({ error: "Boutique introuvable." }, { status: 404 });
+      if (!eligibility.activity_nature || eligibility.activity_nature === "to_review") {
+        return Response.json({ error: "Le vendeur doit préciser si son activité est professionnelle ou non professionnelle avant l'activation." }, { status: 409 });
+      }
+      if (eligibility.is_regulated_activity &&
+          (!eligibility.has_activity_authorization || !eligibility.activity_authorization_not_expired)) {
+        return Response.json({ error: "Cette boutique déclare une activité réglementée. Un justificatif d'autorisation valide doit être transmis et examiné avant l'activation." }, { status: 409 });
+      }
+    }
+
     const [shop] = await sql`
       UPDATE shops
       SET status = ${status},
           rejection_reason = ${status === "rejected" ? rejectionReason.trim() : null},
-          verified_at = CASE WHEN ${status} IN ('active', 'rejected') THEN NOW()::timestamp ELSE verified_at END
+          verified_at = CASE
+            WHEN ${status} = 'active' THEN COALESCE(verified_at, NOW()::timestamp)
+            ELSE verified_at
+          END
       WHERE id = ${id}
       RETURNING id, name, status, vendor_id, rejection_reason
     `;
@@ -91,7 +119,7 @@ export async function PATCH(request, { params }) {
           ? 'Boutique approuvée ✅'
           : (status === "rejected" ? 'Boutique refusée' : 'Boutique mise à jour'),
         body: status === "active"
-          ? 'Votre boutique ' + shop.name + ' est vérifiée — vente sans limite activée'
+          ? 'Votre boutique ' + shop.name + ' est approuvée. Vous pouvez publier jusqu’à 10 produits sans KYC. La vérification d’identité est facultative : elle permet de lever le plafond et d’obtenir le badge bleu.'
           : (status === "rejected"
               ? 'Motif : ' + (shop.rejection_reason || 'non précisé') + ' — corrigez et resoumettez'
               : 'Statut mis à jour : ' + status),

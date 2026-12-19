@@ -64,7 +64,8 @@ CREATE TABLE shops (
   mobile_money_number VARCHAR,
   mobile_money_operator VARCHAR,  -- DEPRECATED : conservé pour compat, lire mobile_money_provider
   id_document_type VARCHAR,
-  id_document_number VARCHAR,
+  id_document_number TEXT,
+  id_document_number_last4 VARCHAR(4),
   rejection_reason TEXT,
   verified_at TIMESTAMP,
   city VARCHAR,
@@ -75,6 +76,33 @@ CREATE TABLE shops (
   delivery_fee NUMERIC(10,2) DEFAULT 0,
   offers_delivery BOOLEAN NOT NULL DEFAULT false,
   offers_pickup BOOLEAN NOT NULL DEFAULT true,
+  legal_entity_type VARCHAR(24),
+  activity_nature VARCHAR(24),
+  activity_description TEXT,
+  business_name VARCHAR(200),
+  business_address TEXT,
+  is_regulated_activity BOOLEAN NOT NULL DEFAULT FALSE,
+  regulated_activity_details TEXT,
+  rccm_number VARCHAR(100),
+  ifu_number VARCHAR(100),
+  professional_authorization_type VARCHAR(120),
+  professional_authorization_number VARCHAR(120),
+  professional_authorization_expires_at DATE,
+  identity_verification_status VARCHAR(24) NOT NULL DEFAULT 'not_started',
+  identity_profile_submitted_at TIMESTAMPTZ,
+  identity_reviewed_at TIMESTAMPTZ,
+  identity_reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  identity_review_note TEXT,
+  public_seller_information_acknowledged BOOLEAN NOT NULL DEFAULT FALSE,
+  public_seller_information_acknowledged_at TIMESTAMPTZ,
+  CONSTRAINT shops_public_seller_information_acknowledgement_check CHECK (
+    (public_seller_information_acknowledged = FALSE AND public_seller_information_acknowledged_at IS NULL)
+    OR
+    (public_seller_information_acknowledged = TRUE AND public_seller_information_acknowledged_at IS NOT NULL)
+  ),
+  CONSTRAINT shops_legal_entity_type_check CHECK (legal_entity_type IS NULL OR legal_entity_type IN ('individual','company')),
+  CONSTRAINT shops_activity_nature_check CHECK (activity_nature IS NULL OR activity_nature IN ('non_professional','professional','to_review')),
+  CONSTRAINT shops_identity_verification_status_check CHECK (identity_verification_status IN ('not_started','pending','needs_information','verified','restricted','rejected','legacy_review')),
   CONSTRAINT shops_status_check CHECK (status IN ('pending','active','suspended','rejected')),
   CONSTRAINT shops_mobile_money_operator_check CHECK (mobile_money_operator IN ('orange_money','moov_money')),
   CONSTRAINT shops_mobile_money_provider_check CHECK (mobile_money_provider IN ('orange_money','moov_money')) -- [M001]
@@ -82,6 +110,33 @@ CREATE TABLE shops (
 CREATE INDEX idx_shops_offers_delivery ON shops(offers_delivery) WHERE offers_delivery = true;
 CREATE INDEX idx_shops_offers_pickup ON shops(offers_pickup) WHERE offers_pickup = true;
 CREATE UNIQUE INDEX idx_shops_vendor_unique ON shops(vendor_id);
+
+-- ---------- PRIVATE SELLER VERIFICATION DOCUMENTS ----------
+CREATE TABLE shop_verification_documents (
+  id BIGSERIAL PRIMARY KEY,
+  shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+  document_type VARCHAR(40) NOT NULL
+    CHECK (document_type IN ('identity','business_registration','tax_registration','activity_authorization','other')),
+  document_subtype VARCHAR(40),
+  document_reference TEXT,
+  document_reference_last4 VARCHAR(4),
+  storage_path TEXT NOT NULL UNIQUE,
+  content_type VARCHAR(80) NOT NULL
+    CHECK (content_type IN ('image/jpeg','image/png','image/webp','application/pdf')),
+  size_bytes INTEGER NOT NULL CHECK (size_bytes BETWEEN 12 AND 5242880),
+  original_filename VARCHAR(180),
+  status VARCHAR(20) NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending','approved','rejected','superseded')),
+  uploaded_by INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at TIMESTAMPTZ,
+  review_note TEXT
+);
+CREATE INDEX idx_shop_verification_documents_shop_type_date
+  ON shop_verification_documents(shop_id, document_type, uploaded_at DESC);
+CREATE INDEX idx_shop_verification_documents_shop_status
+  ON shop_verification_documents(shop_id, status);
 
 -- ---------- PRODUCTS ----------
 CREATE TABLE products (
@@ -155,12 +210,25 @@ CREATE TABLE orders (
   released_at TIMESTAMPTZ,
   auto_release_at TIMESTAMPTZ,
   dispute_open BOOLEAN DEFAULT false,
+  cgv_accepted_version VARCHAR(20),
+  cgv_accepted_at TIMESTAMPTZ,
+  cgv_acceptance_method VARCHAR(40),
+  CONSTRAINT orders_cgv_acceptance_complete_check CHECK (
+    (cgv_accepted_version IS NULL AND cgv_accepted_at IS NULL AND cgv_acceptance_method IS NULL)
+    OR
+    (cgv_accepted_version IS NOT NULL AND cgv_accepted_at IS NOT NULL
+      AND cgv_acceptance_method = 'checkout_checkbox')
+  ),
   CONSTRAINT orders_status_check CHECK (status IN ('pending','paid','shipped','delivered','cancelled'))
 );
 
 -- Le trigger cible uniquement les nouvelles commandes et les changements
 -- explicites du moyen de paiement. Les commandes COD historiques peuvent
 -- continuer à être mises à jour pour leur traitement sans convertir l'historique.
+CREATE INDEX idx_orders_cgv_acceptance_version
+  ON orders(cgv_accepted_version, cgv_accepted_at)
+  WHERE cgv_accepted_version IS NOT NULL;
+
 CREATE OR REPLACE FUNCTION enforce_orders_online_payment_method()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -298,8 +366,10 @@ CREATE TABLE courier_payouts (
   status TEXT NOT NULL DEFAULT 'due',
   payment_reference TEXT,
   paid_at TIMESTAMP,
+  voided_at TIMESTAMP,
+  void_reason TEXT,
   created_at TIMESTAMP DEFAULT now(),
-  CONSTRAINT courier_status_check CHECK (status IN ('due','paid')) -- [M001]
+  CONSTRAINT courier_status_check CHECK (status IN ('due','paid','voided')) -- [M001]
 );
 CREATE INDEX idx_courier_status ON courier_payouts(status);
 CREATE INDEX idx_courier_order_id ON courier_payouts(order_id); -- [M001]

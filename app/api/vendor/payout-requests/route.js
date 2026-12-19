@@ -73,7 +73,7 @@ export async function POST(request) {
       `;
       if (!shop) throw Object.assign(new Error("Boutique introuvable."), { code: "shop_missing" });
       if (shop.status !== "active") {
-        throw Object.assign(new Error("Votre boutique doit être vérifiée pour demander un retrait."), { code: "shop_unverified" });
+        throw Object.assign(new Error("Votre boutique doit être approuvée pour demander un retrait."), { code: "shop_unverified" });
       }
       if (!shop.mobile_money_number || !shop.mobile_money_provider) {
         throw Object.assign(new Error("Configurez et vérifiez votre moyen de paiement dans votre compte vendeur."), { code: "payment_method_missing" });

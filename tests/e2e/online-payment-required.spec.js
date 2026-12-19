@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { LEGAL_DOCUMENT_VERSIONS } from "../../lib/legal/documents.mjs";
 import { createHmac } from "node:crypto";
 
 const PASSWORD = "SecurePass42";
@@ -78,6 +79,8 @@ test("checkout en ligne : COD refusé, commande masquée avant paiement puis vis
       phone: "+22670000000",
       paymentMethod: "mobile_money",
       deliveryMethod: "pickup",
+      acceptCgv: true,
+      cgvVersion: LEGAL_DOCUMENT_VERSIONS.cgv,
     },
   });
   expect(unavailablePickup.status()).toBe(400);
@@ -98,6 +101,8 @@ test("checkout en ligne : COD refusé, commande masquée avant paiement puis vis
       phone: "+22670000000",
       paymentMethod: "cod",
       deliveryMethod: "pickup",
+      acceptCgv: true,
+      cgvVersion: LEGAL_DOCUMENT_VERSIONS.cgv,
     },
   });
   expect(codResponse.status()).toBe(400);
@@ -109,6 +114,8 @@ test("checkout en ligne : COD refusé, commande masquée avant paiement puis vis
       phone: "+22670000000",
       paymentMethod: "mobile_money",
       deliveryMethod: "pickup",
+      acceptCgv: true,
+      cgvVersion: LEGAL_DOCUMENT_VERSIONS.cgv,
     },
   });
   expect(
@@ -198,6 +205,8 @@ test("checkout en ligne : COD refusé, commande masquée avant paiement puis vis
       phone: "+22670000000",
       paymentMethod: "mobile_money",
       deliveryMethod: "pickup",
+      acceptCgv: true,
+      cgvVersion: LEGAL_DOCUMENT_VERSIONS.cgv,
     },
   });
   expect(reviewOrderResponse.ok(), await reviewOrderResponse.text()).toBeTruthy();

@@ -3,6 +3,7 @@ import { sameOrigin } from "@/lib/csrf";
 import sql from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
+import { isProductLimitReached, PRODUCT_LIMIT_WITHOUT_KYC } from "@/lib/vendor-product-limit.mjs";
 
 const ALLOWED_CONDITIONS = ["neuf", "quasi_neuf", "occasion"];
 const MAX_PRICE = 100_000_000; // 100 millions FCFA max (limite raisonnable)
@@ -11,7 +12,6 @@ const MAX_NAME_LENGTH = 200;
 const MAX_DESCRIPTION_LENGTH = 5000;
 const MAX_BRAND_LENGTH = 100;
 const MAX_IMAGES = 10;
-const PRODUCT_LIMIT_UNVERIFIED = 10; // Limite produits avant vérification boutique
 
 // Sanitization : supprime caractères dangereux
 function sanitize(str, maxLength = 200) {
@@ -85,21 +85,6 @@ export async function POST(request) {
   try {
     const body = await request.json();
 
-       // === PLAFOND vendeur non vérifié ===
-      const [shopInfo] = await sql`SELECT s.id, s.status FROM shops s WHERE s.vendor_id = ${userId}`;
-      if (shopInfo && shopInfo.status !== 'active') {
-        const [countRow] = await sql`SELECT COUNT(*)::int AS count FROM products WHERE shop_id = ${shopInfo.id}`;
-        if ((countRow?.count || 0) >= PRODUCT_LIMIT_UNVERIFIED) {
-          return Response.json(
-            {
-              error: `Limite atteinte : ${PRODUCT_LIMIT_UNVERIFIED} produits maximum tant que votre boutique n'est pas vérifiée. Vérifiez votre identité pour publier sans limite.`,
-              code: 'UNVERIFIED_LIMIT',
-            },
-            { status: 403 }
-          );
-        }
-      }
-
 // 3) Validation stricte des champs
     const name = sanitize(body.name, MAX_NAME_LENGTH);
     const description = sanitize(body.description, MAX_DESCRIPTION_LENGTH);
@@ -146,15 +131,6 @@ export async function POST(request) {
       return Response.json({ error: "Ajoutez au moins une image valide en HTTPS (JPG, PNG, WEBP ou GIF)." }, { status: 400 });
     }
 
- // 5) Vérification boutique (doit appartenir au vendeur + active)
-    const [shop] = await sql`
-      SELECT id, status FROM shops WHERE vendor_id = ${userId} LIMIT 1
-    `;
-
-    if (!shop || shop.status !== "active") {
-      return Response.json({ error: "Accès refusé." }, { status: 403 });
-    }
-
  // 6) Validation categoryId (doit exister si fourni)
     if (categoryId !== null) {
       const [category] = await sql`
@@ -167,6 +143,30 @@ export async function POST(request) {
 
  // 7) Création produit (transaction pour cohérence)
     const product = await sql.begin(async (tx) => {
+      // Le verrou sérialise les créations concurrentes pour cette boutique.
+      const [shop] = await tx`
+        SELECT id, status, identity_verification_status
+        FROM shops
+        WHERE vendor_id = ${userId}
+        LIMIT 1
+        FOR UPDATE
+      `;
+      if (!shop || shop.status !== "active") {
+        throw Object.assign(new Error("Votre boutique doit être approuvée avant de publier des produits."), {
+          code: "SHOP_NOT_APPROVED",
+        });
+      }
+
+      const [countRow] = await tx`
+        SELECT COUNT(*)::int AS count FROM products WHERE shop_id = ${shop.id}
+      `;
+      const productCount = Number(countRow?.count || 0);
+      if (isProductLimitReached(shop.identity_verification_status, productCount)) {
+        throw Object.assign(new Error(
+          `Plafond atteint : ${PRODUCT_LIMIT_WITHOUT_KYC} produits maximum sans vérification d'identité. Faites vérifier votre identité pour publier davantage et obtenir le badge bleu.`
+        ), { code: "UNVERIFIED_LIMIT" });
+      }
+
       const [newProduct] = await tx`
         INSERT INTO products (shop_id, name, description, price, compare_at_price, sku, 
                               stock_quantity, low_stock_threshold, category_id, images, 
@@ -197,6 +197,12 @@ export async function POST(request) {
 
     return Response.json({ product }, { status: 201 });
   } catch (err) {
+    if (err?.code === "SHOP_NOT_APPROVED" || err?.code === "UNVERIFIED_LIMIT") {
+      return Response.json(
+        { error: err.message, ...(err.code === "UNVERIFIED_LIMIT" ? { code: err.code } : {}) },
+        { status: 403 }
+      );
+    }
     console.error("[vendor/stock POST]", err.message);
     return Response.json({ error: "Impossible de créer le produit." }, { status: 500 });
   }

@@ -7,6 +7,7 @@ import { rateLimit, clientKey } from "@/lib/rate-limit";
 import { logger, generateRequestId } from "@/lib/logger";
 import { isSupportedOrderPaymentMethod } from "@/lib/payment/financial-guards.mjs";
 import { cancelExpiredOrders } from "@/lib/queries/cancelExpiredOrders";
+import { LEGAL_DOCUMENT_VERSIONS } from "@/lib/legal/documents.mjs";
 
 // Taux commercial officiel KIMOXA : 8 % sur les produits uniquement.
 // Il est fixé côté serveur et ne dépend jamais d'une variable modifiable
@@ -45,7 +46,15 @@ export async function POST(request) {
     return NextResponse.json({ error: "Corps de requête invalide" }, { status: 400 });
   }
 
-  const { items, shippingAddress, phone, paymentMethod, deliveryMethod } = body;
+  const { items, shippingAddress, phone, paymentMethod, deliveryMethod, acceptCgv, cgvVersion } = body;
+
+  // La commande conserve une preuve versionnée de l'acceptation des CGV.
+  // Le navigateur ne choisit pas la version : le serveur compare avec la version active.
+  if (acceptCgv !== true || cgvVersion !== LEGAL_DOCUMENT_VERSIONS.cgv) {
+    return NextResponse.json({
+      error: "Vous devez lire et accepter les CGV en vigueur avant de confirmer la commande."
+    }, { status: 400 });
+  }
 
   // === Validation des entrées ===
   if (!Array.isArray(items) || items.length === 0) {
@@ -222,11 +231,15 @@ export async function POST(request) {
       // 1. Création commande
       const [newOrder] = await tx`
         INSERT INTO orders (buyer_id, shipping_address, phone, payment_method,
-                            total, subtotal, delivery_fee, status, delivery_method, fulfilled_by, promo_code, promo_discount, expires_at)
+                            total, subtotal, delivery_fee, status, delivery_method, fulfilled_by,
+                            promo_code, promo_discount, expires_at, cgv_accepted_version,
+                            cgv_accepted_at, cgv_acceptance_method)
         VALUES (${user.id}, ${shippingAddress || ""}, ${cleanPhone}, ${paymentMethod},
-                ${finalTotal}, ${subtotalProducts}, ${deliveryFee}, 'pending', ${deliveryMethod}, ${fulfilledBy}, NULL, 0,
-                NOW() + INTERVAL '24 hours')
-        RETURNING id, total, subtotal, delivery_fee, status, expires_at
+                ${finalTotal}, ${subtotalProducts}, ${deliveryFee}, 'pending', ${deliveryMethod}, ${fulfilledBy},
+                NULL, 0, NOW() + INTERVAL '24 hours', ${LEGAL_DOCUMENT_VERSIONS.cgv},
+                NOW(), 'checkout_checkbox')
+        RETURNING id, total, subtotal, delivery_fee, status, expires_at,
+                  cgv_accepted_version, cgv_accepted_at, cgv_acceptance_method
       `;
 
       // 2. Items + déstockage

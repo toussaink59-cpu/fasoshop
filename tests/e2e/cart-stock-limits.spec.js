@@ -143,5 +143,10 @@ test("le panier actualise le stock et bloque une quantité supérieure au dispon
   // d'où un locator sur le rôle plutôt que sur l'ancien texte.
   await expect(page.locator("small[role='status']").filter({ hasText: "en stock" })).toHaveText("4 en stock");
   await expect(plus).toBeDisabled();
+
+  // Le stock est désormais valide, mais la commande reste bloquée tant que les CGV
+  // ne sont pas acceptées (exigence de conformité).
+  await expect(checkout).toBeDisabled();
+  await page.getByRole("checkbox", { name: /Conditions générales de vente/ }).check();
   await expect(checkout).toBeEnabled();
 });

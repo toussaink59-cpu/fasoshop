@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { getCart, saveCart, updateQuantity, clearCart, cartTotal } from "@/lib/cart";
+import { LEGAL_DOCUMENT_VERSIONS } from "@/lib/legal/documents.mjs";
 import SiteHeader from "@/app/components/SiteHeader";
 import BottomNav from "@/app/components/BottomNav";
 import {
@@ -29,6 +30,7 @@ export default function CartClient({ initialUser, categories }) {
   const paymentMethod = "mobile_money";
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [cgvAccepted, setCgvAccepted] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locError, setLocError] = useState("");
 
@@ -213,7 +215,18 @@ export default function CartClient({ initialUser, categories }) {
         byShop[key] = {
           key,
           shopId: item.shopId,
+          identityVerified: live?.identity_verified === true,
           shopName: live?.name || item.shopName || "Boutique partenaire",
+          vendorDisplayName: live?.vendor_display_name || "",
+          legalEntityType: live?.legal_entity_type || "",
+          activityNature: live?.activity_nature || "",
+          businessName: live?.business_name || "",
+          businessAddress: live?.business_address || "",
+          city: live?.city || "",
+          rccmNumber: live?.rccm_number || "",
+          ifuNumber: live?.ifu_number || "",
+          professionalAuthorizationType: live?.professional_authorization_type || "",
+          professionalAuthorizationNumber: live?.professional_authorization_number || "",
           offersDelivery: live ? Boolean(live.offers_delivery) : (item.offersDelivery ?? true),
           offersPickup: live ? Boolean(live.offers_pickup) : (item.offersPickup ?? true),
           deliveryFee: live ? Number(live.delivery_fee) || 0 : item.deliveryFee != null ? Number(item.deliveryFee) : 1500,
@@ -249,6 +262,10 @@ export default function CartClient({ initialUser, categories }) {
   async function handleCheckout(e) {
     e.preventDefault();
     if (submitting) return;
+    if (!cgvAccepted) {
+      setError("Vous devez lire et accepter les conditions générales de vente avant de confirmer la commande.");
+      return;
+    }
     if (stockRefreshing) {
       setError("Vérification du stock en cours. Réessayez dans un instant.");
       return;
@@ -301,6 +318,8 @@ export default function CartClient({ initialUser, categories }) {
           phone,
           paymentMethod,
           deliveryMethod,
+          acceptCgv: cgvAccepted,
+          cgvVersion: LEGAL_DOCUMENT_VERSIONS.cgv,
         }),
       });
       const data = await res.json();
@@ -353,6 +372,50 @@ export default function CartClient({ initialUser, categories }) {
               </div>
             )}
 
+            <section aria-label="Informations sur les vendeurs" style={{ background: "var(--cream-100, #faf7f2)", border: "1px solid var(--border)", borderRadius: 10, padding: "12px 14px", marginBottom: 16 }}>
+              <h2 style={{ fontSize: "0.95rem", margin: "0 0 8px" }}>Informations sur les vendeurs</h2>
+              <div style={{ display: "grid", gap: 10 }}>
+                {shopDeliveryDetails.map((shop) => (
+                  <div key={shop.key} style={{ borderTop: "1px solid var(--border)", paddingTop: 8 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                      <strong>{shop.shopName}</strong>
+                      <Link href={shop.shopId ? `/boutique/${shop.shopId}` : "/shop"} style={{ fontSize: "0.8rem", textDecoration: "underline" }}>
+                        Voir la boutique
+                      </Link>
+                    </div>
+                    {shop.vendorDisplayName && <div style={{ fontSize: "0.84rem", marginTop: 3 }}>Vendeur : {shop.vendorDisplayName}</div>}
+                    {shop.businessName && <div style={{ fontSize: "0.84rem" }}>Nom commercial : {shop.businessName}</div>}
+                    {shop.activityNature && shop.activityNature !== "to_review" && (
+                      <div style={{ fontSize: "0.82rem", color: "var(--ink-600)" }}>
+                        Statut d'activité déclaré : {shop.activityNature === "professional" ? "professionnelle" : "non professionnelle"}
+                      </div>
+                    )}
+                    {shop.businessAddress && <div style={{ fontSize: "0.82rem", color: "var(--ink-600)" }}>Adresse de l'activité : {shop.businessAddress}</div>}
+                    {!shop.businessAddress && shop.city && <div style={{ fontSize: "0.82rem", color: "var(--ink-600)" }}>Localisation : {shop.city}</div>}
+                    {(shop.rccmNumber || shop.ifuNumber) && (
+                      <div style={{ fontSize: "0.8rem", color: "var(--ink-600)", marginTop: 2 }}>
+                        {shop.rccmNumber && <>RCCM : {shop.rccmNumber}</>}
+                        {shop.rccmNumber && shop.ifuNumber ? " · " : ""}
+                        {shop.ifuNumber && <>IFU : {shop.ifuNumber}</>}
+                      </div>
+                    )}
+                    {shop.professionalAuthorizationType && (
+                      <div style={{ fontSize: "0.8rem", color: "var(--ink-600)" }}>
+                        Autorisation : {shop.professionalAuthorizationType}
+                        {shop.professionalAuthorizationNumber ? ` n° ${shop.professionalAuthorizationNumber}` : ""}
+                      </div>
+                    )}
+                    {!shop.vendorDisplayName && !shop.businessName && !shop.businessAddress &&
+                      !shop.rccmNumber && !shop.ifuNumber && !shop.professionalAuthorizationType && (
+                        <p style={{ fontSize: "0.8rem", color: "var(--ink-500)", margin: "4px 0 0" }}>
+                          Les informations professionnelles de cette boutique sont en cours de complément. Vous pouvez consulter sa vitrine ou contacter le vendeur via Kimoxa.
+                        </p>
+                      )}
+                  </div>
+                ))}
+              </div>
+            </section>
+
             {deliveryMethod === "delivery" && !canDeliver && (
               <div style={{ background: "#fef2f2", border: "1px solid #fca5a5", color: "#991b1b", padding: "10px 14px", borderRadius: "10px", fontSize: "0.85rem", marginBottom: "16px", display: "flex", alignItems: "center", gap: 8 }}>
                 <AlertTriangleIcon size={18} /> <strong>{cannotDeliverShops.join(", ")}</strong> ne propose{cannotDeliverShops.length > 1 ? "nt" : ""} pas la livraison à domicile. {canPickup ? "Choisissez le retrait en boutique." : "Aucun mode de réception n’est possible pour toutes les boutiques."}
@@ -404,9 +467,11 @@ export default function CartClient({ initialUser, categories }) {
                         <span style={{ color: "var(--gold-600)", display: "inline-flex" }}><StoreIcon size={24} /></span>
                         <div>
                           <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>{shop.shopName}</div>
-                          <div style={{ fontSize: "0.75rem", color: "var(--gold-600)", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}>
-                            <BadgeCheckIcon size={12} /> Vendeur vérifié
-                          </div>
+                          {shop.identityVerified && (
+                            <div style={{ fontSize: "0.75rem", color: "#2563eb", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}>
+                              <BadgeCheckIcon size={12} /> Identité vérifiée
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div style={{ textAlign: "right", fontSize: "0.85rem" }}>
@@ -435,7 +500,11 @@ export default function CartClient({ initialUser, categories }) {
                           <div className="cart-item-shop" style={{ display: "flex", alignItems: "center", gap: 6 }}>
                             <StoreIcon size={14} />
                             <span>{item.shopName}</span>
-                            <span style={{ color: "var(--gold-600)", display: "inline-flex" }}><BadgeCheckIcon size={14} /></span>
+                            {liveShops[String(item.shopId)]?.identity_verified === true && (
+                              <span style={{ color: "#2563eb", display: "inline-flex" }} title="Identité du vendeur vérifiée">
+                                <BadgeCheckIcon size={14} />
+                              </span>
+                            )}
                           </div>
                         )}
                         <div className="cart-item-price">{item.price.toLocaleString("fr-FR")} FCFA</div>
@@ -571,6 +640,24 @@ export default function CartClient({ initialUser, categories }) {
                   </div>
                 </div>
 
+                <div className="form-group" style={{ border: "1px solid var(--border)", borderRadius: 10, padding: "12px 14px" }}>
+                  <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer", fontWeight: 500 }}>
+                    <input
+                      type="checkbox"
+                      required
+                      checked={cgvAccepted}
+                      onChange={(event) => setCgvAccepted(event.target.checked)}
+                      style={{ marginTop: 4 }}
+                    />
+                    <span>
+                      J'ai lu et j'accepte les <Link href="/cgv" target="_blank" className="text-link" style={{ textDecoration: "underline" }}>Conditions générales de vente</Link> en vigueur au moment de ma commande.
+                      <span style={{ display: "block", marginTop: 4, color: "var(--ink-500)", fontSize: "0.8rem", fontWeight: 400 }}>
+                        Consultez également les <Link href="/cgu" target="_blank" style={{ textDecoration: "underline" }}>CGU</Link> et la <Link href="/politique-confidentialite" target="_blank" style={{ textDecoration: "underline" }}>politique de confidentialité</Link>.
+                      </span>
+                    </span>
+                  </label>
+                </div>
+
                 <div className="form-group">
                   <label>Mode de paiement</label>
                   <div className="payment-option selected" aria-label="Paiement en ligne obligatoire">
@@ -585,7 +672,7 @@ export default function CartClient({ initialUser, categories }) {
                   </div>
                 </div>
 
-                <button type="submit" className="btn btn-primary cart-checkout-btn" disabled={submitting || stockRefreshing || stockIssues.length > 0 || (deliveryMethod === "delivery" && !canDeliver) || (deliveryMethod === "pickup" && !canPickup)}>
+                <button type="submit" className="btn btn-primary cart-checkout-btn" disabled={submitting || !cgvAccepted || stockRefreshing || stockIssues.length > 0 || (deliveryMethod === "delivery" && !canDeliver) || (deliveryMethod === "pickup" && !canPickup)}>
                   {submitting ? "Validation..." : `Valider la commande (${grandTotal.toLocaleString("fr-FR")} FCFA)`}
                 </button>
               </form>

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { LEGAL_DOCUMENT_VERSIONS } from "../../lib/legal/documents.mjs";
 import postgres from "postgres";
 
 const BASE_URL = "http://localhost:3001";
@@ -30,6 +31,8 @@ async function createOrder(request, buyerEmail, productId) {
       phone: "+22670000000",
       paymentMethod: "mobile_money",
       deliveryMethod: "pickup",
+      acceptCgv: true,
+      cgvVersion: LEGAL_DOCUMENT_VERSIONS.cgv,
     },
   });
   expect(response.ok(), `order creation failed: ${await response.text()}`).toBeTruthy();

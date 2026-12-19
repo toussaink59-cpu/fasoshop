@@ -95,7 +95,7 @@ export default function ConversationThreadClient({ id, initialThread, initialUse
       const upRes = await fetch(`/api/conversations/${id}/upload`, { method: "POST", body: fd });
       const upData = await upRes.json();
       if (!upRes.ok) throw new Error(upData.error || "Upload échoué");
-      const sent = await sendMessage({ body: "", imageUrl: upData.url });
+      const sent = await sendMessage({ body: "", imagePath: upData.pathname });
       if (!sent) return;
     } catch (err) {
       setError(err.message || "Impossible d'envoyer cette photo.");

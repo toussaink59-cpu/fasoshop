@@ -1,4 +1,5 @@
 ﻿"use client";
+import { PRODUCT_LIMIT_WITHOUT_KYC } from "@/lib/vendor-product-limit.mjs";
 
 // app/vendor/dashboard/page.js — RÉÉCRITURE PRO (dev full-stack)
 // Design system : app/dashboard.css
@@ -80,7 +81,7 @@ export default function VendorDashboard() {
   const [resubmitDocNumber, setResubmitDocNumber] = useState("");
   const [resubmitError, setResubmitError] = useState("");
   const [resubmitting, setResubmitting] = useState(false);
-  const [docDataUrl, setDocDataUrl] = useState("");
+  const [docFile, setDocFile] = useState(null);
   const [docBusy, setDocBusy] = useState(false);
 
   // Nouveau produit
@@ -296,62 +297,43 @@ export default function VendorDashboard() {
   }
 
   /* ------------------------------------------------------------------- KYC */
-  async function compressImage(file, maxDim = 900, quality = 0.72) {
-    const raw = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-    const img = await new Promise((resolve, reject) => {
-      const i = new Image();
-      i.onload = () => resolve(i);
-      i.onerror = reject;
-      i.src = raw;
-    });
-    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(img.width * scale);
-    canvas.height = Math.round(img.height * scale);
-    canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", quality);
-  }
-
   async function handleDocFile(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const file = e.target.files?.[0] || null;
     setResubmitError("");
+    if (!file) { setDocFile(null); return; }
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setResubmitError("Format non supporté. Utilisez JPG, PNG ou WEBP."); return;
+      setDocFile(null);
+      setResubmitError("Format non supporté. Utilisez JPG, PNG ou WEBP.");
+      return;
     }
-    if (file.size > 8 * 1024 * 1024) { setResubmitError("Image trop lourde (8 Mo max)."); return; }
-    setDocBusy(true);
-    try { setDocDataUrl(await compressImage(file)); }
-    catch { setResubmitError("Impossible de lire cette image."); }
-    setDocBusy(false);
+    if (file.size > 5 * 1024 * 1024) {
+      setDocFile(null);
+      setResubmitError("Image trop lourde (5 Mo maximum).");
+      return;
+    }
+    setDocFile(file);
   }
 
   async function handleResubmitDocuments(e) {
     e.preventDefault();
     if (resubmitting) return;
     setResubmitError("");
-    if (!docDataUrl) { setResubmitError("La photo de la pièce d'identité est obligatoire."); return; }
+    if (!docFile) { setResubmitError("La photo de la pièce d'identité est obligatoire."); return; }
     if (!resubmitDocNumber.trim()) { setResubmitError("Le numéro de la pièce est requis."); return; }
     setResubmitting(true);
     try {
-      const res = await fetch("/api/vendor/shop", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          idDocumentType: resubmitDocType,
-          idDocumentNumber: resubmitDocNumber,
-          idDocumentUrl: docDataUrl,
-        }),
-      });
+      const formData = new FormData();
+      formData.append("file", docFile);
+      formData.append("documentType", "identity");
+      formData.append("identityType", resubmitDocType);
+      formData.append("documentNumber", resubmitDocNumber.trim());
+      const res = await fetch("/api/vendor/shop/documents", { method: "POST", body: formData });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erreur lors de la soumission.");
-      setShop(data.shop); setDocDataUrl("");
-      setSuccess("Pièce d'identité soumise ! Nous vérifions votre compte.");
+      const refreshed = await fetch("/api/vendor/shop", { cache: "no-store" }).then((response) => response.json());
+      if (refreshed.shop) setShop(refreshed.shop);
+      setDocFile(null);
+      setSuccess("Pièce d'identité transmise dans l'espace privé. Nous vérifions votre dossier.");
     } catch (err) {
       setResubmitError(err.message || "Impossible de soumettre votre pièce. Réessayez.");
     } finally {
@@ -416,6 +398,9 @@ export default function VendorDashboard() {
   const lowStockProducts = products.filter((p) => p.stock_quantity <= p.low_stock_threshold);
   const lowStockCount = lowStockProducts.length;
   const isActive = shop?.status === "active";
+  const isKycVerified = shop?.identity_verification_status === "verified";
+  const productLimitReached = !isKycVerified && products.length >= PRODUCT_LIMIT_WITHOUT_KYC;
+  const productSlotsRemaining = Math.max(0, PRODUCT_LIMIT_WITHOUT_KYC - products.length);
   const outOfStockCount = products.filter((p) => p.stock_quantity === 0).length;
 
   const filteredProducts = products.filter((p) => {
@@ -427,11 +412,11 @@ export default function VendorDashboard() {
   const DocUploadZone = (
     <>
       <label className="doc-upload-zone" htmlFor="vendor-doc-file">
-        {docDataUrl ? (
+        {docFile ? (
           <>
-            <img src={docDataUrl} alt="Aperçu de la pièce" className="doc-upload-preview" />
+            <strong>{docFile.name}</strong>
             <div className="doc-upload-hint" style={{ display: "flex", alignItems: "center", gap: 6, justifyContent: "center" }}>
-              <CheckCircleIcon size={16} /> Photo ajoutée — cliquez pour remplacer
+              <CheckCircleIcon size={16} /> Fichier sélectionné — cliquez pour remplacer
             </div>
           </>
         ) : (
@@ -440,7 +425,7 @@ export default function VendorDashboard() {
               <UploadIcon size={32} style={{ color: "var(--gold)" }} />
             </div>
             <strong>{docBusy ? "Traitement..." : "Photo de la pièce (recto) *"}</strong>
-            <div className="doc-upload-hint">JPG, PNG ou WEBP · 8 Mo max · image nette et lisible</div>
+            <div className="doc-upload-hint">JPG, PNG ou WEBP · 5 Mo max · image nette et lisible</div>
           </>
         )}
       </label>
@@ -530,31 +515,46 @@ export default function VendorDashboard() {
         </div>
 
         {/* ================= KYC ================= */}
-        {shop && shop.status === "pending" && (!shop.id_document_type || !shop.id_document_url) && (
+        {shop && shop.status === "pending" && (!shop.id_document_type || !shop.has_id_document) && (
           <div className="panel" style={{ marginBottom: 20, borderColor: "var(--warning)", background: "var(--warning-soft)" }}>
             <div className="panel-body">
               <h3 className="panel-title" style={{ marginBottom: 8 }}>
-                <CreditCardIcon size={18} style={{ color: "var(--warning)" }} /> Vérifiez votre identité pour activer votre boutique
+                <ClockIcon size={18} style={{ color: "var(--warning)" }} /> Boutique en attente d'approbation
               </h3>
               <p style={{ marginTop: 0 }}>
-                Votre compte vendeur est créé ! Soumettez votre pièce d'identité pour commencer à vendre
-                <strong> sans aucune limite</strong> de produits ou de gains.
+                Notre équipe doit approuver votre boutique avant toute publication. Le KYC est facultatif au démarrage : après approbation, vous pourrez vendre avec un maximum de 10 produits sans KYC. La vérification d'identité lèvera ce plafond et attribuera le badge bleu.
               </p>
               {resubmitError && <div className="error-box">{resubmitError}</div>}
-              {kycForm("Soumettre pour vérification")}
+              <p style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>Vous pouvez transmettre votre pièce dès maintenant, ou compléter le KYC après l'approbation.</p>
+              {kycForm("Transmettre ma pièce (facultatif)")}
             </div>
           </div>
         )}
 
-        {shop && shop.status === "pending" && shop.id_document_type && shop.id_document_url && (
+        {shop && shop.status === "pending" && shop.id_document_type && shop.has_id_document && (
           <div className="panel" style={{ marginBottom: 20, background: "var(--info-soft)", borderColor: "transparent" }}>
             <div className="panel-body" style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <ClockIcon size={18} style={{ color: "var(--info)", flexShrink: 0 }} />
               <span style={{ fontSize: "0.9rem" }}>
-                <strong>Boutique en attente de vérification.</strong> Notre équipe contrôle votre
-                {DOC_LABELS[shop.id_document_type] || shop.id_document_type} n° {shop.id_document_number}
-                — validation sous 24h.
+                <strong>Boutique en attente d'approbation.</strong> Votre pièce d'identité a bien été transmise dans l'espace privé et sera examinée séparément.
+                Vous pourrez publier des produits après l'approbation de la boutique, même sans KYC (10 produits maximum).
               </span>
+            </div>
+          </div>
+        )}
+
+        {shop && shop.status === "active" && !isKycVerified && (
+          <div className="panel" style={{ marginBottom: 20, borderColor: "#bfdbfe" }}>
+            <div className="panel-body">
+              <h3 className="panel-title" style={{ color: "#1d4ed8", marginBottom: 8 }}>
+                <BadgeCheckIcon size={18} /> Vérification d'identité facultative
+              </h3>
+              <p style={{ marginTop: 0, fontSize: "0.9rem", color: "var(--text-muted)" }}>
+                Votre boutique est approuvée et peut vendre. Vous pouvez publier jusqu'à {PRODUCT_LIMIT_WITHOUT_KYC} produits sans KYC. Faites vérifier votre identité pour lever ce plafond et obtenir le badge bleu.
+              </p>
+              {shop.identity_verification_status === "pending" && shop.has_id_document
+                ? <p role="status">Votre justificatif est en cours d'examen par notre équipe.</p>
+                : <>{resubmitError && <div className="error-box">{resubmitError}</div>}{kycForm("Soumettre mon identité")}</>}
             </div>
           </div>
         )}
@@ -597,7 +597,7 @@ export default function VendorDashboard() {
                   <span className="kpi-icon"><WalletIcon size={22} /></span>
                   <DeltaBadge delta={cockpitData.revenue.today_delta} baseline={cockpitData.revenue.yesterday} title="Comparé à hier" />
                 </div>
-                <div className="kpi-value">{fmt(cockpitData.revenue.today)} F</div>
+                <div className="kpi-value">{fmt(cockpitData.revenue.today)} FCFA</div>
                 <div className="kpi-label">Aujourd'hui</div>
               </div>
               <div className="kpi">
@@ -605,7 +605,7 @@ export default function VendorDashboard() {
                   <span className="kpi-icon"><BarChartIcon size={22} /></span>
                   <DeltaBadge delta={cockpitData.revenue.week_delta} baseline={cockpitData.revenue.prev_week} title="7 derniers jours comparés aux 7 jours précédents" />
                 </div>
-                <div className="kpi-value">{fmt(cockpitData.revenue.week)} F</div>
+                <div className="kpi-value">{fmt(cockpitData.revenue.week)} FCFA</div>
                 <div className="kpi-label">Cette semaine</div>
               </div>
               <div className="kpi">
@@ -613,7 +613,7 @@ export default function VendorDashboard() {
                   <span className="kpi-icon"><ClockIcon size={22} /></span>
                   <DeltaBadge delta={cockpitData.revenue.month_delta} baseline={cockpitData.revenue.prev_month} title="Mois en cours comparé au mois précédent complet" />
                 </div>
-                <div className="kpi-value">{fmt(cockpitData.revenue.month)} F</div>
+                <div className="kpi-value">{fmt(cockpitData.revenue.month)} FCFA</div>
                 <div className="kpi-label">Ce mois</div>
               </div>
               <div className="kpi">
@@ -698,7 +698,7 @@ export default function VendorDashboard() {
                         <div className="rank-bar-fill" style={{ width: `${Math.max(4, Math.round((Number(p.revenue) / maxTopRevenue) * 100))}%` }} />
                       </div>
                     </div>
-                    <span className="rank-amount">{fmt(p.revenue)} F</span>
+                    <span className="rank-amount">{fmt(p.revenue)} FCFA</span>
                   </div>
                 ))}
               </div>
@@ -787,10 +787,23 @@ export default function VendorDashboard() {
             <button className={`ftab ${activeFilter === "out" ? "active" : ""}`} onClick={() => setActiveFilter("out")}>
               Rupture <span className="ftab-count">{outOfStockCount}</span>
             </button>
-            <button className="btn btn-primary btn-sm" style={{ marginLeft: "auto" }} onClick={() => setShowForm((s) => !s)} disabled={!isActive}>
-              {showForm ? <><XCircleIcon size={14} /> Annuler</> : <><PlusIcon size={14} /> Ajouter un produit</>}
+            <button className="btn btn-primary btn-sm" style={{ marginLeft: "auto" }} onClick={() => setShowForm((s) => !s)} disabled={!isActive || productLimitReached}>
+              {showForm ? <><XCircleIcon size={14} /> Annuler</> : productLimitReached ? "Plafond atteint" : <><PlusIcon size={14} /> Ajouter un produit</>}
             </button>
           </div>
+
+          {isActive && !isKycVerified && (
+            <div role="status" style={{ padding: "12px 14px", marginBottom: 16, border: "1px solid #bfdbfe", background: "#eff6ff", color: "#1e40af", borderRadius: 10, fontSize: "0.86rem" }}>
+              {productLimitReached
+                ? <>Plafond de {PRODUCT_LIMIT_WITHOUT_KYC} produits atteint. Faites vérifier votre identité pour publier davantage et obtenir le badge bleu.</>
+                : <>Sans KYC, vous pouvez publier {productSlotsRemaining} produit(s) supplémentaire(s) ({products.length}/{PRODUCT_LIMIT_WITHOUT_KYC}). La vérification d'identité est facultative et lèvera le plafond.</>}
+            </div>
+          )}
+          {isActive && isKycVerified && (
+            <div role="status" style={{ padding: "10px 14px", marginBottom: 16, border: "1px solid #bfdbfe", background: "#eff6ff", color: "#1e40af", borderRadius: 10, fontSize: "0.86rem" }}>
+              Identité vérifiée : badge bleu attribué et plafond de produits levé.
+            </div>
+          )}
 
           {!isActive && (
             <p style={{ fontSize: "0.85rem", color: "var(--text-faint)", marginBottom: 16 }}>
@@ -798,7 +811,7 @@ export default function VendorDashboard() {
             </p>
           )}
 
-          {showForm && isActive && (
+          {showForm && isActive && !productLimitReached && (
             <div className="panel" style={{ marginBottom: 20 }}>
               <div className="panel-head"><h3 className="panel-title"><PlusIcon size={18} /> Nouveau produit</h3></div>
               <div className="panel-body">

@@ -12,7 +12,7 @@ const TYPE_LABELS = {
   payout_released: "Reversement disponible",
   payout_paid: "Reversement versé",
   message_new: "Message",
-  shop_verified: "Boutique vérifiée",
+  shop_verified: "Boutique approuvée",
   shop_rejected: "Boutique refusée",
   moderation_update: "Modération",
 };
