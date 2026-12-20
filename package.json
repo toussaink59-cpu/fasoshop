@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
-    "@sentry/nextjs": "^10.78.2",
+    "@sentry/nextjs": "^11.28.0",
     "@upstash/redis": "^1.41.1",
     "@vercel/blob": "^2.9.0",
     "bcryptjs": "^2.4.3",
