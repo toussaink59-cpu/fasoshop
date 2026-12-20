@@ -5,6 +5,12 @@ import PageReturnLink from "@/app/components/PageReturnLink";
 import { getCurrentUser } from "@/lib/session";
 import { getCategoriesTree } from "@/lib/queries/categories";
 
+export const metadata = {
+  title: "Questions fréquentes",
+  description: "Réponses aux questions fréquentes sur les paiements, la livraison, les retours et la vente sur Kimoxa.",
+  alternates: { canonical: "/faq" },
+};
+
 const FAQS = [
   {
     q: "Comment payer ma commande ?",

@@ -19,6 +19,7 @@ export const revalidate = 60;
 
 export const metadata = {
   title: "Accueil",
+  alternates: { canonical: "/" },
   description:
     "Kimoxa, la marketplace multi-vendeurs qui connecte l'Afrique qui vend à l'Afrique qui achète.",
 };
