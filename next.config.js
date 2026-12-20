@@ -48,11 +48,16 @@ const nextConfig = {
       "default-src 'self'",
       `script-src ${scriptSrc.join(" ")}`,
       "worker-src 'self' blob:",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "img-src 'self' data: blob: https:",
-      "font-src 'self' data: https://fonts.gstatic.com",
-      // connect-src : Plausible debloque (etait bloque dans les logs)
-      "connect-src 'self' https: https://*.ingest.sentry.io https://*.sentry.io https://plausible.io",
+      // Les polices (next/font) sont auto-hébergées : plus besoin de Google Fonts.
+      "style-src 'self' 'unsafe-inline'",
+      // Images : site, data/blob, et stockage produit Vercel Blob uniquement
+      // (aligné sur images.remotePatterns ci-dessus).
+      "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com",
+      "font-src 'self' data:",
+      // Appels réseau du navigateur : site (dont le tunnel /monitoring), Sentry,
+      // Plausible et Nominatim (géolocalisation inverse des adresses).
+      "connect-src 'self' https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://plausible.io https://nominatim.openstreetmap.org",
+      "manifest-src 'self'",
       "media-src 'self'",
       "object-src 'none'",
       "frame-src 'none'",
