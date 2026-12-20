@@ -13,25 +13,25 @@
     "test:e2e:report": "playwright show-report"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.1.0",
-    "@sentry/nextjs": "^10.75.2",
-    "@vercel/blob": "^2.8.0",
+    "@neondatabase/serverless": "^1.2.2",
+    "@sentry/nextjs": "^10.78.2",
+    "@upstash/redis": "^1.41.1",
+    "@vercel/blob": "^2.9.0",
     "bcryptjs": "^2.4.3",
     "jose": "^5.9.6",
-    "next": "16.5.1",
-    "postgres": "^3.4.4",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
+    "next": "16.5.3",
+    "postgres": "^3.4.11",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "resend": "^6.19.0",
-    "web-push": "^3.6.7",
-    "@upstash/redis": "^1.38.2"
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
     "artillery": "^2.0.34",
     "dotenv": "^16.4.5",
     "eslint": "10.15.0",
-    "eslint-config-next": "16.5.1"
+    "eslint-config-next": "16.5.3"
   },
   "overrides": {
     "postcss": "^8.5.23",
