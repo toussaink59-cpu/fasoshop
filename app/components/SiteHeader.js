@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import * as Sentry from "@sentry/nextjs";
 import { getCart, cartCount } from "@/lib/cart";
 import SideMenu from "@/app/components/SideMenu";
 import SearchBar from "@/app/components/SearchBar";
@@ -20,6 +21,12 @@ export default function SiteHeader({ initialUser, categories = [], searchValue =
     setMenuOpen(false);
     hamburgerRef.current?.focus();
   }
+
+  // Rattache les erreurs à un identifiant opaque (jamais d'e-mail ni de nom)
+  // pour que Sentry compte les utilisateurs impactés.
+  useEffect(() => {
+    Sentry.setUser(user?.id ? { id: String(user.id) } : null);
+  }, [user?.id]);
 
   useEffect(() => {
     const update = () => setCartCountValue(cartCount(getCart()));
