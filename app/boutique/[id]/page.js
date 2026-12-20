@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { getSiteUrl } from "@/lib/siteUrl";
 import sql from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { getPublicShop, getShopProducts } from "@/lib/queries/shopPublic";
@@ -39,7 +40,7 @@ export default async function BoutiquePage({ params }) {
         dangerouslySetInnerHTML={{
           __html: storeJsonLd(
             shop,
-            `${process.env.NEXT_PUBLIC_SITE_URL || "https://kimoxa.com"}/boutique/${id}`
+            `${getSiteUrl()}/boutique/${id}`
           ),
         }}
       />

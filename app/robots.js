@@ -1,5 +1,11 @@
+import { getSiteUrl, isSiteIndexable } from "@/lib/siteUrl";
+
 export default function robots() {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://kimoxa.com";
+  const baseUrl = getSiteUrl();
+  // Avant le lancement (pas de domaine) ou en Preview : on bloque l'indexation.
+  if (!isSiteIndexable()) {
+    return { rules: [{ userAgent: "*", disallow: "/" }] };
+  }
   return {
     rules: [
       {

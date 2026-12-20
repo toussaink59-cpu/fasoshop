@@ -1,6 +1,7 @@
 import { Inter, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import "./tokens.css";
+import { getSiteUrl, isSiteIndexable } from "@/lib/siteUrl";
 
 import { ToastProvider } from "@/lib/toast";
 import Script from "next/script";
@@ -27,9 +28,9 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "https://kimoxa.com"
-  ),
+  metadataBase: new URL(getSiteUrl()),
+  // Pas d'indexation tant que le domaine n'est pas configuré (voir lib/siteUrl.js).
+  robots: isSiteIndexable() ? undefined : { index: false, follow: false },
   title: {
     default: "Kimoxa — Marketplace multi-vendeurs pour toute l'Afrique",
     template: "%s | Kimoxa",

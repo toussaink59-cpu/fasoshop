@@ -1,4 +1,5 @@
 import sql from "@/lib/db";
+import { getSiteUrl } from "@/lib/siteUrl";
 
 // Force dynamic rendering (avoid DB timeout during build)
 export const dynamic = 'force-dynamic';
@@ -20,7 +21,7 @@ const STATIC_PAGES = [
 // Si la base est indisponible, on renvoie quand même les pages statiques
 // (plutôt qu'une erreur 500 qui ferait échouer la lecture par Google).
 export default async function sitemap() {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://kimoxa.com";
+  const baseUrl = getSiteUrl();
 
   const entries = [
     { url: `${baseUrl}/`, changeFrequency: "daily", priority: 1.0 },

@@ -1,4 +1,5 @@
 ﻿import { notFound } from "next/navigation";
+import { getSiteUrl } from "@/lib/siteUrl";
 import { getProductDetail, getProductReviews } from "@/lib/queries/productDetail";
 import { getCurrentUser } from "@/lib/session";
 import { getCategoriesTree } from "@/lib/queries/categories";
@@ -46,7 +47,7 @@ export default async function ProductDetailPage({ params }) {
         dangerouslySetInnerHTML={{
           __html: productJsonLd(
             product,
-            `${process.env.NEXT_PUBLIC_SITE_URL || "https://kimoxa.com"}/shop/${id}`
+            `${getSiteUrl()}/shop/${id}`
           ),
         }}
       />
