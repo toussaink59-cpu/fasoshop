@@ -7,6 +7,12 @@ import PageReturnLink from "@/app/components/PageReturnLink";
 import { getCurrentUser } from "@/lib/session";
 import { getCategoriesTree } from "@/lib/queries/categories";
 
+export const metadata = {
+  title: "Devenir vendeur",
+  description: "Ouvrez votre boutique sur Kimoxa : commissions claires, paiements sécurisés et visibilité auprès de milliers d'acheteurs.",
+  alternates: { canonical: "/devenir-vendeur" },
+};
+
 export default async function DevenirVendeurPage() {
   const [user, categories] = await Promise.all([getCurrentUser(), getCategoriesTree()]);
 

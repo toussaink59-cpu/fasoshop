@@ -7,6 +7,8 @@ import PageReturnLink from "@/app/components/PageReturnLink";
 
 export const metadata = {
   title: "À propos de Kimoxa",
+  description: "Kimoxa connecte les vendeurs et les acheteurs du Burkina Faso et d'Afrique avec des paiements Mobile Money sécurisés.",
+  alternates: { canonical: "/a-propos" },
 };
 
 export default async function AboutPage() {

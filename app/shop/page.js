@@ -13,17 +13,20 @@ export async function generateMetadata({ searchParams }) {
   if (q) {
     return {
       title: `Résultats pour "${q}"`,
+      robots: { index: false, follow: true },
       description: `Produits correspondant à "${q}" sur le catalogue Kimoxa.`,
     };
   }
   if (category) {
     return {
       title: `Catégorie : ${category}`,
+      alternates: { canonical: `/shop?category=${encodeURIComponent(category)}` },
       description: `Découvrez les produits de la catégorie ${category} sur Kimoxa.`,
     };
   }
   return {
     title: "Catalogue",
+    alternates: { canonical: "/shop" },
     description: "Parcourez tous les produits disponibles sur Kimoxa, toutes boutiques confondues.",
   };
 }

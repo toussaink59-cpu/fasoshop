@@ -8,9 +8,10 @@ import ShopClient from "./ShopClient";
 export async function generateMetadata({ params }) {
   const { id } = await params;
   const shop = await getPublicShop(Number(id));
-  if (!shop) return { title: "Boutique introuvable — Kimoxa" };
+  if (!shop) return { title: "Boutique introuvable — Kimoxa", robots: { index: false } };
   return {
     title: `${shop.name} — Boutique officielle | Kimoxa`,
+    alternates: { canonical: `/boutique/${id}` },
     description:
       shop.description ||
       `Découvrez les produits de ${shop.name} sur Kimoxa. Achetez local, vivez grand.`,

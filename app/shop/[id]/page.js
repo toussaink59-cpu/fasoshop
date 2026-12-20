@@ -1,20 +1,19 @@
-﻿import { ShoppingBagIcon } from "@/app/components/Icons";
-import Link from "next/link";
+﻿import { notFound } from "next/navigation";
 import { getProductDetail, getProductReviews } from "@/lib/queries/productDetail";
 import { getCurrentUser } from "@/lib/session";
 import { getCategoriesTree } from "@/lib/queries/categories";
 import { productJsonLd } from "@/lib/structuredData";
-import SiteHeader from "@/app/components/SiteHeader";
-import BottomNav from "@/app/components/BottomNav";
 import ProductDetailClient from "@/app/shop/[id]/ProductDetailClient";
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
+  if (!/^\d+$/.test(id)) return { title: "Produit introuvable", robots: { index: false } };
   const product = await getProductDetail(id);
-  if (!product) return { title: "Produit introuvable" };
+  if (!product) return { title: "Produit introuvable", robots: { index: false } };
 
   return {
     title: product.name,
+    alternates: { canonical: `/shop/${id}` },
     description: product.description
       ? product.description.slice(0, 160)
             : `${product.name} — achetez en toute confiance sur Kimoxa.`,
@@ -28,6 +27,7 @@ export async function generateMetadata({ params }) {
 
 export default async function ProductDetailPage({ params }) {
   const { id } = await params;
+  if (!/^\d+$/.test(id)) notFound();
 
   const [product, initialReviews, user, categories] = await Promise.all([
     getProductDetail(id),
@@ -36,21 +36,8 @@ export default async function ProductDetailPage({ params }) {
     getCategoriesTree(),
   ]);
 
-  if (!product) {
-    return (
-      <div className="shell">
-        <SiteHeader initialUser={user} categories={categories} />
-        <div className="content">
-          <div className="empty-state">
-            <div className="glyph"><ShoppingBagIcon size={48} style={{ color: "var(--ink-300)" }} /></div>
-            <p>Produit introuvable.</p>
-            <Link href="/shop">← Retour au catalogue</Link>
-          </div>
-        </div>
-        <BottomNav user={user} />
-      </div>
-    );
-  }
+  // Code HTTP 404 réel (et non une page 200) pour éviter les « soft 404 » dans Google.
+  if (!product) notFound();
 
   return (
     <>
