@@ -36,7 +36,7 @@ export default function CategoryQuickLinks({ categories = [] }) {
   }).slice(0, 5);
 
   return (
-    <nav className={styles.section} aria-label="Catégories disponibles">
+    <nav id="categories" className={styles.section} aria-label="Catégories disponibles">
       <div className={styles.heading}>
         <h2>Catégories</h2>
         <Link href="/shop">Tout voir <span aria-hidden="true">→</span></Link>
