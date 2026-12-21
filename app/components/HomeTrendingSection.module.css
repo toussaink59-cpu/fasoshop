@@ -1,0 +1,26 @@
+
+.section { width:min(1200px,calc(100% - 28px)); margin:0 auto; padding:2px 0 12px; }
+.heading { display:flex; align-items:end; justify-content:space-between; gap:10px; margin:0 0 12px; }
+.heading h2 { margin:3px 0 0; color:var(--surface-dark); font-size:1.05rem; line-height:1.2; font-weight:850; }
+.eyebrow { color:var(--cta); font-size:.62rem; line-height:1.2; font-weight:850; letter-spacing:.13em; text-transform:uppercase; }
+.viewAll { color:var(--surface-dark); font-size:.74rem; font-weight:800; text-decoration:none; white-space:nowrap; }
+.grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; align-items:stretch; }
+.card { min-width:0; }
+.card :global(.shop-card-compact) { display:flex; width:100%; min-width:0; height:100%; padding:7px; border-radius:14px; box-shadow:0 4px 16px rgba(13,18,32,.06); }
+.card :global(.shop-card-fav) { top:6px; right:6px; width:28px; height:28px; }
+.card :global(.shop-card-fav svg) { width:15px; height:15px; }
+.card :global(.shop-card-image-wrap) { width:100%; height:auto; aspect-ratio:1/1; margin-bottom:7px; overflow:hidden; border-radius:9px; background:var(--surface); }
+.card :global(.shop-card-image) { width:100%; height:100%; object-fit:contain; }
+.card :global(.shop-card-name) { display:-webkit-box; min-height:2.4em; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; font-size:clamp(.64rem,2.5vw,.8rem); line-height:1.2; }
+.card :global(.shop-card-condition),.card :global(.shop-card-shop-row) { display:none; }
+.card :global(.shop-card-rating) { gap:2px; margin-top:5px; font-size:.62rem; }
+.card :global(.shop-card-rating .stars svg) { width:10px; height:10px; }
+.card :global(.price-display) { display:flex; flex-direction:column; align-items:flex-start; gap:2px; margin:6px 0; }
+.card :global(.price-current) { font-size:clamp(.59rem,2.35vw,.75rem); font-weight:850; line-height:1.2; white-space:nowrap; }
+.card :global(.price-old) { font-size:.58rem; line-height:1.1; }
+.card :global(.btn) { width:100%; min-height:36px; height:auto; padding:5px 2px; font-size:.62rem; line-height:1.1; white-space:nowrap; border-radius:8px; }
+.state { display:flex; flex-direction:column; gap:5px; padding:18px; border:1px solid var(--line); border-radius:16px; background:#fff; color:var(--surface-dark); font-size:.84rem; }
+.state span { color:var(--text-muted); font-size:.78rem; }
+.state a { align-self:flex-start; margin-top:5px; color:var(--surface-dark); font-weight:800; }
+@media (max-width:359px) { .grid { gap:6px; } .card :global(.shop-card-compact) { padding:5px; } .card :global(.btn) { font-size:.57rem; } .card :global(.shop-card-name) { font-size:.61rem; } .card :global(.price-current) { font-size:.55rem; } }
+@media (min-width:768px) { .section { padding:8px 0 18px; } .heading h2 { font-size:1.25rem; } .grid { gap:14px; } .card :global(.shop-card-compact) { padding:12px; border-radius:18px; } .card :global(.shop-card-name) { font-size:.95rem; } .card :global(.price-current) { font-size:.9rem; } .card :global(.btn) { min-height:42px; font-size:.78rem; } }

@@ -192,16 +192,16 @@ export default function NotificationBell({ inline = false } = {}) {
         aria-label="Notifications"
         style={inline ? {
           position: "relative",
-          width: 36,
-          height: 36,
-          borderRadius: "50%",
-          background: "transparent",
-          border: "1px solid rgba(242, 240, 234, 0.28)",
+          width: 44,
+          height: 44,
+          borderRadius: 14,
+          background: "#fff",
+          border: "1px solid rgba(13, 18, 32, 0.1)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
           cursor: "pointer",
-          color: "var(--text-on-dark)",
+          color: "var(--surface-dark)",
           boxShadow: "none",
         } : {
           position: "relative",

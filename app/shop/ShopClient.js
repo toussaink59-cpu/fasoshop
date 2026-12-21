@@ -363,6 +363,7 @@ function ShopContent({
   function applyFilters() {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
+    if (searchParams.get("deals") === "1") params.set("deals", "1");
     Object.entries(draftFilters).forEach(([key, val]) => {
       if (!val) return;
       // L'API et le server component attendent "category", pas "categorySlug"

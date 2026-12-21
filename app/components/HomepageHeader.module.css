@@ -1,0 +1,11 @@
+
+.homeHeaderRow{width:min(1200px,100%);min-height:68px;margin:0 auto;padding:8px 14px;display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:12px}
+.menuButton,.iconButton{position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;border:1px solid rgba(13,18,32,.1);border-radius:14px;background:#fff;color:var(--surface-dark);text-decoration:none;cursor:pointer}
+.menuButton:hover,.iconButton:hover{background:var(--surface)}
+.menuButton:focus-visible,.iconButton:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.homeLogo{min-width:0;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.homeLogo :global(.kimoxa-logo){justify-content:center}
+.homeLogo :global(.kimoxa-wordmark){color:var(--surface-dark)!important}
+.homeActions{display:flex;align-items:center;gap:8px}
+@media(min-width:768px){.homeHeaderRow{min-height:76px;padding:10px 24px;grid-template-columns:52px minmax(0,1fr) auto}.menuButton,.iconButton{width:48px;height:48px}}
+@media(max-width:380px){.homeHeaderRow{padding-inline:10px;gap:7px}.homeActions{gap:5px}.menuButton,.iconButton{width:42px;min-width:42px;height:42px}}

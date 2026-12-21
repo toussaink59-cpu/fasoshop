@@ -2,16 +2,16 @@ import Link from "next/link";
 import styles from "./HomeCategoryShortcuts.module.css";
 
 export default function HomeCategoryShortcuts({ categories = [], hasError = false }) {
-  const available = Array.isArray(categories)
-    ? categories.filter((category) => Number(category.active_product_count) > 0)
-    : [];
-
+  const available = Array.isArray(categories) ? categories : [];
+  const leafCategories = available.flatMap((parent) => {
+    const children = (parent.children || []).filter((child) => Number(child.active_product_count) > 0);
+    if (children.length) return children;
+    return Number(parent.active_product_count) > 0 ? [parent] : [];
+  });
   const shortcuts = [
     { id: "all", name: "Tout voir", slug: null, emoji: "✦", count: null },
-    ...available.map((category) => ({
-      id: category.id,
-      name: category.name,
-      slug: category.slug,
+    ...leafCategories.map((category) => ({
+      id: category.id, name: category.name, slug: category.slug,
       emoji: category.emoji || category.name?.slice(0, 1) || "✦",
       count: Number(category.active_product_count) || 0,
     })),

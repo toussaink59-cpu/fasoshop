@@ -47,6 +47,7 @@ export default async function ShopPage({ searchParams }) {
     brand: sp?.brand || null,
     city: sp?.city || null,
     minRating: sp?.minRating || null,
+    dealsOnly: sp?.deals === "1",
     sort: sp?.sort || "newest",
   };
 

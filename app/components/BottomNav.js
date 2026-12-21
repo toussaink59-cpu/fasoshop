@@ -4,9 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { getCart, cartCount } from "@/lib/cart";
-import { HomeIcon, SearchIcon, ShoppingCartIcon, MessageIcon, UserIcon } from "@/app/components/Icons";
+import { HomeIcon, SearchIcon, ShoppingCartIcon, MessageIcon, UserIcon, ShoppingBagIcon, PercentIcon } from "@/app/components/Icons";
 
-export default function BottomNav({ user }) {
+export default function BottomNav({ user, variant = "default" }) {
   const pathname = usePathname();
   const [count, setCount] = useState(0);
   const [unread, setUnread] = useState(0);
@@ -36,13 +36,22 @@ export default function BottomNav({ user }) {
 
   const accountHref = !user ? "/login" : user.role === "vendor" ? "/vendor/dashboard" : user.role === "admin" ? "/admin/dashboard" : "/account";
 
-  const items = [
+  const accountMatch = (p) => ["/login", "/orders", "/account", "/vendor/dashboard", "/admin/dashboard"].some((h) => p === h || p.startsWith(h + "/"));
+  const defaultItems = [
     { href: "/", label: "Accueil", Icon: HomeIcon, match: (p) => p === "/" },
     { href: "/shop", label: "Catégories", Icon: SearchIcon, match: (p) => p.startsWith("/shop") },
     { href: "/cart", label: "Panier", Icon: ShoppingCartIcon, match: (p) => p.startsWith("/cart"), badge: count },
     { href: "/messages", label: "Messages", Icon: MessageIcon, match: (p) => p.startsWith("/messages"), badge: unread },
-    { href: accountHref, label: "Compte", Icon: UserIcon, match: (p) => ["/login", "/orders", "/account", "/vendor/dashboard", "/admin/dashboard"].some((h) => p === h || p.startsWith(h + "/")) },
+    { href: accountHref, label: "Compte", Icon: UserIcon, match: accountMatch },
   ];
+  const homepageItems = [
+    { href: "/", label: "Accueil", Icon: HomeIcon, match: (p) => p === "/" },
+    { href: "/#categories", label: "Catégories", Icon: SearchIcon, match: () => false },
+    { href: "/shop", label: "Boutique", Icon: ShoppingBagIcon, match: (p) => p.startsWith("/shop"), featured: true },
+    { href: "/shop?deals=1", label: "Offres", Icon: PercentIcon, match: () => false },
+    { href: accountHref, label: "Compte", Icon: UserIcon, match: accountMatch },
+  ];
+  const items = variant === "homepage" ? homepageItems : defaultItems;
 
   return (
     <nav className="bottom-nav" aria-label="Navigation principale">
@@ -53,7 +62,7 @@ export default function BottomNav({ user }) {
           <Link
             key={item.label}
             href={item.href}
-            className={`bottom-nav-item ${item.href === "/cart" ? "bottom-nav-item-primary " : ""}${active ? "is-active" : ""}`}
+            className={`bottom-nav-item ${item.href === "/cart" || item.featured ? "bottom-nav-item-primary " : ""}${active ? "is-active" : ""}`}
             aria-current={active ? "page" : undefined}
           >
             <span className="bottom-nav-icon" style={{ position: "relative" }}>

@@ -10,7 +10,7 @@ import BottomNav from "@/app/components/BottomNav";
 import HeroCarousel from "@/app/components/HeroCarousel";
 import Footer from "@/app/components/Footer";
 import FlashSaleSection from "@/app/components/FlashSaleSection";
-import HorizontalProductSection from "@/app/components/HorizontalProductSection";
+import HomeTrendingSection from "@/app/components/HomeTrendingSection";
 import HomeCategoryShortcuts from "@/app/components/HomeCategoryShortcuts";
 import HomeSearchRow from "@/app/components/HomeSearchRow";
 import HomePromoBanner from "@/app/components/HomePromoBanner";
@@ -91,10 +91,9 @@ async function HomeContent({ dataPromise }) {
         categories={categories}
         showSearch={false}
         showNotifications
+        homepage
       />
       <HomeSearchRow />
-      <div className="woven-strip" aria-hidden="true" />
-
       <main className="home-main">
         <HeroCarousel
           featuredProducts={newArrivals}
@@ -107,13 +106,7 @@ async function HomeContent({ dataPromise }) {
         />
         <FlashSaleSection initialProducts={flashSales} />
 
-        <HorizontalProductSection
-          title="Nouveautés"
-          icon={null}
-          seeAllHref={null}
-          products={newArrivals}
-          user={user}
-        />
+        <HomeTrendingSection products={newArrivals} user={user} hasError={data.heroError} />
         <HomePromoBanner products={newArrivals} />
 
         <HomeFeed
@@ -128,7 +121,7 @@ async function HomeContent({ dataPromise }) {
         )}
       </main>
       <Footer />
-      <BottomNav user={user} />
+      <BottomNav user={user} variant="homepage" />
     </div>
   );
 }

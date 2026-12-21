@@ -9,9 +9,10 @@ import SideMenu from "@/app/components/SideMenu";
 import SearchBar from "@/app/components/SearchBar";
 import NotificationBell from "@/app/components/NotificationBell";
 import KimoxaLogo from "@/app/components/KimoxaLogo";
+import homeHeaderStyles from "./HomepageHeader.module.css";
 import { MenuIcon, UserIcon, ShoppingCartIcon, HeartIcon } from "@/app/components/Icons";
 
-export default function SiteHeader({ initialUser, categories = [], searchValue = "", showSearch = true, showNotifications = false }) {
+export default function SiteHeader({ initialUser, categories = [], searchValue = "", showSearch = true, showNotifications = false, homepage = false }) {
   const router = useRouter();
   const [user, setUser] = useState(initialUser);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -51,8 +52,25 @@ export default function SiteHeader({ initialUser, categories = [], searchValue =
 
   return (
     <>
-      <header className="site-header">
-        <div className="site-header-row">
+      <header className={homepage ? "site-header site-header-home" : "site-header"}>
+        {homepage ? (
+          <div className={homeHeaderStyles.homeHeaderRow}>
+            <button className={homeHeaderStyles.menuButton} onClick={() => setMenuOpen(true)} aria-label="Ouvrir le menu" aria-expanded={menuOpen} aria-haspopup="dialog" ref={hamburgerRef} type="button">
+              <MenuIcon size={22} />
+            </button>
+            <Link href="/" className={homeHeaderStyles.homeLogo} aria-label="Kimoxa — accueil">
+              <KimoxaLogo size={30} />
+            </Link>
+            <div className={homeHeaderStyles.homeActions}>
+              {showNotifications && <NotificationBell inline />}
+              <Link href="/cart" className={homeHeaderStyles.iconButton} aria-label={"Panier" + (cartCountValue > 0 ? ", " + cartCountValue + " article(s)" : "")}>
+                <ShoppingCartIcon size={21} />
+                {cartCountValue > 0 && <span className="site-header-badge">{cartCountValue > 9 ? "9+" : cartCountValue}</span>}
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="site-header-row">
 
           <Link href="/" className="site-header-logo" aria-label="Kimoxa — accueil">
             <KimoxaLogo size={24} />
@@ -121,7 +139,8 @@ export default function SiteHeader({ initialUser, categories = [], searchValue =
               )}
             </Link>
           </div>
-        </div>
+          </div>
+        )}
       </header>
 
       <SideMenu

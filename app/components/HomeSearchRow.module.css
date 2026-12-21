@@ -29,22 +29,11 @@
 }
 
 .filterLink {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 46px;
-  padding: 0 15px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface-raised);
-  color: var(--text);
-  font-size: 0.82rem;
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
+  display:inline-flex;flex:0 0 46px;align-items:center;justify-content:center;
+  width:46px;min-height:46px;padding:0;border:1px solid var(--line);
+  border-radius:50%;background:var(--surface-raised);color:var(--text);text-decoration:none;
 }
+.filterLink span{display:none}
 
 .filterLink:hover { border-color: var(--gold); color: var(--surface-dark); }
 
@@ -52,7 +41,6 @@
   .searchRow { padding-right: 10px; padding-left: 10px; }
   .inner { gap: 7px; }
   .filterLink { width: 46px; padding: 0; }
-  .filterLink span { display: none; }
 }
 
 @media (min-width: 768px) {

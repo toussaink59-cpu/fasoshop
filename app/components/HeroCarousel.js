@@ -15,7 +15,7 @@ import styles from "./HeroCarousel.module.css";
 
 const AUTOPLAY_MS = 6500;
 const SWIPE_THRESHOLD = 42;
-const MAX_SLIDES = 4;
+const MAX_SLIDES = 3;
 
 const BRAND_SLIDE = {
   key: "brand",
@@ -32,8 +32,13 @@ function formatFcfa(value) {
     : "Prix indisponible";
 }
 
+function hasLiveFlashSale(product) {
+  const end = product?.flash_sale_ends_at ? new Date(product.flash_sale_ends_at).getTime() : 0;
+  return Number.isFinite(end) && end > Date.now();
+}
+
 function priorityOf(product) {
-  if (product.flash_sale_ends_at) return 4;
+  if (hasLiveFlashSale(product)) return 4;
   if (hasDiscount(product)) return 3;
   if (product.is_sponsored) return 2;
   return 1;
@@ -173,7 +178,7 @@ export default function HeroCarousel({
             const reviewCount = product ? Number(product.review_count) || 0 : 0;
             const imageIsBroken = Boolean(brokenImages[slide.key]);
             const imageIsLoaded = Boolean(loadedImages[slide.key]);
-            const timedSale = Boolean(product?.flash_sale_ends_at);
+            const timedSale = hasLiveFlashSale(product);
             const description = typeof product?.description === "string"
               ? product.description.trim()
               : "";

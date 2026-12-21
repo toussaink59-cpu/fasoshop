@@ -143,7 +143,7 @@ export default function ProductCard({ p, user, compact = false }) {
             <CheckCircleIcon size={16} /> Ajouté
           </span>
         ) : (
-          "Ajouter au panier"
+          compact ? "Ajouter" : "Ajouter au panier"
         )}
       </button>
     </div>

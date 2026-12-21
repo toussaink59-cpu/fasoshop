@@ -8047,3 +8047,37 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
   color: var(--text-muted);
   font-size: 0.85rem;
 }
+
+
+/* Accueil Kimoxa — en-tête blanc de la maquette mobile de référence. */
+.home-shell .site-header-home {
+  background:#fff !important;
+  color:var(--surface-dark) !important;
+  border-bottom:1px solid rgba(13,18,32,.09) !important;
+  box-shadow:0 4px 16px rgba(13,18,32,.045);
+}
+.home-shell .site-header-home .kimoxa-wordmark { color:var(--surface-dark) !important; }
+.home-shell .site-header-home .site-header-badge {
+  background:var(--gold) !important;
+  color:var(--surface-dark) !important;
+}
+.home-shell .site-header-home .notif-bell-inline button {
+  width:44px !important;
+  height:44px !important;
+  border-radius:14px !important;
+  background:#fff !important;
+  border:1px solid rgba(13,18,32,.1) !important;
+  color:var(--surface-dark) !important;
+  box-shadow:none !important;
+}
+.home-shell .site-header-home .notif-bell-inline button svg { color:var(--surface-dark) !important; }
+.home-shell .site-header-home .homeHeaderRow { background:#fff; }
+.home-shell .site-header-home .homeLogo svg path:first-child { fill:var(--surface-dark)!important; }
+.home-shell .site-header-home .homeLogo svg path:nth-child(2) { fill:var(--gold)!important; }
+.home-shell .site-header-home .homeLogo svg circle { fill:#fff!important; }
+.home-shell .home-main { display:flex; flex-direction:column; gap:8px; width:100%; padding-bottom:28px; }
+.home-shell .home-main > .hero { margin-top:12px; }
+@media (min-width:768px) {
+  .home-shell .site-header-home { box-shadow:0 5px 20px rgba(13,18,32,.05); }
+  .home-shell .home-main { gap:14px; }
+}

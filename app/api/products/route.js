@@ -57,6 +57,7 @@ export async function GET(request) {
       brand: searchParams.get("brand"),
       city: searchParams.get("city"),
       minRating: searchParams.get("minRating"),
+      dealsOnly: searchParams.get("deals") === "1",
       sort: searchParams.get("sort"),
     };
 
