@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import TrustStrip from "@/app/components/TrustStrip";
 import { getCategoriesTree } from "@/lib/queries/categories";
 import { getCurrentUser } from "@/lib/session";
 import { getActiveFlashSales } from "@/lib/queries/flashSales";
@@ -116,7 +115,6 @@ async function HomeContent({ dataPromise }) {
           user={user}
         />
         <HomePromoBanner products={newArrivals} />
-        <TrustStrip />
 
         <HomeFeed
           initialProducts={data.feed}
