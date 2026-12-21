@@ -327,11 +327,11 @@ export default function HeroCarousel({
                         <svg width="46" height="46" viewBox="0 0 64 64">
                           <path
                             d="M10 4h16l9 9-11 11 11 11-9 9H10l11-11L10 21z"
-                            fill="#0F172A"
+                            fill="var(--surface-dark)"
                           />
                           <path
                             d="M54 4L30 32l24 28H42L18 32 42 4z"
-                            fill="#D4AF37"
+                            fill="var(--gold)"
                           />
                           <circle cx="31" cy="32" r="5" fill="#FFFFFF" />
                         </svg>
