@@ -27,8 +27,10 @@ export default function SiteHeader({initialUser,categories=[],searchValue="",hom
     </div>
     <div className="site-header-actions">
      {!homeLayout?<button className="site-header-icon-btn site-header-hamburger" onClick={()=>setMenuOpen(true)} aria-label="Ouvrir le menu" aria-expanded={menuOpen} aria-haspopup="dialog" ref={hamburgerRef}><MenuIcon size={22}/></button>:<NotificationBell placement="inline"/>}
-     <Link href={accountLink()} className="site-header-icon-btn site-header-account" aria-label="Compte"><UserIcon size={22}/></Link>
-     <Link href="/favoris" className="site-header-icon-btn site-header-favoris-mobile" aria-label="Favoris"><HeartIcon size={22}/></Link>
+     {!homeLayout ? <>
+      <Link href={accountLink()} className="site-header-icon-btn site-header-account" aria-label="Compte"><UserIcon size={22}/></Link>
+      <Link href="/favoris" className="site-header-icon-btn site-header-favoris-mobile" aria-label="Favoris"><HeartIcon size={22}/></Link>
+     </> : null}
      <Link href="/cart" className="site-header-icon-btn" aria-label="Panier"><ShoppingCartIcon size={22}/>{cartCountValue>0?<span className="site-header-badge">{cartCountValue>9?"9+":cartCountValue}</span>:null}</Link>
     </div>
    </div>
