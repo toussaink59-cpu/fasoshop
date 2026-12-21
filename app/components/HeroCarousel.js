@@ -43,7 +43,12 @@ function buildSlides(flashSales, featuredProducts) {
   const byId = new Map();
   [...(Array.isArray(flashSales) ? flashSales : []),
     ...(Array.isArray(featuredProducts) ? featuredProducts : [])].forEach((product) => {
-    if (!product || product.id == null || byId.has(String(product.id))) return;
+    if (
+      !product ||
+      product.id == null ||
+      byId.has(String(product.id)) ||
+      !String(product.name || "").trim()
+    ) return;
     const image = Array.isArray(product.images)
       ? product.images.find((value) => typeof value === "string" && value.trim())
       : null;
@@ -169,6 +174,12 @@ export default function HeroCarousel({
             const imageIsBroken = Boolean(brokenImages[slide.key]);
             const imageIsLoaded = Boolean(loadedImages[slide.key]);
             const timedSale = Boolean(product?.flash_sale_ends_at);
+            const description = typeof product?.description === "string"
+              ? product.description.trim()
+              : "";
+            const titleWords = product?.name ? String(product.name).trim().split(/\s+/) : [];
+            const accentWord = titleWords.length > 1 ? titleWords.pop() : titleWords[0] || "";
+            const titleLead = titleWords.length > 1 ? titleWords.join(" ") : "";
             const eyebrow = timedSale
               ? "Vente flash"
               : discounted
@@ -190,10 +201,13 @@ export default function HeroCarousel({
                   {product ? (
                     <>
                       <span className={styles.eyebrow}>{eyebrow}</span>
-                      <h2 className={styles.title}>{product.name}</h2>
-                      <p className={styles.subtitle}>
-                        À découvrir dès maintenant sur Kimoxa.
-                      </p>
+                      <h2 className={styles.title}>
+                        {titleLead ? <>{titleLead} </> : null}
+                        <span className={styles.titleAccent}>{accentWord}</span>
+                      </h2>
+                      {description && (
+                        <p className={styles.subtitle}>{description}</p>
+                      )}
                       <div className={styles.meta}>
                         {product.shop_name && (
                           <span className={styles.shop}>
