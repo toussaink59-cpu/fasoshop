@@ -97,7 +97,7 @@ export default function ProductCard({ p, user, compact = false }) {
               alt={p.name}
               width={400}
               height={400}
-              sizes="(max-width: 700px) 50vw, 220px"
+              sizes={compact ? "(max-width: 767px) 30vw, 220px" : "(max-width: 700px) 50vw, 220px"}
               className="shop-card-image"
               loading="lazy"
             />
