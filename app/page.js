@@ -1,6 +1,5 @@
 import {Suspense} from "react";
 import {redirect} from "next/navigation";
-import TrustStrip from "@/app/components/TrustStrip";
 import {getCategoriesTree} from "@/lib/queries/categories";
 import {getCurrentUser} from "@/lib/session";
 import {getActiveFlashSales} from "@/lib/queries/flashSales";
@@ -35,16 +34,15 @@ async function HomePageContent(){
  return <div className="shell">
   <h1 className="sr-only">Kimoxa, la marketplace des commerçants du Burkina Faso</h1>
   <SiteHeader initialUser={user} categories={categories} homeLayout showFilterButton/>
-  <div className="woven-strip"/>
   <main className="homepage-reference">
    <HeroCarousel featuredProducts={heroProducts} status={heroStatus}/>
    <CategoryQuickLinks categories={categories}/>
    <HomeFeaturedProducts products={newArrivals} user={user} status={heroStatus}/>
    <HomePromotionBanner products={newArrivals}/>
-   <TrustStrip/><FlashSaleSection initialProducts={flashSales}/>
+   <FlashSaleSection initialProducts={flashSales}/>
    <HomeFeed initialProducts={feedResult.products} user={user} excludeIds={featuredIds}/>
   </main>
-  <Footer/><BottomNav user={user}/>
+  <Footer/><BottomNav user={user} variant="homepage"/>
  </div>;
 }
 export default function HomePage(){return <Suspense fallback={<HomepageLoading/>}><HomePageContent/></Suspense>;}

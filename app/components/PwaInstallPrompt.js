@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { SmartphoneIcon, XIcon } from "@/app/components/Icons";
 
 export default function PwaInstallPrompt() {
+  const pathname = usePathname() || "/";
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [showIosHint, setShowIosHint] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -52,7 +54,7 @@ export default function PwaInstallPrompt() {
     try { localStorage.setItem("pwa-install-dismissed", "1"); } catch {}
   }
 
-  if (!visible) return null;
+  if (pathname === "/" || !visible) return null;
 
   if (deferredPrompt) {
     return (

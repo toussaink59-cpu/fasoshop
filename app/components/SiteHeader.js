@@ -20,7 +20,7 @@ export default function SiteHeader({initialUser,categories=[],searchValue="",hom
   <header className={homeLayout?"site-header site-header-home":"site-header"}>
    <div className="site-header-row">
     {homeLayout?<button className="site-header-icon-btn site-header-hamburger" onClick={()=>setMenuOpen(true)} aria-label="Ouvrir le menu" aria-expanded={menuOpen} aria-haspopup="dialog" ref={hamburgerRef}><MenuIcon size={22}/></button>:null}
-    <Link href="/" className="site-header-logo" aria-label="Kimoxa — accueil"><KimoxaLogo light={homeLayout} size={24}/></Link>
+    <Link href="/" className="site-header-logo" aria-label="Kimoxa — accueil"><KimoxaLogo size={24}/></Link>
     {!homeLayout?<div className="site-header-search-compact"><SearchBar initialValue={searchValue}/></div>:null}
     <div className="site-header-desktop-actions"><Link href="/devenir-vendeur" className="btn-header-link">Devenir vendeur</Link><Link href="/favoris" className="btn-header-link"><HeartIcon size={16} style={{marginRight:6}}/>Favoris</Link>
      {user?<><Link href={accountLink()} className="btn-header-link"><UserIcon size={16} style={{marginRight:6}}/>Bonjour, {user.full_name?.split(" ")[0]}</Link><button className="btn-header-link" onClick={handleDesktopLogout}>Déconnexion</button></>:<Link href="/login" className="btn-header-link"><UserIcon size={16} style={{marginRight:6}}/>Compte</Link>}

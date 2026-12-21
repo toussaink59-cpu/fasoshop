@@ -8079,3 +8079,128 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
  .home-featured-grid .shop-card-compact>.shop-card-add-compact{width:40px;height:40px;min-width:40px;min-height:40px}
  .bottom-nav-item.is-center-action .bottom-nav-icon{margin-top:-30px}
 }
+
+
+/* Accueil Kimoxa — composition précise de la maquette de référence. */
+.site-header-home {
+  background:#fff !important;
+  color:var(--surface-dark) !important;
+  border-bottom:1px solid rgba(13,18,32,.09) !important;
+  box-shadow:0 4px 16px rgba(13,18,32,.045);
+}
+.site-header-home .site-header-row {
+  display:grid;
+  grid-template-columns:44px minmax(0,1fr) auto;
+  align-items:center;
+  min-height:68px;
+  height:auto;
+  max-width:1200px;
+  padding:8px 14px;
+  gap:10px;
+}
+.site-header-home .site-header-hamburger {
+  display:flex !important;
+  width:44px !important;
+  min-width:44px !important;
+  height:44px !important;
+  border:1px solid rgba(13,18,32,.1);
+  border-radius:14px;
+  color:var(--surface-dark) !important;
+  background:#fff;
+}
+.site-header-home .site-header-logo {
+  justify-content:center;
+  text-align:center;
+  color:var(--surface-dark) !important;
+  padding:0 4px;
+}
+.site-header-home .site-header-logo .kimoxa-wordmark {
+  color:var(--surface-dark) !important;
+}
+.site-header-home .site-header-desktop-actions,
+.site-header-home .site-header-account,
+.site-header-home .site-header-favoris-mobile {
+  display:none !important;
+}
+.site-header-home .site-header-actions {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:7px;
+}
+.site-header-home .site-header-actions .site-header-icon-btn,
+.site-header-home .site-header-actions .notif-bell-inline > button {
+  width:44px !important;
+  min-width:44px !important;
+  height:44px !important;
+  border:1px solid rgba(13,18,32,.1) !important;
+  border-radius:14px !important;
+  background:#fff !important;
+  color:var(--surface-dark) !important;
+  box-shadow:none !important;
+}
+.site-header-home .site-header-actions .site-header-icon-btn:hover,
+.site-header-home .site-header-actions .notif-bell-inline > button:hover {
+  background:var(--surface) !important;
+}
+.site-header-home .site-header-badge {
+  background:var(--cta) !important;
+  color:#fff !important;
+}
+.site-header-home-search {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 48px;
+  align-items:center;
+  gap:10px;
+  width:min(100%,1200px);
+  margin:0 auto;
+  padding:0 14px 14px;
+}
+.site-header-home-search .search-bar-wrap { width:100%; min-width:0; }
+.site-header-home-search .search-bar-standalone {
+  min-height:46px;
+  padding:0 15px;
+  background:var(--surface);
+  border:1px solid rgba(13,18,32,.09);
+  border-radius:999px;
+  box-shadow:inset 0 1px 2px rgba(13,18,32,.025);
+}
+.site-header-home-search .home-filter-button {
+  width:46px;
+  height:46px;
+  flex-basis:46px;
+  background:var(--surface-dark);
+  color:var(--gold) !important;
+  border:1px solid var(--surface-dark);
+  box-shadow:none;
+}
+.homepage-reference .hero { margin-top:14px; }
+.homepage-reference .bottom-nav-item.is-center-action .bottom-nav-icon {
+  background:var(--gold) !important;
+  color:var(--surface-dark) !important;
+  border-color:#fff !important;
+}
+.homepage-reference .bottom-nav-item.is-center-action .bottom-nav-label {
+  color:var(--surface-dark) !important;
+  font-weight:800;
+}
+@media(max-width:390px) {
+  .site-header-home .site-header-row { grid-template-columns:42px minmax(0,1fr) auto; gap:7px; padding:8px 10px; }
+  .site-header-home .site-header-hamburger { width:42px !important; min-width:42px !important; height:42px !important; }
+  .site-header-home .site-header-actions { gap:5px; }
+  .site-header-home .site-header-actions .site-header-icon-btn,
+  .site-header-home .site-header-actions .notif-bell-inline > button {
+    width:40px !important; min-width:40px !important; height:40px !important;
+  }
+  .site-header-home-search { padding:0 10px 12px; gap:8px; }
+}
+@media(min-width:768px) {
+  .site-header-home .site-header-row { grid-template-columns:50px minmax(0,1fr) auto; min-height:76px; padding:10px 24px; }
+  .site-header-home .site-header-hamburger { width:48px !important; min-width:48px !important; height:48px !important; }
+  .site-header-home .site-header-actions .site-header-icon-btn,
+  .site-header-home .site-header-actions .notif-bell-inline > button {
+    width:48px !important; min-width:48px !important; height:48px !important;
+  }
+  .site-header-home-search { padding:0 24px 16px; grid-template-columns:minmax(0,1fr) 52px; }
+  .site-header-home-search .home-filter-button { width:50px; height:50px; }
+}

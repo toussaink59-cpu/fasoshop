@@ -10,6 +10,7 @@ export default function WhatsAppFloat() {
   const pathname = usePathname() || "/";
 
   if (
+    pathname === "/" ||
     pathname.startsWith("/admin") ||
     pathname.startsWith("/vendor") ||
     pathname.startsWith("/login") ||
