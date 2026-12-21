@@ -8013,3 +8013,37 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
   .site-header-logo .kimoxa-wordmark { display: none; }
   .site-header-logo svg { width: 26px; height: 26px; }
 }
+
+
+/* KIMOXA — accueil : action centrale du menu mobile mise en avant. */
+.bottom-nav-item-primary {
+  position: relative;
+  z-index: 1;
+}
+.bottom-nav-item-primary .bottom-nav-icon {
+  display: grid !important;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  margin-top: -19px;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  background: var(--surface-dark);
+  color: var(--gold);
+  box-shadow: 0 5px 16px rgba(13, 18, 32, 0.2);
+}
+.bottom-nav-item-primary.is-active .bottom-nav-icon {
+  background: var(--gold);
+  color: var(--surface-dark);
+}
+.bottom-nav-item-primary .bottom-nav-label {
+  margin-top: -1px;
+  color: var(--surface-dark);
+  font-weight: 800;
+}
+.home-feed-error {
+  width: min(1200px, calc(100% - 28px));
+  margin: 12px auto;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}

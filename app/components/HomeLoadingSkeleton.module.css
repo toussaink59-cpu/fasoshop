@@ -1,0 +1,69 @@
+.page {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 12px;
+}
+
+.header { display: flex; align-items: center; gap: 12px; height: 52px; }
+
+.logo,
+.icon,
+.search,
+.lineShort,
+.lineTitle,
+.lineBody,
+.button,
+.image,
+.category,
+.sectionTitle,
+.product {
+  display: block;
+  border-radius: 12px;
+  background: linear-gradient(100deg, var(--surface-raised), var(--sand-200), var(--surface-raised));
+  background-size: 220% 100%;
+  animation: skeletonPulse 1.4s ease-in-out infinite;
+}
+
+.logo { width: 104px; height: 27px; margin-right: auto; }
+.icon { width: 36px; height: 36px; border-radius: 50%; }
+.search { height: 46px; margin: 8px 0 15px; border-radius: 999px; }
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 0.8fr;
+  gap: 14px;
+  min-height: 250px;
+  padding: 22px;
+  border-radius: 22px;
+  background: var(--surface-dark-2);
+}
+.copy { display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+.lineShort { width: 42%; height: 10px; }
+.lineTitle { width: 90%; height: 22px; }
+.lineBody { width: 75%; height: 12px; }
+.button { width: 130px; height: 42px; border-radius: 999px; }
+.image { align-self: center; width: 100%; height: 185px; }
+.categories { display: flex; justify-content: space-between; gap: 14px; padding: 22px 4px; }
+.category { width: 58px; height: 58px; border-radius: 50%; }
+.sectionTitle { width: 190px; height: 17px; margin: 10px 0 14px; }
+.products { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.product { height: 210px; border: 1px solid var(--line); background-color: var(--surface-raised); }
+
+@keyframes skeletonPulse {
+  0% { background-position: 100% 0; }
+  100% { background-position: -120% 0; }
+}
+
+@media (max-width: 600px) {
+  .page { padding: 10px; }
+  .hero { min-height: 245px; padding: 15px; grid-template-columns: 1.05fr 0.8fr; gap: 8px; }
+  .image { height: 164px; }
+  .categories { gap: 10px; overflow: hidden; }
+  .category { flex: 0 0 52px; width: 52px; height: 52px; }
+  .products { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .product:last-child { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo, .icon, .search, .lineShort, .lineTitle, .lineBody, .button, .image, .category, .sectionTitle, .product { animation: none; }
+}

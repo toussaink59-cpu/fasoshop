@@ -1,0 +1,61 @@
+.searchRow {
+  width: 100%;
+  padding: 12px 12px 4px;
+  background: var(--surface);
+}
+
+.inner {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: min(1200px, 100%);
+  margin: 0 auto;
+}
+
+.inner > div { flex: 1; min-width: 0; }
+
+.inner :global(.search-bar-standalone) {
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  box-shadow: 0 4px 14px rgba(13, 18, 32, 0.045);
+}
+
+.inner :global(.search-bar-standalone input) {
+  min-height: 44px;
+  font-size: 0.9rem;
+}
+
+.filterLink {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 0 15px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.filterLink:hover { border-color: var(--gold); color: var(--surface-dark); }
+
+@media (max-width: 390px) {
+  .searchRow { padding-right: 10px; padding-left: 10px; }
+  .inner { gap: 7px; }
+  .filterLink { width: 46px; padding: 0; }
+  .filterLink span { display: none; }
+}
+
+@media (min-width: 768px) {
+  .searchRow { padding: 16px 24px 8px; }
+  .filterLink { min-width: 110px; }
+}

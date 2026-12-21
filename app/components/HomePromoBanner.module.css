@@ -1,0 +1,102 @@
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(1200px, calc(100% - 28px));
+  min-height: 150px;
+  box-sizing: border-box;
+  margin: 12px auto 22px;
+  padding: 20px clamp(18px, 4vw, 36px);
+  overflow: hidden;
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 82% 38%, rgba(212, 175, 55, 0.2), transparent 27%),
+    linear-gradient(120deg, var(--surface-dark), var(--surface-dark-2));
+  color: var(--text-on-dark);
+}
+
+.copy { min-width: 0; }
+
+.eyebrow {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--gold);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.copy h2 {
+  margin: 0;
+  color: var(--text-on-dark);
+  font-size: clamp(1.25rem, 3vw, 1.9rem);
+  font-weight: 850;
+  line-height: 1.05;
+}
+
+.copy h2 strong { color: var(--gold); }
+
+.copy p {
+  margin: 7px 0 12px;
+  color: rgba(242, 240, 234, 0.78);
+  font-size: 0.82rem;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--cta);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.visual {
+  display: grid;
+  position: relative;
+  flex: 0 0 112px;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  border: 1px solid rgba(212, 175, 55, 0.36);
+  border-radius: 50%;
+  background: rgba(212, 175, 55, 0.08);
+  transform: rotate(8deg);
+}
+
+.percent {
+  color: var(--gold);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 1.55rem;
+  font-weight: 800;
+}
+
+.spark {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  color: var(--cta);
+  font-size: 1.25rem;
+}
+
+@media (max-width: 390px) {
+  .banner { min-height: 136px; padding: 16px; gap: 8px; }
+  .visual { flex-basis: 86px; width: 86px; height: 86px; }
+  .percent { font-size: 1.2rem; }
+  .copy p { max-width: 190px; font-size: 0.74rem; }
+}
+
+@media (min-width: 768px) {
+  .banner { min-height: 174px; }
+  .visual { flex-basis: 132px; width: 132px; height: 132px; }
+  .percent { font-size: 1.8rem; }
+}

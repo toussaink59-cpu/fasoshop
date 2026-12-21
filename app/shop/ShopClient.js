@@ -343,6 +343,16 @@ function ShopContent({
 
   const sort = searchParams.get("sort") || "newest";
 
+  useEffect(() => {
+    if (searchParams.get("openFilters") !== "1") return;
+    setDraftFilters(appliedFilters);
+    setSheetOpen(true);
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("openFilters");
+    const query = params.toString();
+    router.replace(query ? "/shop?" + query : "/shop", { scroll: false });
+  }, [searchParams, appliedFilters, router]);
+
   function openSheet() {
     setDraftFilters(appliedFilters);
     setSheetOpen(true);

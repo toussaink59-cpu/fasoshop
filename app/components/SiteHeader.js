@@ -7,10 +7,11 @@ import * as Sentry from "@sentry/nextjs";
 import { getCart, cartCount } from "@/lib/cart";
 import SideMenu from "@/app/components/SideMenu";
 import SearchBar from "@/app/components/SearchBar";
+import NotificationBell from "@/app/components/NotificationBell";
 import KimoxaLogo from "@/app/components/KimoxaLogo";
 import { MenuIcon, UserIcon, ShoppingCartIcon, HeartIcon } from "@/app/components/Icons";
 
-export default function SiteHeader({ initialUser, categories = [], searchValue = "" }) {
+export default function SiteHeader({ initialUser, categories = [], searchValue = "", showSearch = true, showNotifications = false }) {
   const router = useRouter();
   const [user, setUser] = useState(initialUser);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -57,9 +58,11 @@ export default function SiteHeader({ initialUser, categories = [], searchValue =
             <KimoxaLogo size={24} />
           </Link>
 
-          <div className="site-header-search-compact">
-            <SearchBar initialValue={searchValue} />
-          </div>
+          {showSearch && (
+            <div className="site-header-search-compact">
+              <SearchBar initialValue={searchValue} />
+            </div>
+          )}
 
           <div className="site-header-desktop-actions">
             <Link href="/devenir-vendeur" className="btn-header-link">Devenir vendeur</Link>
@@ -110,6 +113,7 @@ export default function SiteHeader({ initialUser, categories = [], searchValue =
               <HeartIcon size={22} />
             </Link>
 
+            {showNotifications && <NotificationBell inline />}
             <Link href="/cart" className="site-header-icon-btn" aria-label="Panier">
               <ShoppingCartIcon size={22} />
               {cartCountValue > 0 && (

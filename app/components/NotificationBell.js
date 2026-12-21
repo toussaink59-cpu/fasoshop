@@ -76,9 +76,10 @@ async function ensurePushSubscribed() {
   }
 }
 
-export default function NotificationBell() {
+export default function NotificationBell({ inline = false } = {}) {
   const pathname = usePathname() || "/";
   const router = useRouter();
+  const shouldRender = inline || pathname !== "/";
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [unread, setUnread] = useState(0);
@@ -101,20 +102,22 @@ export default function NotificationBell() {
   }
 
   useEffect(() => {
+    if (!shouldRender) return undefined;
     load();
     const t = setInterval(load, 30000);
     return () => clearInterval(t);
-  }, []);
+  }, [shouldRender]);
 
   // État push + auto-abonnement si déjà autorisé
   useEffect(() => {
+    if (!shouldRender) return undefined;
     if (!("Notification" in window)) {
       setPushPerm("unsupported");
       return;
     }
     setPushPerm(Notification.permission);
     if (Notification.permission === "granted") ensurePushSubscribed();
-  }, []);
+  }, [shouldRender]);
 
   useEffect(() => {
     if (!open) return;
@@ -126,7 +129,7 @@ export default function NotificationBell() {
   }, [open]);
 
   const hiddenRoutes = ["/login", "/register", "/cgu", "/cgv", "/confidentialite", "/mentions-legales", "/comment-ca-marche"];
-  if (hiddenRoutes.some((r) => pathname === r || pathname.startsWith(r + "/"))) return null;
+  if (!shouldRender || hiddenRoutes.some((r) => pathname === r || pathname.startsWith(r + "/"))) return null;
 
   async function toggle() {
     if (!open) await load();
@@ -173,17 +176,34 @@ export default function NotificationBell() {
   }
 
   return (
-    <div className="notif-bell-wrap" ref={panelRef} style={{ position: "fixed", right: 16, bottom: 154, zIndex: 9998 }}>
+    <div
+      className={inline ? "notif-bell-wrap notif-bell-inline" : "notif-bell-wrap"}
+      ref={panelRef}
+      style={inline ? { position: "relative", zIndex: 120 } : { position: "fixed", right: 16, bottom: 154, zIndex: 9998 }}
+    >
       <style>{`
         @media (min-width: 768px) {
-          .notif-bell-wrap { right: 24px !important; bottom: 162px !important; }
+          .notif-bell-wrap:not(.notif-bell-inline) { right: 24px !important; bottom: 162px !important; }
         }
       `}</style>
 
       <button
         onClick={toggle}
         aria-label="Notifications"
-        style={{
+        style={inline ? {
+          position: "relative",
+          width: 36,
+          height: 36,
+          borderRadius: "50%",
+          background: "transparent",
+          border: "1px solid rgba(242, 240, 234, 0.28)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          cursor: "pointer",
+          color: "var(--text-on-dark)",
+          boxShadow: "none",
+        } : {
           position: "relative",
           width: 54,
           height: 54,
@@ -215,7 +235,7 @@ export default function NotificationBell() {
       {open && (
         <div style={{
           position: "absolute",
-          bottom: "calc(100% + 8px)",
+          ...(inline ? { top: "calc(100% + 8px)", bottom: "auto" } : { bottom: "calc(100% + 8px)" }),
           right: 0,
           width: "min(360px, calc(100vw - 24px))",
           background: "#fff",
