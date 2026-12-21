@@ -342,11 +342,21 @@ function ShopContent({
   }), [searchParams]);
 
   const sort = searchParams.get("sort") || "newest";
+  const openFiltersFromUrl = searchParams.get("openFilters") === "1";
 
   function openSheet() {
     setDraftFilters(appliedFilters);
     setSheetOpen(true);
   }
+
+  useEffect(() => {
+    if (!openFiltersFromUrl) return;
+    setDraftFilters(appliedFilters);
+    setSheetOpen(true);
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("openFilters");
+    router.replace(params.toString() ? "/shop?" + params.toString() : "/shop", { scroll: false });
+  }, [openFiltersFromUrl, appliedFilters, router, searchParams]);
 
  // CORRECTION 1 : applyFilters — traduit la clé interne "categorySlug"
   // en paramètre URL "category" attendu par l'API et le server component

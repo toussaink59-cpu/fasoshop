@@ -76,7 +76,8 @@ async function ensurePushSubscribed() {
   }
 }
 
-export default function NotificationBell() {
+export default function NotificationBell({ placement = "floating" } = {}) {
+  const inline = placement === "inline";
   const pathname = usePathname() || "/";
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -127,6 +128,8 @@ export default function NotificationBell() {
 
   const hiddenRoutes = ["/login", "/register", "/cgu", "/cgv", "/confidentialite", "/mentions-legales", "/comment-ca-marche"];
   if (hiddenRoutes.some((r) => pathname === r || pathname.startsWith(r + "/"))) return null;
+  if (inline && pathname !== "/") return null;
+  if (!inline && pathname === "/") return null;
 
   async function toggle() {
     if (!open) await load();
@@ -173,12 +176,7 @@ export default function NotificationBell() {
   }
 
   return (
-    <div className="notif-bell-wrap" ref={panelRef} style={{ position: "fixed", right: 16, bottom: 154, zIndex: 9998 }}>
-      <style>{`
-        @media (min-width: 768px) {
-          .notif-bell-wrap { right: 24px !important; bottom: 162px !important; }
-        }
-      `}</style>
+    <div className={inline ? "notif-bell-wrap notif-bell-inline" : "notif-bell-wrap"} ref={panelRef} style={inline ? { position: "relative", display: "inline-flex", zIndex: 120 } : { position: "fixed", right: 16, bottom: 154, zIndex: 9998 }}>
 
       <button
         onClick={toggle}
@@ -215,7 +213,7 @@ export default function NotificationBell() {
       {open && (
         <div style={{
           position: "absolute",
-          bottom: "calc(100% + 8px)",
+          ...(inline ? { top: "calc(100% + 8px)", bottom: "auto" } : { bottom: "calc(100% + 8px)" }),
           right: 0,
           width: "min(360px, calc(100vw - 24px))",
           background: "#fff",

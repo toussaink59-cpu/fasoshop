@@ -53,7 +53,7 @@ export default function BottomNav({ user }) {
           <Link
             key={item.label}
             href={item.href}
-            className={`bottom-nav-item ${active ? "is-active" : ""}`}
+            className={`bottom-nav-item ${active ? "is-active" : ""} ${item.label === "Panier" ? "is-center-action" : ""}`}
             aria-current={active ? "page" : undefined}
           >
             <span className="bottom-nav-icon" style={{ position: "relative", display: "inline-flex" }}>
