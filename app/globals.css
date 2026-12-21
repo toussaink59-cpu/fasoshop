@@ -7995,3 +7995,21 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
   width: min(1080px, calc(100% - 32px));
   margin: 0 auto;
 }
+
+/* ===== HEADER MOBILE : logo jamais écrasé =====
+   Le logo héritait de `flex: 1; min-width: 0; overflow: hidden` : sur téléphone
+   la barre de recherche (flex: 1) le réduisait à ~8 px et le symbole était coupé.
+   Le logo garde maintenant sa taille naturelle ; sous 480 px on n'affiche que
+   le symbole pour laisser la place à la recherche. */
+@media (max-width: 767px) {
+  .site-header-logo {
+    flex: 0 0 auto;
+    min-width: auto;
+    overflow: visible;
+    padding: 0 2px;
+  }
+}
+@media (max-width: 479px) {
+  .site-header-logo .kimoxa-wordmark { display: none; }
+  .site-header-logo svg { width: 26px; height: 26px; }
+}
