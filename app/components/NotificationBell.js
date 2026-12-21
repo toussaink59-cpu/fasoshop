@@ -102,20 +102,22 @@ export default function NotificationBell({ placement = "floating" } = {}) {
   }
 
   useEffect(() => {
+    if (!inline && pathname === "/") return;
     load();
     const t = setInterval(load, 30000);
     return () => clearInterval(t);
-  }, []);
+  }, [inline, pathname]);
 
   // État push + auto-abonnement si déjà autorisé
   useEffect(() => {
+    if (!inline && pathname === "/") return;
     if (!("Notification" in window)) {
       setPushPerm("unsupported");
       return;
     }
     setPushPerm(Notification.permission);
     if (Notification.permission === "granted") ensurePushSubscribed();
-  }, []);
+  }, [inline, pathname]);
 
   useEffect(() => {
     if (!open) return;
