@@ -75,7 +75,7 @@ async function HomeContent({ dataPromise }) {
   if (user?.role === "vendor") {
     try {
       const { default: sql } = await import("@/lib/db");
-      const [shop] = await sql\`SELECT status FROM shops WHERE vendor_id = \${user.id}\`;
+      const [shop] = await sql`SELECT status FROM shops WHERE vendor_id = ${user.id}`;
       shopStatus = shop?.status || null;
     } catch (error) {
       console.error("[page.js] Impossible de vérifier le statut boutique:", error?.message);
