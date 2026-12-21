@@ -1,0 +1,2 @@
+import styles from "./HomepageLoading.module.css";
+export default function HomepageLoading(){return <div className={styles.page} aria-label="Chargement de la page d'accueil" aria-busy="true"><div className={styles.header}><span/><span/><span/><span/></div><div className={styles.search}/><div className={styles.hero}/><div className={styles.categories}>{Array.from({length:4}).map((_,i)=><span key={i}/>)}</div><div className={styles.cards}>{Array.from({length:3}).map((_,i)=><span key={i}/>)}</div></div>;}

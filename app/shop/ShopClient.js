@@ -342,28 +342,27 @@ function ShopContent({
   }), [searchParams]);
 
   const sort = searchParams.get("sort") || "newest";
-
-  useEffect(() => {
-    if (searchParams.get("openFilters") !== "1") return;
-    setDraftFilters(appliedFilters);
-    setSheetOpen(true);
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete("openFilters");
-    const query = params.toString();
-    router.replace(query ? "/shop?" + query : "/shop", { scroll: false });
-  }, [searchParams, appliedFilters, router]);
+  const openFiltersFromUrl = searchParams.get("openFilters") === "1";
 
   function openSheet() {
     setDraftFilters(appliedFilters);
     setSheetOpen(true);
   }
 
+  useEffect(() => {
+    if (!openFiltersFromUrl) return;
+    setDraftFilters(appliedFilters);
+    setSheetOpen(true);
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("openFilters");
+    router.replace(params.toString() ? "/shop?" + params.toString() : "/shop", { scroll: false });
+  }, [openFiltersFromUrl, appliedFilters, router, searchParams]);
+
  // CORRECTION 1 : applyFilters — traduit la clé interne "categorySlug"
   // en paramètre URL "category" attendu par l'API et le server component
   function applyFilters() {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
-    if (searchParams.get("deals") === "1") params.set("deals", "1");
     Object.entries(draftFilters).forEach(([key, val]) => {
       if (!val) return;
       // L'API et le server component attendent "category", pas "categorySlug"

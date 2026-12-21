@@ -28,7 +28,7 @@ const nextConfig = {
         pathname: "/**",
       },
     ],
-    formats: ["image/webp"],
+    formats: ["image/avif", "image/webp"],
   },
 
   // Headers de securite appliques a TOUTES les reponses

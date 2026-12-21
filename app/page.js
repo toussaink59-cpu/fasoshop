@@ -1,136 +1,50 @@
-import { Suspense } from "react";
-import { redirect } from "next/navigation";
-import { getCategoriesTree } from "@/lib/queries/categories";
-import { getCurrentUser } from "@/lib/session";
-import { getActiveFlashSales } from "@/lib/queries/flashSales";
-import { getNewArrivals } from "@/lib/queries/homepage";
-import { getProducts } from "@/lib/queries/products";
+import {Suspense} from "react";
+import {redirect} from "next/navigation";
+import TrustStrip from "@/app/components/TrustStrip";
+import {getCategoriesTree} from "@/lib/queries/categories";
+import {getCurrentUser} from "@/lib/session";
+import {getActiveFlashSales} from "@/lib/queries/flashSales";
+import {getNewArrivals} from "@/lib/queries/homepage";
+import {getProducts} from "@/lib/queries/products";
+import {hasDiscount} from "@/app/components/PriceDisplay";
 import SiteHeader from "@/app/components/SiteHeader";
 import BottomNav from "@/app/components/BottomNav";
 import HeroCarousel from "@/app/components/HeroCarousel";
+import CategoryQuickLinks from "@/app/components/CategoryQuickLinks";
+import HomeFeaturedProducts from "@/app/components/HomeFeaturedProducts";
+import HomePromotionBanner from "@/app/components/HomePromotionBanner";
+import HomepageLoading from "@/app/components/HomepageLoading";
 import Footer from "@/app/components/Footer";
 import FlashSaleSection from "@/app/components/FlashSaleSection";
-import HomeTrendingSection from "@/app/components/HomeTrendingSection";
-import HomeCategoryShortcuts from "@/app/components/HomeCategoryShortcuts";
-import HomeSearchRow from "@/app/components/HomeSearchRow";
-import HomePromoBanner from "@/app/components/HomePromoBanner";
-import HomeLoadingSkeleton from "@/app/components/HomeLoadingSkeleton";
 import HomeFeed from "@/app/components/HomeFeed";
-
-export const revalidate = 60;
-
-export const metadata = {
-  title: "Accueil",
-  alternates: { canonical: "/" },
-  description:
-    "Kimoxa, la marketplace multi-vendeurs qui connecte l'Afrique qui vend à l'Afrique qui achète.",
-};
-
-async function loadHomepageData() {
-  const results = await Promise.allSettled([
-    getCategoriesTree({ throwOnError: true }),
-    getCurrentUser(),
-    getActiveFlashSales({ throwOnError: true }),
-    getNewArrivals(8, { throwOnError: true }),
-  ]);
-
-  const value = (result, fallback) =>
-    result.status === "fulfilled" ? result.value : fallback;
-  const user = value(results[1], null);
-
-  const feedResult = await Promise.allSettled([
-    getProducts({ sort: "newest" }, 24, null, user?.id ?? null),
-  ]);
-
-  const feedValue = feedResult[0].status === "fulfilled"
-    ? feedResult[0].value
-    : { products: [] };
-
-  return {
-    categories: value(results[0], []),
-    user,
-    flashSales: value(results[2], []),
-    newArrivals: value(results[3], []),
-    feed: feedValue.products || [],
-    heroError: results[3].status === "rejected",
-    categoryError: results[0].status === "rejected",
-    feedError: feedResult[0].status === "rejected",
-  };
+export const revalidate=60;
+export const metadata={title:"Accueil",alternates:{canonical:"/"},description:"Kimoxa, la marketplace multi-vendeurs qui connecte l'Afrique qui vend à l'Afrique qui achète."};
+function rankHeroProduct(p){const live=Boolean(p.flash_sale_ends_at&&new Date(p.flash_sale_ends_at).getTime()>Date.now());if(live)return 0;if(hasDiscount(p))return 1;if(p.is_sponsored)return 2;return 3;}
+async function HomePageContent(){
+ const [catRes,userRes,flashRes,arrivalRes]=await Promise.allSettled([getCategoriesTree({throwOnError:true}),getCurrentUser(),getActiveFlashSales({throwOnError:true}),getNewArrivals(8,{throwOnError:true})]);
+ const categories=catRes.status==="fulfilled"?catRes.value:[],user=userRes.status==="fulfilled"?userRes.value:null,flashSales=flashRes.status==="fulfilled"?flashRes.value:[],newArrivals=arrivalRes.status==="fulfilled"?arrivalRes.value:[];
+ const heroStatus=arrivalRes.status==="rejected"?"error":(newArrivals.length?"ready":"empty");
+ let shopStatus=null;
+ if(user?.role==="vendor"){try{const {default:sql}=await import("@/lib/db");const userId=Number(user.id);if(Number.isSafeInteger(userId)&&userId>0){const [shop]=await sql.unsafe("SELECT status FROM shops WHERE vendor_id = "+userId);shopStatus=shop?.status||null;}}catch(error){console.error("[page.js] Erreur de vérification boutique:",error.message);}}
+ if(user?.role==="admin")redirect("/admin/dashboard");
+ if(user?.role==="vendor"&&shopStatus==="active")redirect("/vendor/dashboard");
+ const unique=new Map();[...flashSales,...newArrivals].forEach(p=>{if(p?.id&&!unique.has(String(p.id)))unique.set(String(p.id),p);});
+ const heroProducts=[...unique.values()].filter(p=>Number(p.stock_quantity)>0&&Array.isArray(p.images)&&p.images[0]).sort((a,b)=>rankHeroProduct(a)-rankHeroProduct(b)).slice(0,5);
+ const featuredIds=new Set(newArrivals.map(p=>p.id));flashSales.forEach(p=>featuredIds.add(p.id));
+ const feedResult=await getProducts({sort:"newest"},24,null,user?.id??null);
+ return <div className="shell">
+  <h1 className="sr-only">Kimoxa, la marketplace des commerçants du Burkina Faso</h1>
+  <SiteHeader initialUser={user} categories={categories} homeLayout showFilterButton/>
+  <div className="woven-strip"/>
+  <main className="homepage-reference">
+   <HeroCarousel featuredProducts={heroProducts} status={heroStatus}/>
+   <CategoryQuickLinks categories={categories}/>
+   <HomeFeaturedProducts products={newArrivals} user={user} status={heroStatus}/>
+   <HomePromotionBanner products={newArrivals}/>
+   <TrustStrip/><FlashSaleSection initialProducts={flashSales}/>
+   <HomeFeed initialProducts={feedResult.products} user={user} excludeIds={featuredIds}/>
+  </main>
+  <Footer/><BottomNav user={user}/>
+ </div>;
 }
-
-async function HomeContent({ dataPromise }) {
-  const data = await dataPromise;
-  const categories = data.categories;
-  const user = data.user;
-  const flashSales = data.flashSales;
-  const newArrivals = data.newArrivals;
-  const featuredIds = new Set([
-    ...flashSales.map((product) => product.id),
-    ...newArrivals.map((product) => product.id),
-  ]);
-
-  // Redirection automatique selon le rôle : redirect() reste hors du try/catch.
-  let shopStatus = null;
-  if (user?.role === "vendor") {
-    try {
-      const { default: sql } = await import("@/lib/db");
-      const [shop] = await sql`SELECT status FROM shops WHERE vendor_id = ${user.id}`;
-      shopStatus = shop?.status || null;
-    } catch (error) {
-      console.error("[page.js] Impossible de vérifier le statut boutique:", error?.message);
-    }
-  }
-  if (user?.role === "admin") redirect("/admin/dashboard");
-  if (user?.role === "vendor" && shopStatus === "active") redirect("/vendor/dashboard");
-
-  return (
-    <div className="shell home-shell">
-      <h1 className="sr-only">Kimoxa, la marketplace des commerçants du Burkina Faso</h1>
-      <SiteHeader
-        initialUser={user}
-        categories={categories}
-        showSearch={false}
-        showNotifications
-        homepage
-      />
-      <HomeSearchRow />
-      <main className="home-main">
-        <HeroCarousel
-          featuredProducts={newArrivals}
-          flashSales={flashSales}
-          dataError={data.heroError}
-        />
-        <HomeCategoryShortcuts
-          categories={categories}
-          hasError={data.categoryError}
-        />
-        <FlashSaleSection initialProducts={flashSales} />
-
-        <HomeTrendingSection products={newArrivals} user={user} hasError={data.heroError} />
-        <HomePromoBanner products={newArrivals} />
-
-        <HomeFeed
-          initialProducts={data.feed}
-          user={user}
-          excludeIds={featuredIds}
-        />
-        {data.feedError && (
-          <p className="home-feed-error" role="status">
-            Certaines recommandations ne sont pas disponibles pour le moment.
-          </p>
-        )}
-      </main>
-      <Footer />
-      <BottomNav user={user} variant="homepage" />
-    </div>
-  );
-}
-
-export default function HomePage() {
-  const dataPromise = loadHomepageData();
-  return (
-    <Suspense fallback={<HomeLoadingSkeleton />}>
-      <HomeContent dataPromise={dataPromise} />
-    </Suspense>
-  );
-}
+export default function HomePage(){return <Suspense fallback={<HomepageLoading/>}><HomePageContent/></Suspense>;}
