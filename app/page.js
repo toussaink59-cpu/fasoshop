@@ -106,8 +106,6 @@ async function HomeContent({ dataPromise }) {
           categories={categories}
           hasError={data.categoryError}
         />
-        <HomePromoBanner products={newArrivals} />
-        <TrustStrip />
         <FlashSaleSection initialProducts={flashSales} />
 
         <HorizontalProductSection
@@ -117,6 +115,8 @@ async function HomeContent({ dataPromise }) {
           products={newArrivals}
           user={user}
         />
+        <HomePromoBanner products={newArrivals} />
+        <TrustStrip />
 
         <HomeFeed
           initialProducts={data.feed}
