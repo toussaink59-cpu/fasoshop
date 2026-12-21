@@ -56,7 +56,7 @@ export default function BottomNav({ user }) {
             className={`bottom-nav-item ${item.href === "/cart" ? "bottom-nav-item-primary " : ""}${active ? "is-active" : ""}`}
             aria-current={active ? "page" : undefined}
           >
-            <span className="bottom-nav-icon" style={{ position: "relative", display: "inline-flex" }}>
+            <span className="bottom-nav-icon" style={{ position: "relative" }}>
               <Icon size={22} />
               {item.badge > 0 && <span className="bottom-nav-badge">{item.badge > 9 ? "9+" : item.badge}</span>}
             </span>
