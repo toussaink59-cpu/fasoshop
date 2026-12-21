@@ -185,17 +185,17 @@ export default function NotificationBell({ placement = "floating" } = {}) {
         aria-label="Notifications"
         style={{
           position: "relative",
-          width: 54,
-          height: 54,
+          width: inline ? 40 : 54,
+          height: inline ? 40 : 54,
           borderRadius: "50%",
-          background: "var(--gold-600, #d4af37)",
+          background: inline ? "transparent" : "var(--gold-600, #d4af37)",
           border: "none",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
           cursor: "pointer",
           color: "#fff",
-          boxShadow: "0 4px 14px rgba(0,0,0,0.25)",
+          boxShadow: inline ? "none" : "0 4px 14px rgba(0,0,0,0.25)",
         }}
       >
         <BellIcon size={24} />

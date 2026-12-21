@@ -12,7 +12,7 @@ import {MenuIcon,UserIcon,ShoppingCartIcon,HeartIcon,SettingsIcon} from "@/app/c
 export default function SiteHeader({initialUser,categories=[],searchValue="",homeLayout=false,showFilterButton=false}){
  const router=useRouter(),[user,setUser]=useState(initialUser),[menuOpen,setMenuOpen]=useState(false),[cartCountValue,setCartCountValue]=useState(0),hamburgerRef=useRef(null);
  function closeMenu(){setMenuOpen(false);hamburgerRef.current?.focus();}
- useEffect(()=>{Sentry.setUser(user?.id?{id:String(user.id)}:null);},[user?.id]);
+ useEffect(()=>{Sentry.setUser(user?.id ? { id: String(user.id) } : null);},[user?.id]);
  useEffect(()=>{const update=()=>setCartCountValue(cartCount(getCart()));update();window.addEventListener("fasoshop-cart-updated",update);return()=>window.removeEventListener("fasoshop-cart-updated",update);},[]);
  function accountLink(){if(!user)return"/login";if(user.role==="vendor")return"/vendor/dashboard";if(user.role==="admin")return"/admin/dashboard";return"/account";}
  async function handleDesktopLogout(){await fetch("/api/auth/logout",{method:"POST"});setUser(null);router.push("/");}
