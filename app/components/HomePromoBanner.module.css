@@ -40,9 +40,11 @@
 .copy h2 strong { color: var(--gold); }
 
 .copy p {
+  max-width: 420px;
   margin: 7px 0 12px;
   color: rgba(242, 240, 234, 0.78);
   font-size: 0.82rem;
+  line-height: 1.45;
 }
 
 .cta {
@@ -50,7 +52,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 16px;
   border-radius: 999px;
   background: var(--cta);
@@ -61,42 +63,62 @@
 }
 
 .visual {
-  display: grid;
+  display: block;
   position: relative;
-  flex: 0 0 112px;
-  place-items: center;
-  width: 112px;
-  height: 112px;
+  flex: 0 0 132px;
+  width: 132px;
+  height: 116px;
+  overflow: hidden;
   border: 1px solid rgba(212, 175, 55, 0.36);
-  border-radius: 50%;
-  background: rgba(212, 175, 55, 0.08);
-  transform: rotate(8deg);
+  border-radius: 18px;
+  background: var(--surface-raised);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18);
 }
 
-.percent {
+.productImage {
+  object-fit: contain;
+  padding: 8%;
+}
+
+.percentFallback {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  place-items: center;
   color: var(--gold);
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 1.55rem;
   font-weight: 800;
 }
 
-.spark {
+.percentBadge {
+  display: inline-flex;
   position: absolute;
-  top: 7px;
-  right: 9px;
-  color: var(--cta);
-  font-size: 1.25rem;
+  right: 6px;
+  bottom: 6px;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding: 0 8px;
+  border: 1px solid rgba(255,255,255,0.35);
+  border-radius: 999px;
+  background: var(--cta);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 850;
+  box-shadow: 0 2px 8px rgba(13, 18, 32, 0.16);
 }
 
 @media (max-width: 390px) {
   .banner { min-height: 136px; padding: 16px; gap: 8px; }
-  .visual { flex-basis: 86px; width: 86px; height: 86px; }
-  .percent { font-size: 1.2rem; }
+  .visual { flex-basis: 92px; width: 92px; height: 88px; border-radius: 14px; }
+  .percentFallback { font-size: 1.2rem; }
   .copy p { max-width: 190px; font-size: 0.74rem; }
+  .percentBadge { right: 4px; bottom: 4px; min-height: 22px; padding: 0 6px; font-size: 0.65rem; }
 }
 
 @media (min-width: 768px) {
   .banner { min-height: 174px; }
-  .visual { flex-basis: 132px; width: 132px; height: 132px; }
-  .percent { font-size: 1.8rem; }
+  .visual { flex-basis: 150px; width: 150px; height: 132px; }
+  .percentFallback { font-size: 1.8rem; }
 }
