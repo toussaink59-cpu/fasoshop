@@ -8204,3 +8204,17 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
   .site-header-home-search { padding:0 24px 16px; grid-template-columns:minmax(0,1fr) 52px; }
   .site-header-home-search .home-filter-button { width:50px; height:50px; }
 }
+
+
+/* Centrage optique strict du logo entre le menu et les actions à droite. */
+.site-header-home .site-header-row {
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+}
+.site-header-home .site-header-hamburger { justify-self:start; }
+.site-header-home .site-header-logo {
+  justify-self:center;
+  width:max-content;
+  max-width:100%;
+  flex:none;
+}
+.site-header-home .site-header-actions { justify-self:end; }
