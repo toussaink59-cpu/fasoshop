@@ -7351,8 +7351,8 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
   background: var(--surface-dark) !important;
   border-top: 1px solid rgba(212, 175, 55, 0.25) !important;
 }
-.bottom-nav-item { color: rgba(255, 255, 255, 0.65) !important; }
-.bottom-nav-item.is-active { color: var(--gold) !important; }
+
+
 .bottom-nav-badge { background: var(--gold) !important; color: var(--surface-dark) !important; }
 
 /* ============================================================
