@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { hasDiscount, discountPercent } from "@/app/components/PriceDisplay";
@@ -9,264 +9,426 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   StarIcon,
+  ZapIcon,
 } from "@/app/components/Icons";
+import {
+  buildHeroSlides,
+  clampHeroIndex,
+  formatHeroEndDate,
+  formatHeroFcfa,
+} from "./hero-carousel-utils.mjs";
 import styles from "./HeroCarousel.module.css";
 
 const AUTOPLAY_MS = 6000;
 const SWIPE_THRESHOLD = 40;
-const MAX_PRODUCT_SLIDES = 5;
+const MAX_SHORTCUTS = 8;
 
-// Slide de marque : aucune photo d'archive, uniquement l'identité Kimoxa
-// (logo + dégradé). Sert d'ouverture ET de repli quand le catalogue est vide.
-const BRAND_SLIDE = {
-  key: "brand",
-  type: "brand",
-  eyebrow: "Kimoxa",
-  title: "La marketplace des commerçants du Burkina Faso",
-  subtitle: "Des vendeurs vérifiés, près de chez vous.",
-  href: "/shop",
-  cta: "Découvrir le catalogue",
-};
+function eyebrowFor(slide, product) {
+  if (slide.kind === "flash") {
+    const end = product.flash_sale_ends_at
+      ? formatHeroEndDate(product.flash_sale_ends_at)
+      : null;
+    return end ? "Vente flash · jusqu'au " + end : "Vente flash";
+  }
 
-function formatFcfa(value) {
-  const n = Number(value);
-  return Number.isFinite(n) ? `${n.toLocaleString("fr-FR")} FCFA` : null;
+  return hasDiscount(product) ? "Promo" : "Nouveauté";
 }
 
-// Construit les slides à partir des VRAIS produits du catalogue.
-// Un produit n'est retenu que s'il a une image réelle envoyée par le vendeur :
-// pas d'image = pas de slide (plutôt qu'un visuel générique de remplissage).
-function buildSlides(products) {
-  const productSlides = (Array.isArray(products) ? products : [])
-    .filter((p) => p && Array.isArray(p.images) && p.images[0] && Number(p.stock_quantity) > 0)
-    .slice(0, MAX_PRODUCT_SLIDES)
-    .map((p) => ({
-      key: `product-${p.id}`,
-      type: "product",
-      product: p,
-      href: `/shop/${p.id}`,
-    }));
-
-  return [BRAND_SLIDE, ...productSlides];
-}
-
-export default function HeroCarousel({ featuredProducts = [] }) {
-  const slides = buildSlides(featuredProducts);
+export default function HeroCarousel({
+  featuredProducts = [],
+  flashSales = [],
+  categories = [],
+  showCategories = true,
+}) {
+  const slides = useMemo(
+    () => buildHeroSlides(flashSales, featuredProducts),
+    [flashSales, featuredProducts]
+  );
   const count = slides.length;
 
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focusWithin, setFocusWithin] = useState(false);
+  const [touching, setTouching] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [broken, setBroken] = useState({});
   const touchX = useRef(null);
   const labelId = useId();
 
+  // Garde un index valide même si le catalogue change pendant que la page est ouverte.
+  const activeIndex = clampHeroIndex(index, count);
+
+  useEffect(() => {
+    if (index !== activeIndex) setIndex(activeIndex);
+  }, [index, activeIndex]);
+
   const goTo = useCallback(
-    (i) => setIndex(((i % count) + count) % count),
+    (nextIndex) => {
+      setIndex(((nextIndex % count) + count) % count);
+    },
     [count]
   );
 
-  // Respecte le réglage système "réduire les animations" : pas de défilement
-  // automatique pour les personnes sensibles au mouvement (WCAG 2.3.3).
   useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const apply = () => setReducedMotion(mq.matches);
+    if (typeof window === "undefined" || !window.matchMedia) return undefined;
+
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const apply = () => setReducedMotion(media.matches);
     apply();
-    mq.addEventListener?.("change", apply);
-    return () => mq.removeEventListener?.("change", apply);
+
+    if (typeof media.addEventListener === "function") {
+      media.addEventListener("change", apply);
+      return () => media.removeEventListener("change", apply);
+    }
+
+    media.addListener?.(apply);
+    return () => media.removeListener?.(apply);
   }, []);
 
-  useEffect(() => {
-    if (paused || reducedMotion || count < 2) return;
-    const t = setInterval(() => setIndex((i) => (i + 1) % count), AUTOPLAY_MS);
-    return () => clearInterval(t);
-  }, [paused, reducedMotion, count]);
+  const autoplayOn =
+    !hovered &&
+    !focusWithin &&
+    !touching &&
+    !userPaused &&
+    !reducedMotion &&
+    count > 1;
 
-  function handleKeyDown(e) {
-    if (e.key === "ArrowLeft") {
-      e.preventDefault();
-      goTo(index - 1);
-    } else if (e.key === "ArrowRight") {
-      e.preventDefault();
-      goTo(index + 1);
+  useEffect(() => {
+    if (!autoplayOn) return undefined;
+
+    const timer = setInterval(() => {
+      setIndex((current) => (clampHeroIndex(current, count) + 1) % count);
+    }, AUTOPLAY_MS);
+
+    return () => clearInterval(timer);
+  }, [autoplayOn, count]);
+
+  function handleKeyDown(event) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      goTo(activeIndex - 1);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      goTo(activeIndex + 1);
     }
   }
 
+  function handleTouchStart(event) {
+    const touch = event.touches && event.touches[0];
+    if (!touch) return;
+
+    touchX.current = touch.clientX;
+    setTouching(true);
+  }
+
+  function handleTouchEnd(event) {
+    const startX = touchX.current;
+    const touch = event.changedTouches && event.changedTouches[0];
+    const endX = touch ? touch.clientX : null;
+
+    if (startX !== null && endX !== null) {
+      const deltaX = endX - startX;
+      if (deltaX < -SWIPE_THRESHOLD) goTo(activeIndex + 1);
+      if (deltaX > SWIPE_THRESHOLD) goTo(activeIndex - 1);
+    }
+
+    touchX.current = null;
+    setTouching(false);
+  }
+
+  function handleTouchCancel() {
+    touchX.current = null;
+    setTouching(false);
+  }
+
+  const shortcuts = showCategories
+    ? (Array.isArray(categories) ? categories : [])
+        .filter(
+          (category) =>
+            category &&
+            category.id !== null &&
+            category.id !== undefined &&
+            typeof category.slug === "string" &&
+            category.slug.trim() &&
+            typeof category.name === "string" &&
+            category.name.trim()
+        )
+        .slice(0, MAX_SHORTCUTS)
+    : [];
+
   return (
-    <section
-      className={styles.hero}
-      role="region"
-      aria-roledescription="carrousel"
-      aria-labelledby={labelId}
-      onKeyDown={handleKeyDown}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      // Pause aussi à la navigation clavier : sans cela, le slide peut changer
-      // sous les doigts de l'utilisateur pendant qu'il tabule (WCAG 2.2.2).
-      onFocusCapture={() => setPaused(true)}
-      onBlurCapture={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setPaused(false);
-      }}
-      onTouchStart={(e) => {
-        touchX.current = e.touches[0].clientX;
-        setPaused(true);
-      }}
-      onTouchEnd={(e) => {
-        const dx = e.changedTouches[0].clientX - (touchX.current || 0);
-        if (dx < -SWIPE_THRESHOLD) goTo(index + 1);
-        if (dx > SWIPE_THRESHOLD) goTo(index - 1);
-        touchX.current = null;
-        setPaused(false);
-      }}
-    >
-      <h2 id={labelId} className={styles.srOnly}>
-        Sélection Kimoxa
-      </h2>
-
-      <div
-        className={styles.viewport}
-        aria-live={paused ? "polite" : "off"}
+    <>
+      <section
+        className={styles.hero}
+        role="region"
+        aria-roledescription="carrousel"
+        aria-labelledby={labelId}
+        onKeyDown={handleKeyDown}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocusCapture={() => setFocusWithin(true)}
+        onBlurCapture={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            setFocusWithin(false);
+          }
+        }}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchCancel}
       >
-        <div
-          className={styles.track}
-          style={{ transform: `translateX(-${index * 100}%)` }}
-        >
-          {slides.map((s, i) => {
-            const active = i === index;
-            const p = s.product;
-            const discounted = p ? hasDiscount(p) : false;
-            const rating = p ? Number(p.avg_rating) || 0 : 0;
-            const reviews = p ? Number(p.review_count) || 0 : 0;
-            const price = p ? formatFcfa(p.price) : null;
-            const showImage = p && p.images?.[0] && !broken[s.key];
+        <span className={styles.glow} aria-hidden="true" />
 
-            return (
-              <div
-                key={s.key}
-                className={styles.slide}
-                role="group"
-                aria-roledescription="diapositive"
-                aria-label={`${i + 1} sur ${count}`}
-                // inert retire du focus ET de l'arbre d'accessibilité les
-                // slides masquées : corrige le conflit aria-hidden + lien
-                // focusable de l'ancienne version.
-                inert={active ? undefined : ""}
-              >
-                <div className={styles.copy}>
-                  {s.type === "brand" ? (
-                    <>
-                      <span className={styles.eyebrow}>{s.eyebrow}</span>
-                      <p className={styles.title}>{s.title}</p>
-                      <p className={styles.subtitle}>{s.subtitle}</p>
-                    </>
-                  ) : (
-                    <>
-                      <span className={styles.eyebrow}>
-                        {discounted ? `Promo -${discountPercent(p)}%` : "Nouveauté"}
-                      </span>
-                      <p className={styles.title}>{p.name}</p>
-                      <div className={styles.meta}>
-                        <span className={styles.shop}>
-                          {p.shop_name || "Boutique Kimoxa"}
-                          {p.shop_verified && (
-                            <BadgeCheckIcon
-                              size={13}
-                              className={styles.verified}
-                              aria-label="Identité du vendeur vérifiée"
-                            />
+        <h2 id={labelId} className={styles.srOnly}>
+          Sélection Kimoxa
+        </h2>
+
+        <div className={styles.viewport} aria-live={autoplayOn ? "off" : "polite"}>
+          <div
+            className={styles.track}
+            style={{ transform: "translateX(-" + activeIndex * 100 + "%)" }}
+          >
+            {slides.map((slide, slideIndex) => {
+              const active = slideIndex === activeIndex;
+              const product = slide.product;
+              const discounted = product ? hasDiscount(product) : false;
+              const percent = discounted ? discountPercent(product) : 0;
+              const rating = product ? Number(product.avg_rating) || 0 : 0;
+              const reviews = product ? Number(product.review_count) || 0 : 0;
+              const price = product ? formatHeroFcfa(product.price) : null;
+              const showImage =
+                product &&
+                product.images &&
+                product.images[0] &&
+                !broken[slide.key];
+
+              return (
+                <div
+                  key={slide.key}
+                  className={styles.slide}
+                  role="group"
+                  aria-roledescription="diapositive"
+                  aria-label={
+                    String(slideIndex + 1) +
+                    " sur " +
+                    count +
+                    (product ? " : " + product.name : " : Kimoxa")
+                  }
+                  inert={active ? undefined : ""}
+                >
+                  <div className={styles.copy}>
+                    {slide.type === "brand" ? (
+                      <>
+                        <span className={styles.eyebrow}>{slide.eyebrow}</span>
+                        <p className={styles.title}>
+                          {slide.titleLead}{" "}
+                          <span className={styles.accent}>{slide.titleAccent}</span>
+                        </p>
+                        <p className={styles.subtitle}>{slide.subtitle}</p>
+                      </>
+                    ) : (
+                      <>
+                        <span className={styles.eyebrow}>
+                          {slide.kind === "flash" && (
+                            <ZapIcon size={11} aria-hidden="true" />
                           )}
+                          {eyebrowFor(slide, product)}
                         </span>
-                        {reviews > 0 && (
-                          <span className={styles.rating}>
-                            <StarIcon size={12} className={styles.star} aria-hidden="true" />
-                            {rating.toFixed(1)}
-                            <span className={styles.reviews}>({reviews})</span>
+
+                        <p className={styles.title}>{product.name}</p>
+
+                        <div className={styles.meta}>
+                          <span className={styles.shop}>
+                            {product.shop_name || "Boutique Kimoxa"}
+                            {product.shop_verified === true && (
+                              <>
+                                <BadgeCheckIcon
+                                  size={13}
+                                  className={styles.verified}
+                                  aria-hidden="true"
+                                />
+                                <span className={styles.srOnly}>
+                                  Vendeur vérifié
+                                </span>
+                              </>
+                            )}
+                          </span>
+
+                          {reviews > 0 && (
+                            <span className={styles.rating}>
+                              <StarIcon
+                                size={12}
+                                className={styles.star}
+                                aria-hidden="true"
+                              />
+                              {rating.toFixed(1)}
+                              <span className={styles.reviews}>
+                                ({reviews})
+                              </span>
+                            </span>
+                          )}
+                        </div>
+
+                        <p className={styles.priceRow}>
+                          <span className={styles.price}>
+                            {price || "Prix indisponible"}
+                          </span>
+                          {discounted && (
+                            <span className={styles.priceOld}>
+                              {formatHeroFcfa(product.compare_at_price)}
+                            </span>
+                          )}
+                        </p>
+                      </>
+                    )}
+
+                    <Link
+                      className={styles.cta}
+                      href={slide.href}
+                      tabIndex={active ? 0 : -1}
+                    >
+                      {slide.type === "brand"
+                        ? slide.cta
+                        : "Voir le produit"}
+                      <ChevronRightIcon size={16} aria-hidden="true" />
+                    </Link>
+                  </div>
+
+                  <div className={styles.visual}>
+                    {slide.type === "product" && showImage ? (
+                      <>
+                        <Image
+                          src={product.images[0]}
+                          alt={product.name}
+                          fill
+                          className={styles.img}
+                          sizes="(max-width: 767px) 36vw, 300px"
+                          loading={active ? "eager" : "lazy"}
+                          onError={() =>
+                            setBroken((previous) => ({
+                              ...previous,
+                              [slide.key]: true,
+                            }))
+                          }
+                        />
+                        {percent > 0 && (
+                          <span
+                            className={styles.badge}
+                            aria-label={"Réduction de " + percent + " pour cent"}
+                          >
+                            -{percent}%
                           </span>
                         )}
+                      </>
+                    ) : (
+                      <div className={styles.logoBox} aria-hidden="true">
+                        <svg width="46" height="46" viewBox="0 0 64 64">
+                          <path
+                            d="M10 4h16l9 9-11 11 11 11-9 9H10l11-11L10 21z"
+                            fill="#0F172A"
+                          />
+                          <path
+                            d="M54 4L30 32l24 28H42L18 32 42 4z"
+                            fill="#D4AF37"
+                          />
+                          <circle cx="31" cy="32" r="5" fill="#FFFFFF" />
+                        </svg>
+                        <span className={styles.logoWord}>KIMOXA</span>
                       </div>
-                      <p className={styles.priceRow}>
-                        {discounted && (
-                          <span className={styles.priceOld}>
-                            {formatFcfa(p.compare_at_price)}
-                          </span>
-                        )}
-                        <span className={styles.price}>
-                          {price || "Prix indisponible"}
-                        </span>
-                      </p>
-                    </>
-                  )}
-
-                  <Link className={styles.cta} href={s.href} tabIndex={active ? 0 : -1}>
-                    {s.type === "brand" ? s.cta : "Voir le produit"}
-                  </Link>
+                    )}
+                  </div>
                 </div>
-
-                <div className={styles.visual}>
-                  {showImage ? (
-                    <Image
-                      src={p.images[0]}
-                      alt={p.name}
-                      fill
-                      className={styles.img}
-                      sizes="(max-width: 767px) 45vw, 340px"
-                      // Seule la 1re image est prioritaire : les suivantes ne
-                      // doivent pas concurrencer le LCP de la page d'accueil.
-                      priority={i === 1}
-                      loading={i === 1 ? undefined : "lazy"}
-                      onError={() => setBroken((b) => ({ ...b, [s.key]: true }))}
-                    />
-                  ) : (
-                    <div className={styles.logoBox} aria-hidden="true">
-                      <svg width="42" height="42" viewBox="0 0 64 64">
-                        <path d="M10 4h16l9 9-11 11 11 11-9 9H10l11-11L10 21z" fill="#0F172A" />
-                        <path d="M54 4L30 32l24 28H42L18 32 42 4z" fill="#D4AF37" />
-                        <circle cx="31" cy="32" r="5" fill="#FFFFFF" />
-                      </svg>
-                      <span className={styles.logoWord}>KIMOXA</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {count > 1 && (
-        <>
-          <button
-            type="button"
-            className={`${styles.arrow} ${styles.arrowPrev}`}
-            onClick={() => goTo(index - 1)}
-            aria-label="Diapositive précédente"
-          >
-            <ChevronLeftIcon size={18} />
-          </button>
-          <button
-            type="button"
-            className={`${styles.arrow} ${styles.arrowNext}`}
-            onClick={() => goTo(index + 1)}
-            aria-label="Diapositive suivante"
-          >
-            <ChevronRightIcon size={18} />
-          </button>
-
-          <div className={styles.dots}>
-            {slides.map((s, i) => (
-              <button
-                key={s.key}
-                type="button"
-                className={i === index ? `${styles.dot} ${styles.dotActive}` : styles.dot}
-                aria-label={`Aller à la diapositive ${i + 1}`}
-                aria-current={i === index ? "true" : undefined}
-                onClick={() => goTo(i)}
-              />
-            ))}
+              );
+            })}
           </div>
-        </>
+        </div>
+
+        {count > 1 && (
+          <>
+            <button
+              type="button"
+              className={styles.arrow + " " + styles.arrowPrev}
+              onClick={() => goTo(activeIndex - 1)}
+              aria-label="Diapositive précédente"
+            >
+              <ChevronLeftIcon size={18} aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              className={styles.arrow + " " + styles.arrowNext}
+              onClick={() => goTo(activeIndex + 1)}
+              aria-label="Diapositive suivante"
+            >
+              <ChevronRightIcon size={18} aria-hidden="true" />
+            </button>
+
+            <div className={styles.controls} role="group" aria-label="Commandes du carrousel">
+              <div className={styles.dots}>
+                {slides.map((slide, slideIndex) => (
+                  <button
+                    key={slide.key}
+                    type="button"
+                    className={
+                      slideIndex === activeIndex
+                        ? styles.dot + " " + styles.dotActive
+                        : styles.dot
+                    }
+                    aria-label={"Aller à la diapositive " + (slideIndex + 1)}
+                    aria-current={slideIndex === activeIndex ? "true" : undefined}
+                    onClick={() => goTo(slideIndex)}
+                  />
+                ))}
+              </div>
+
+              {!reducedMotion && (
+                <button
+                  type="button"
+                  className={styles.pause}
+                  onClick={() => setUserPaused((value) => !value)}
+                  aria-label={
+                    userPaused
+                      ? "Reprendre le défilement"
+                      : "Mettre le défilement en pause"
+                  }
+                  aria-pressed={userPaused}
+                >
+                  {userPaused ? (
+                    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                      <path d="M2 1l7 4-7 4z" fill="currentColor" />
+                    </svg>
+                  ) : (
+                    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                      <rect x="1.5" y="1" width="2.6" height="8" fill="currentColor" />
+                      <rect x="5.9" y="1" width="2.6" height="8" fill="currentColor" />
+                    </svg>
+                  )}
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </section>
+
+      {shortcuts.length > 0 && (
+        <nav className={styles.shortcuts} aria-label="Raccourcis catégories principales">
+          {shortcuts.map((category) => (
+            <Link
+              key={String(category.id)}
+              href={"/shop?category=" + encodeURIComponent(category.slug)}
+              className={styles.shortcut}
+            >
+              <span className={styles.shortcutIcon} aria-hidden="true">
+                {category.emoji ||
+                  String(category.name || "?").charAt(0).toUpperCase()}
+              </span>
+              <span className={styles.shortcutLabel}>{category.name}</span>
+            </Link>
+          ))}
+        </nav>
       )}
-    </section>
+    </>
   );
 }

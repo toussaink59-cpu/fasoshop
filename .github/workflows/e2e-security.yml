@@ -42,8 +42,6 @@ jobs:
 
   e2e-security:
     name: "Playwright Security Suite"
-    # Ubuntu 24.04 évite les paquets système Chromium indisponibles sur
-    # l’image ubuntu-latest (26.04) observée le 10 décembre 2026.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -61,6 +59,8 @@ jobs:
           DATABASE_URL: ${{ secrets.E2E_DATABASE_URL }}
       - name: Run ESLint
         run: npm run lint
+      - name: Test logique du carrousel hero
+        run: node --test tests/hero-carousel-utils.test.mjs
       - name: Test rules for dashboard revenue
         run: node --test tests/dashboard-revenue-rules.test.mjs
       - name: Test sandbox secret is runtime-only
