@@ -25,6 +25,7 @@ const BRAND_SLIDE = {
 };
 
 function formatFcfa(value) {
+  if (value === null || value === undefined || value === "") return "Prix indisponible";
   const amount = Number(value);
   return Number.isFinite(amount)
     ? amount.toLocaleString("fr-FR") + " FCFA"
