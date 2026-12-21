@@ -13,7 +13,7 @@ export default function HomeTrendingSection({ products = [], user, hasError = fa
       <div className={styles.heading}>
         <div>
           <span className={styles.eyebrow}>Sélection Kimoxa</span>
-          <h2 id="home-trending-title">Produits tendance</h2>
+          <h2 id="home-trending-title">À découvrir</h2>
         </div>
         <Link href="/shop" className={styles.viewAll}>Voir tout <span aria-hidden="true">→</span></Link>
       </div>

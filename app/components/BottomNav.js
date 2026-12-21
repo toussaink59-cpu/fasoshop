@@ -54,7 +54,7 @@ export default function BottomNav({ user, variant = "default" }) {
   const items = variant === "homepage" ? homepageItems : defaultItems;
 
   return (
-    <nav className="bottom-nav" aria-label="Navigation principale">
+    <nav className={variant === "homepage" ? "bottom-nav bottom-nav-home" : "bottom-nav"} aria-label="Navigation principale">
       {items.map((item) => {
         const active = item.match(pathname);
         const { Icon } = item;

@@ -8081,3 +8081,26 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
   .home-shell .site-header-home { box-shadow:0 5px 20px rgba(13,18,32,.05); }
   .home-shell .home-main { gap:14px; }
 }
+
+
+/* Navigation du bas — la boutique est le point central de la page d'accueil. */
+.home-shell .bottom-nav-home {
+  background:rgba(255,255,255,.98) !important;
+  border-top:1px solid rgba(13,18,32,.1) !important;
+  box-shadow:0 -6px 22px rgba(13,18,32,.07);
+}
+.home-shell .bottom-nav-home .bottom-nav-item {
+  color:var(--surface-dark) !important;
+}
+.home-shell .bottom-nav-home .bottom-nav-item.is-active {
+  color:var(--cta) !important;
+}
+.home-shell .bottom-nav-home .bottom-nav-item-primary .bottom-nav-icon {
+  background:var(--gold) !important;
+  color:var(--surface-dark) !important;
+  border-color:#fff !important;
+}
+.home-shell .bottom-nav-home .bottom-nav-item-primary .bottom-nav-label {
+  color:var(--surface-dark) !important;
+  font-weight:800;
+}
