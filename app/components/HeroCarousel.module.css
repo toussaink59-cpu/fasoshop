@@ -82,7 +82,8 @@
   text-wrap: balance;
 }
 
-.brandTitle span { display: block; color: var(--gold); }
+.brandTitle span,
+.titleAccent { color: var(--gold); }
 
 .subtitle {
   max-width: 440px;
