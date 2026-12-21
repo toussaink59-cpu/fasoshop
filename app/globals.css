@@ -8218,3 +8218,49 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
   flex:none;
 }
 .site-header-home .site-header-actions { justify-self:end; }
+
+
+/* Neutralise les règles historiques globales sur la seule page d'accueil. */
+@media (max-width:479px) {
+  .site-header-home .site-header-logo .kimoxa-wordmark {
+    display:inline !important;
+    font-size:.88rem !important;
+    letter-spacing:.1em !important;
+  }
+  .site-header-home .site-header-logo svg {
+    width:25px !important;
+    height:25px !important;
+  }
+}
+.site-header-home .site-header-logo svg path:first-child {
+  fill:var(--surface-dark) !important;
+  stroke:none !important;
+}
+.site-header-home .site-header-logo svg path:nth-child(2) {
+  fill:var(--gold) !important;
+  stroke:none !important;
+}
+.site-header-home .site-header-logo svg circle {
+  fill:#fff !important;
+  stroke:none !important;
+}
+.site-header-home .site-header-logo .kimoxa-wordmark {
+  display:inline !important;
+  color:var(--surface-dark) !important;
+}
+.homepage-reference .hero {
+  background:
+    radial-gradient(circle at 80% 48%, color-mix(in srgb, var(--gold) 22%, transparent), transparent 34%),
+    linear-gradient(118deg, var(--surface-dark), var(--surface-dark-2) 62%, var(--surface-dark)) !important;
+  color:var(--text-on-dark) !important;
+  border:1px solid rgba(212,175,55,.18);
+}
+.bottom-nav .bottom-nav-item.is-center-action .bottom-nav-icon {
+  background:var(--gold) !important;
+  color:var(--surface-dark) !important;
+  border-color:#fff !important;
+}
+.bottom-nav .bottom-nav-item.is-center-action .bottom-nav-label {
+  color:var(--text-on-dark) !important;
+  font-weight:800;
+}
