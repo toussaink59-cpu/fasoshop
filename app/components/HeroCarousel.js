@@ -179,7 +179,7 @@ export default function HeroCarousel({
               : "";
             const titleWords = product?.name ? String(product.name).trim().split(/\s+/) : [];
             const accentWord = titleWords.length > 1 ? titleWords.pop() : titleWords[0] || "";
-            const titleLead = titleWords.length > 1 ? titleWords.join(" ") : "";
+            const titleLead = titleWords.length > 0 ? titleWords.join(" ") : "";
             const eyebrow = timedSale
               ? "Vente flash"
               : discounted
