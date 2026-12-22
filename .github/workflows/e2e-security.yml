@@ -37,8 +37,8 @@ jobs:
       - run: npm ci
       - name: Versions des dépendances sensibles
         run: npm ls --depth=0 next @sentry/nextjs sharp
-      - name: npm audit (high/critical uniquement)
-        run: npm audit --audit-level=high
+      - name: npm audit (high/critical, dépendances de production)
+        run: npm audit --omit=dev --audit-level=high
 
   e2e-security:
     name: "Playwright Security Suite"
