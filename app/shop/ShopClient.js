@@ -310,6 +310,13 @@ function ShopContent({
   const q = searchParams.get("q") || "";
 
   const [products, setProducts] = useState(initialProducts);
+  const initialProductsRef = useRef(initialProducts);
+  const apiFailedRef = useRef(false);
+  useEffect(() => {
+    initialProductsRef.current = initialProducts;
+    // Le RSC peut arriver après l'échec de l'API : on resynchronise alors la liste.
+    if (apiFailedRef.current) setProducts(initialProducts);
+  }, [initialProducts]);
   const [categories] = useState(initialCategories);
   const [brands] = useState(initialBrands);
   const [cities] = useState(initialCities);
@@ -411,12 +418,30 @@ function ShopContent({
     setLoading(true);
     setVisibleCount(ITEMS_PER_PAGE);
     const params = new URLSearchParams(searchParams.toString());
+    // Le serveur (page.js) re-rend déjà la liste filtrée à chaque changement d'URL :
+    // si l'API échoue (429, 5xx, réseau), on garde ce résultat serveur au lieu
+    // d'afficher « 0 produit » à tort.
+    let cancelled = false;
     fetch(`/api/products?${params.toString()}`)
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((data) => {
-        setProducts(data.products || []);
+        if (cancelled) return;
+        apiFailedRef.current = !Array.isArray(data.products);
+        setProducts(Array.isArray(data.products) ? data.products : initialProductsRef.current);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        apiFailedRef.current = true;
+        setProducts(initialProductsRef.current);
         setLoading(false);
       });
+    return () => {
+      cancelled = true;
+    };
   }, [searchParams]);
 
   useEffect(() => {
@@ -461,7 +486,7 @@ function ShopContent({
 
   return (
     <div className="shell">
-      <SiteHeader initialUser={user} categories={categories} searchValue={q} />
+      <SiteHeader initialUser={user} categories={categories} searchValue={q} showFilterButton />
 
       {/* Pilules de catégories horizontales (sticky) */}
       <div className="temu-cat-bar">

@@ -9,7 +9,7 @@ import SearchBar from "@/app/components/SearchBar";
 import KimoxaLogo from "@/app/components/KimoxaLogo";
 import NotificationBell from "@/app/components/NotificationBell";
 import {MenuIcon,UserIcon,ShoppingCartIcon,HeartIcon} from "@/app/components/Icons";
-export default function SiteHeader({initialUser,categories=[],searchValue="",homeLayout=false,showFilterButton=false}){
+export default function SiteHeader({initialUser,categories=[],searchValue="",homeLayout=true,showFilterButton=false}){
  const router=useRouter(),[user,setUser]=useState(initialUser),[menuOpen,setMenuOpen]=useState(false),[cartCountValue,setCartCountValue]=useState(0),hamburgerRef=useRef(null);
  function closeMenu(){setMenuOpen(false);hamburgerRef.current?.focus();}
  useEffect(()=>{Sentry.setUser(user?.id ? { id: String(user.id) } : null);},[user?.id]);
@@ -34,7 +34,7 @@ export default function SiteHeader({initialUser,categories=[],searchValue="",hom
      <Link href="/cart" className="site-header-icon-btn" aria-label="Panier"><ShoppingCartIcon size={22}/>{cartCountValue>0?<span className="site-header-badge">{cartCountValue>9?"9+":cartCountValue}</span>:null}</Link>
     </div>
    </div>
-   {homeLayout&&showFilterButton?<div className="site-header-search-row site-header-home-search"><SearchBar initialValue={searchValue}/><Link href="/shop?openFilters=1" className="home-filter-button" aria-label="Ouvrir les filtres du catalogue"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></Link></div>:null}
+   {homeLayout?<div className="site-header-search-row site-header-home-search"><SearchBar initialValue={searchValue}/>{showFilterButton?<Link href="/shop?openFilters=1" className="home-filter-button" aria-label="Ouvrir les filtres du catalogue"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></Link>:null}</div>:null}
   </header>
   <SideMenu open={menuOpen} onClose={closeMenu} user={user} categories={categories} onLogout={()=>setUser(null)}/>
  </>;

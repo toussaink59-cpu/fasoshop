@@ -34,7 +34,7 @@ async function HomePageContent(){
  const feedResult=await getProducts({sort:"newest"},24,null,user?.id??null);
  return <div className="shell">
   <h1 className="sr-only">Kimoxa, la marketplace des commerçants du Burkina Faso</h1>
-  <SiteHeader initialUser={user} categories={categories} homeLayout showFilterButton/>
+  <SiteHeader initialUser={user} categories={categories} showFilterButton/>
   <div className="woven-strip"/>
   <main className="homepage-reference">
    <HeroCarousel featuredProducts={heroProducts} status={heroStatus}/>
