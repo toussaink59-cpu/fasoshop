@@ -6,7 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { addToCart, getCart, cartCount } from "@/lib/cart";
 import PriceDisplay, { hasDiscount, discountPercent } from "@/app/components/PriceDisplay";
-import { HeartIcon, BadgeCheckIcon, StarIcon, PackageIcon, CheckCircleIcon } from "@/app/components/Icons";
+import { HeartIcon, BadgeCheckIcon, StarIcon, PackageIcon, CheckCircleIcon, ShoppingCartIcon } from "@/app/components/Icons";
 
 const CONDITION_LABELS = { neuf: "Neuf", quasi_neuf: "Quasi neuf", occasion: "Occasion" };
 const CONDITION_COLORS = { neuf: "var(--gold-600)", quasi_neuf: "#6b7280", occasion: "var(--bissap-600)" };
@@ -97,7 +97,7 @@ export default function ProductCard({ p, user, compact = false }) {
               alt={p.name}
               width={400}
               height={400}
-              sizes="(max-width: 700px) 50vw, 220px"
+              sizes={compact ? "(max-width: 767px) 30vw, 220px" : "(max-width: 700px) 50vw, 220px"}
               className="shop-card-image"
               loading="lazy"
             />
@@ -137,14 +137,8 @@ export default function ProductCard({ p, user, compact = false }) {
 
       {/* Ce bouton n'est jamais rendu en rupture de stock : isPurchasable() court-circuite
           le composant avant ce point (voir plus haut). Audit KIMOXA - correctif PC-4. */}
-      <button className="btn btn-primary" onClick={handleAdd}>
-        {justAdded ? (
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <CheckCircleIcon size={16} /> Ajouté
-          </span>
-        ) : (
-          "Ajouter au panier"
-        )}
+      <button className={compact ? "btn btn-primary shop-card-add shop-card-add-compact" : "btn btn-primary shop-card-add"} onClick={handleAdd} aria-label={compact ? (justAdded ? "Produit ajouté au panier" : "Ajouter " + p.name + " au panier") : undefined}>
+        {justAdded ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><CheckCircleIcon size={16} />{compact ? null : " Ajouté"}</span> : compact ? <ShoppingCartIcon size={16} aria-hidden="true" /> : "Ajouter au panier"}
       </button>
     </div>
   );

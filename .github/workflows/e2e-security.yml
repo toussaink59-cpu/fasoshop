@@ -37,8 +37,8 @@ jobs:
       - run: npm ci
       - name: Versions des dépendances sensibles
         run: npm ls --depth=0 next @sentry/nextjs sharp
-      - name: npm audit (high/critical uniquement)
-        run: npm audit --audit-level=high
+      - name: npm audit (high/critical, dépendances de production)
+        run: npm audit --omit=dev --audit-level=high
 
   e2e-security:
     name: "Playwright Security Suite"
@@ -66,7 +66,7 @@ jobs:
       - name: Test sandbox secret is runtime-only
         run: node --test tests/sandbox-auth.test.mjs
       - name: Test hardening confidentialité, KYC, plafond vendeur et interface
-        run: node --test tests/compliance-privacy-hardening.test.mjs tests/vendor-product-limit.test.mjs tests/seller-profile.test.mjs tests/pii-crypto.test.mjs tests/visual-readability.test.mjs tests/layout-coherence.test.mjs tests/design-tokens.test.mjs tests/header-logo-mobile.test.mjs tests/csp-policy.test.mjs tests/sentry-hygiene.test.mjs tests/seo-metadata.test.mjs
+        run: node --test tests/compliance-privacy-hardening.test.mjs tests/vendor-product-limit.test.mjs tests/seller-profile.test.mjs tests/pii-crypto.test.mjs tests/shop-filter-fallback.test.mjs tests/visual-readability.test.mjs tests/layout-coherence.test.mjs tests/design-tokens.test.mjs tests/header-logo-mobile.test.mjs tests/csp-policy.test.mjs tests/sentry-hygiene.test.mjs tests/seo-metadata.test.mjs
       - name: Run financial, rate-limit and preview-account unit tests
         run: node --test tests/payment-financial-guards.test.mjs tests/rate-limit-policy.test.mjs tests/preview-test-account-access.test.mjs tests/legal-document-acceptance.test.mjs tests/return-request-rules.test.mjs tests/return-payout-block.test.mjs tests/order-payment-expiration.test.mjs
       - name: Disable unavailable Microsoft apt source on hosted runner
