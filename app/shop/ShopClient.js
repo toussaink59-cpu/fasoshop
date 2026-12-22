@@ -566,10 +566,10 @@ function ShopContent({
           </div>
         ) : (
           <>
-            <div className="temu-shop-grid">
+            <div className="temu-shop-grid shop-compact-grid">
               {visibleProducts.map((p, idx) => (
                 <div key={p.id} ref={idx === visibleCount - 1 ? lastLoadedRef : null}>
-                  <ProductCard p={p} user={user} />
+                  <ProductCard p={p} user={user} compact />
                 </div>
               ))}
             </div>
