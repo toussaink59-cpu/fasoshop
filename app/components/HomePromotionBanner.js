@@ -8,9 +8,9 @@ export default function HomePromotionBanner({products=[]}){
  const p=discounted[0];if(!p)return null;const saved=Number(p.compare_at_price)-Number(p.price);
  return <section className={styles.banner} aria-label="Offre à prix réduit">
   <div className={styles.copy}><span className={styles.eyebrow}>Prix réduit</span><h2>Une offre à découvrir</h2><p>{p.name}</p>
-   <div className={styles.prices}><strong>-{discountPercent(p)}%</strong><span>Économisez {fcfa(saved)}</span></div>
+   <div className={styles.prices}><span>Économisez {fcfa(saved)}</span></div>
    <Link href={"/shop/"+p.id} className={styles.cta}>Voir le produit <span aria-hidden="true">→</span></Link>
   </div>
-  <div className={styles.visual}>{p.images?.[0]?<Image src={p.images[0]} alt={p.name} fill sizes="(max-width: 767px) 36vw, 300px" className={styles.image} loading="lazy"/>:null}</div>
+  <div className={styles.visual}><span className={styles.badge} aria-label={"Réduction de "+discountPercent(p)+" pour cent"}>-{discountPercent(p)}%</span>{p.images?.[0]?<Image src={p.images[0]} alt={p.name} fill sizes="(max-width: 767px) 36vw, 300px" className={styles.image} loading="lazy"/>:null}</div>
  </section>;
 }

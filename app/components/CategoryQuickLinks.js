@@ -12,13 +12,11 @@ export default function CategoryQuickLinks({ categories = [] }) {
 
   return (
     <nav className={styles.section} aria-label="Catégories disponibles">
-      <div className={styles.heading}>
-        <h2>Catégories</h2>
-        <Link href="/shop">Tout voir <span aria-hidden="true">→</span></Link>
-      </div>
       <div className={styles.track}>
         <Link href="/shop" className={styles.item}>
-          <span className={styles.icon} aria-hidden="true">▦</span>
+          <span className={styles.icon} aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>
+          </span>
           <span className={styles.label}>Tout</span>
         </Link>
         {available.map((category) => (
