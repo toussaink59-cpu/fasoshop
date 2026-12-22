@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/session";
 import { getCategoriesTree } from "@/lib/queries/categories";
+import { getNewArrivals } from "@/lib/queries/homepage";
 import CartClient from "@/app/cart/CartClient";
 
 export const metadata = {
@@ -7,6 +8,6 @@ export const metadata = {
 };
 
 export default async function CartPage() {
-  const [user, categories] = await Promise.all([getCurrentUser(), getCategoriesTree()]);
-  return <CartClient initialUser={user} categories={categories} />;
+  const [user, categories, suggestions] = await Promise.all([getCurrentUser(), getCategoriesTree(), getNewArrivals(6)]);
+  return <CartClient initialUser={user} categories={categories} suggestions={suggestions} />;
 }

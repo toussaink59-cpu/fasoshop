@@ -16,3 +16,11 @@ test("compte acheteur : raccourcis commandes par statut", () => {
   assert.match(read("../app/account/AccountHub.js"), /\/orders\?status=shipped/);
   assert.match(read("../app/orders/OrdersClient.js"), /searchParams\.get\("status"\)/);
 });
+
+test("panier vide et boutique : cartes compactes, panier synchronisé", () => {
+  const cart = read("../app/cart/CartClient.js");
+  assert.match(cart, /fasoshop-cart-updated/);
+  assert.match(cart, /shop-compact-grid/);
+  assert.match(read("../app/boutique/[id]/ShopClient.js"), /<ProductCard [^>]*compact/);
+  assert.match(read("../lib/queries/shopPublic.js"), /s\.id AS shop_id/);
+});

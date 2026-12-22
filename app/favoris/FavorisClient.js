@@ -52,7 +52,7 @@ export default function FavorisClient({ initialUser, categories, initialProducts
             <Link href="/shop"><button className="btn btn-primary" style={{ marginTop: 10 }}>Parcourir le catalogue</button></Link>
           </div>
         ) : (
-          <div className="product-grid">
+          <div className="favorites-grid">
             {products.map((p) => (
               <div className="product-card" key={p.id}>
                 {hasDiscount(p) && <span className="badge-discount">-{discountPercent(p)}%</span>}
@@ -72,8 +72,8 @@ export default function FavorisClient({ initialUser, categories, initialProducts
                 </Link>
                 <div className="shop">{p.shop_name} · {CONDITION_LABELS[p.condition] || "Neuf"}</div>
                 <PriceDisplay product={p} />
-                <button className="btn btn-ghost" onClick={() => handleRemove(p.id)} disabled={removingId === p.id}>
-                  {removingId === p.id ? "Retrait..." : "Retirer des favoris"}
+                <button className="btn btn-ghost favorite-remove" onClick={() => handleRemove(p.id)} disabled={removingId === p.id}>
+                  {removingId === p.id ? "Retrait..." : "Retirer"}
                 </button>
               </div>
             ))}
