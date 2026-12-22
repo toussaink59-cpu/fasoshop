@@ -50,10 +50,11 @@ export default function VendorRevenuePage() {
 
   useEffect(() => {
     function loadUnread() {
+      if (document.visibilityState !== "visible") return;
       fetch("/api/conversations/unread-count").then((r) => r.json()).then((d) => setUnreadMessages(d.unread || 0));
     }
     loadUnread();
-    const timer = setInterval(loadUnread, 15000);
+    const timer = setInterval(loadUnread, 60000);
     return () => clearInterval(timer);
   }, []);
 
