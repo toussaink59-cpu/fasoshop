@@ -15,6 +15,9 @@ export default function AdminProductsPage() {
   const [products, setProducts] = useState([]);
   const [selectedShop, setSelectedShop] = useState("");
   const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [query, setQuery] = useState("");
+  const [outOnly, setOutOnly] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(20);
   const [loading, setLoading] = useState(true);
 
   const loadData = useCallback(async (shopId, lowOnly) => {
@@ -67,6 +70,13 @@ export default function AdminProductsPage() {
   const totalStock = products.reduce((sum, p) => sum + p.stock_quantity, 0);
   const lowStockCount = products.filter((p) => p.stock_quantity <= p.low_stock_threshold).length;
 
+  const needle = query.trim().toLowerCase();
+  const matches = products.filter((p) =>
+    (!outOnly || p.stock_quantity <= 0) &&
+    (!needle || [p.name, p.shop_name, p.vendor_name].some((v) => String(v || "").toLowerCase().includes(needle)))
+  );
+  const visible = matches.slice(0, visibleCount);
+
   return (
     <div className="shell">
       {/* ===== TOPBAR TEMU ===== */}
@@ -117,18 +127,27 @@ export default function AdminProductsPage() {
                   <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
               </select>
-              <button
-                className={`btn ${lowStockOnly ? "btn-danger" : "btn-ghost"}`}
-                onClick={() => applyFilters(selectedShop, !lowStockOnly)}
-              >
-                Stock faible uniquement
-              </button>
             </div>
+          </div>
+
+          <input type="search" className="dash-search" value={query} placeholder="Produit, boutique ou vendeur" aria-label="Rechercher un produit"
+            onChange={(e) => { setQuery(e.target.value); setVisibleCount(20); }} />
+
+          <div className="seller-tabs" role="group" aria-label="Filtrer par stock">
+            {[["all", "Tous"], ["low", "Stock faible"], ["out", "Rupture"]].map(([key, label]) => {
+              const active = key === (outOnly ? "out" : lowStockOnly ? "low" : "all");
+              return (
+                <button key={key} type="button" aria-pressed={active} className={active ? "is-active" : ""}
+                  onClick={() => { setOutOnly(key === "out"); setVisibleCount(20); applyFilters(selectedShop, key === "low"); }}>
+                  {label}
+                </button>
+              );
+            })}
           </div>
 
           {loading ? (
             <p style={{ marginTop: 16 }}>Chargement...</p>
-          ) : products.length === 0 ? (
+          ) : matches.length === 0 ? (
             <div className="empty-state">
               <div className="glyph"><BarChartIcon size={48} style={{ color: "var(--ink-300)" }} /></div>
               <p>Aucun produit ne correspond à ce filtre.</p>
@@ -146,7 +165,7 @@ export default function AdminProductsPage() {
                 </tr>
               </thead>
               <tbody>
-                {products.map((p) => {
+                {visible.map((p) => {
                   const isLow = p.stock_quantity <= p.low_stock_threshold;
                   return (
                     <tr key={p.id}>
@@ -164,6 +183,11 @@ export default function AdminProductsPage() {
                 })}
               </tbody>
             </table>
+            {matches.length > visible.length && (
+              <button type="button" className="btn btn-ghost seller-more" onClick={() => setVisibleCount((n) => n + 20)}>
+                Afficher plus ({matches.length - visible.length} restants)
+              </button>
+            )}
             </div>
           )}
         </div>
