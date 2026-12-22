@@ -40,7 +40,10 @@ function OrdersContent({ initialUser, categories, initialOrders, initialOrdersEr
   const [returnSubmitting, setReturnSubmitting] = useState(false);
   const [payingKey, setPayingKey] = useState(null);
   const [error, setError] = useState("");
-  const [orderFilter, setOrderFilter] = useState("all");
+  const [orderFilter, setOrderFilter] = useState(() => {
+    const s = searchParams.get("status");
+    return ["preparation", "shipped", "delivered"].includes(s) ? s : "all";
+  });
   const returnedOrder = paidId ? orders.find((o) => String(o.id) === String(paidId)) : null;
 
   async function handleContact(orderId, shopId) {

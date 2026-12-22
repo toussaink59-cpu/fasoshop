@@ -8090,4 +8090,4 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
  .bottom-nav-item.is-center-action .bottom-nav-icon{margin-top:-30px}
 }
 
-@media(max-width:767px){.shop-compact-grid.temu-shop-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}}
+@media(max-width:767px){.shop-compact-grid.temu-shop-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}}.pdp-buy-box>.pdp-price-block:first-child{margin-top:0;padding-top:0;border-top:0}

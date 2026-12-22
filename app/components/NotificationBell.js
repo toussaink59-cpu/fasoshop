@@ -132,6 +132,8 @@ export default function NotificationBell({ placement = "floating" } = {}) {
   if (hiddenRoutes.some((r) => pathname === r || pathname.startsWith(r + "/"))) return null;
   if (inline && pathname !== "/") return null;
   if (!inline && pathname === "/") return null;
+  // La cloche flottante ne recouvre pas la barre d'achat, le panier ni la messagerie.
+  if (!inline && ["/shop/", "/cart", "/messages"].some((p) => pathname.startsWith(p))) return null;
 
   async function toggle() {
     if (!open) await load();

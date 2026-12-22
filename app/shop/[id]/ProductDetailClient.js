@@ -8,6 +8,7 @@ import { addToCart } from "@/lib/cart";
 import PriceDisplay, { hasDiscount, discountPercent } from "@/app/components/PriceDisplay";
 import SiteHeader from "@/app/components/SiteHeader";
 import BottomNav from "@/app/components/BottomNav";
+import ProductCard from "@/app/components/ProductCard";
 import ShareBar from "@/app/components/ShareBar";
 import {
   PackageIcon, StoreIcon, BadgeCheckIcon, StarIcon, MessageIcon,
@@ -18,7 +19,7 @@ import {
 const CONDITION_LABELS = { neuf: "Neuf", quasi_neuf: "Quasi neuf", occasion: "Occasion" };
 const CONDITION_COLORS = { neuf: "var(--gold-600)", quasi_neuf: "#6b7280", occasion: "var(--bissap-600)" };
 
-async function startConversation(productId) {
+async function startConversation(productId, toast) {
   const res = await fetch("/api/conversations", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -30,7 +31,7 @@ async function startConversation(productId) {
   else toast.error(data.error || "Impossible de contacter le vendeur.");
 }
 
-export default function ProductDetailClient({ id, product, initialReviews, initialUser, categories }) {
+export default function ProductDetailClient({ id, product, initialReviews, initialUser, categories, related = [] }) {
   const [reviews, setReviews] = useState(initialReviews);
   const toast = useToast();
   const [justAdded, setJustAdded] = useState(false);
@@ -156,6 +157,16 @@ export default function ProductDetailClient({ id, product, initialReviews, initi
           </div>
 
           <div className="pdp-buy-box">
+            <div className="pdp-price-block">
+              <PriceDisplay product={product} />
+            </div>
+
+            {flashActive && (
+              <div className="pdp-flash" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <ClockIcon size={16} /> <strong>Vente flash :</strong> se termine dans {fh}h {fm}m {fs}s
+              </div>
+            )}
+
             <div className="pdp-title-row">
               <h1>{product.name}</h1>
               <span
@@ -165,6 +176,28 @@ export default function ProductDetailClient({ id, product, initialReviews, initi
                 {CONDITION_LABELS[product.condition] || "Neuf"}
               </span>
             </div>
+
+            {product.category_name && (
+              <p className="pdp-category">{product.category_name}</p>
+            )}
+
+            {product.review_count > 0 && (
+              <div className="pdp-rating" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <StarIcon size={18} style={{ color: "var(--gold-500)" }} />
+                <strong>{product.avg_rating.toFixed(1)}</strong> / 5
+                <span className="pdp-rating-count">({product.review_count} avis)</span>
+              </div>
+            )}
+
+            {product.stock_quantity > 0 && product.stock_quantity <= 5 ? (
+              <div className="pdp-stock-low" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <AlertTriangleIcon size={16} /> Plus que <strong>{product.stock_quantity}</strong> en stock — commandez vite !
+              </div>
+            ) : product.stock_quantity > 5 ? (
+              <div className="pdp-stock-ok" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <CheckCircleIcon size={16} /> En stock : {product.stock_quantity} disponibles
+              </div>
+            ) : null}
 
             <Link
               href={`/boutique/${product.shop_id}`}
@@ -192,38 +225,6 @@ export default function ProductDetailClient({ id, product, initialReviews, initi
               )}
             </Link>
 
-            {product.category_name && (
-              <p className="pdp-category">{product.category_name}</p>
-            )}
-
-            {product.review_count > 0 && (
-              <div className="pdp-rating" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <StarIcon size={18} style={{ color: "var(--gold-500)" }} />
-                <strong>{product.avg_rating.toFixed(1)}</strong> / 5
-                <span className="pdp-rating-count">({product.review_count} avis)</span>
-              </div>
-            )}
-
-            <div className="pdp-price-block">
-              <PriceDisplay product={product} />
-            </div>
-
-            {flashActive && (
-              <div className="pdp-flash" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <ClockIcon size={16} /> <strong>Vente flash :</strong> se termine dans {fh}h {fm}m {fs}s
-              </div>
-            )}
-
-            {product.stock_quantity > 0 && product.stock_quantity <= 5 ? (
-              <div className="pdp-stock-low" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <AlertTriangleIcon size={16} /> Plus que <strong>{product.stock_quantity}</strong> en stock — commandez vite !
-              </div>
-            ) : product.stock_quantity > 5 ? (
-              <div className="pdp-stock-ok" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <CheckCircleIcon size={16} /> En stock : {product.stock_quantity} disponibles
-              </div>
-            ) : null}
-
             <button
               ref={mainCtaRef}
               className="btn btn-primary pdp-add-btn"
@@ -242,7 +243,7 @@ export default function ProductDetailClient({ id, product, initialReviews, initi
 
             <button
               className="pdp-contact-btn"
-              onClick={() => startConversation(product.id)}
+              onClick={() => startConversation(product.id, toast)}
               style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
             >
               <MessageIcon size={16} /> Contacter le vendeur
@@ -250,7 +251,7 @@ export default function ProductDetailClient({ id, product, initialReviews, initi
 
             <div className={"pdp-sticky-bar" + (ctaInView ? " is-hidden" : "")}>
               <div className="pdp-sticky-price"><PriceDisplay product={product} /></div>
-              <button className="pdp-sticky-contact" onClick={() => startConversation(product.id)} aria-label="Contacter le vendeur" style={{ display: "inline-flex" }}>
+              <button className="pdp-sticky-contact" onClick={() => startConversation(product.id, toast)} aria-label="Contacter le vendeur" style={{ display: "inline-flex" }}>
                 <MessageIcon size={18} />
               </button>
               <button className="btn btn-primary pdp-sticky-add" onClick={handleAdd} disabled={product.stock_quantity <= 0} style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -297,7 +298,7 @@ export default function ProductDetailClient({ id, product, initialReviews, initi
               )}
               <div style={{ color: "#3a6b3a", fontSize: "0.8rem", display: "flex", alignItems: "center", gap: 6 }}>
                 <SmartphoneIcon size={12} />
-                <span>Espèces ou Mobile Money — paiement sécurisé par Kimoxa.</span>
+                <span>Paiement en ligne par Mobile Money, sécurisé par Kimoxa.</span>
               </div>
             </div>
           </div>
@@ -366,6 +367,17 @@ export default function ProductDetailClient({ id, product, initialReviews, initi
             </p>
           )}
         </div>
+
+        {related.length > 0 && (
+          <section className="pdp-related" aria-label="Vous aimerez aussi">
+            <h2>Vous aimerez aussi</h2>
+            <div className="temu-shop-grid shop-compact-grid">
+              {related.map((p) => (
+                <ProductCard key={p.id} p={p} user={initialUser} compact />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
       <BottomNav user={initialUser} />
     </div>

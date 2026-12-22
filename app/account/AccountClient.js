@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SiteHeader from "@/app/components/SiteHeader";
+import AccountHub from "@/app/account/AccountHub";
 import BottomNav from "@/app/components/BottomNav";
 import {
   PackageIcon, HeartIcon, MapPinIcon, MessageIcon, StoreIcon,
@@ -207,6 +208,8 @@ export default function AccountClient({ initialUser, categories }) {
             </p>
           </div>
         </div>
+
+        {user?.role === "buyer" && <AccountHub />}
 
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "220px 1fr", gap: 24, alignItems: "start" }}>
           {/* Tabs latéraux (desktop) */}
