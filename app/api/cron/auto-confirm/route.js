@@ -40,6 +40,7 @@ export async function POST(request) {
             )
           )
         ORDER BY l.auto_release_at, l.id
+        LIMIT 25
         FOR UPDATE OF l SKIP LOCKED
       `;
 
