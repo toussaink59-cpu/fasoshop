@@ -9,7 +9,7 @@ import AdminBottomNav from "@/app/components/AdminBottomNav";
 import KimoxaLogo from "@/app/components/KimoxaLogo";
 import BottomNav from "@/app/components/BottomNav";
 
-const POLL_MS = 4000;
+const POLL_MS = 15000;
 
 function formatTime(date) {
   return new Date(date).toLocaleString("fr-FR", {
@@ -43,7 +43,9 @@ export default function ConversationThreadClient({ id, initialThread, initialUse
   }, [id]);
 
   useEffect(() => {
-    const timer = setInterval(loadMessages, POLL_MS);
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") loadMessages();
+    }, POLL_MS);
     return () => clearInterval(timer);
   }, [loadMessages]);
 
