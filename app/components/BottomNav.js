@@ -22,6 +22,7 @@ export default function BottomNav({ user }) {
     if (!user) { setUnread(0); return; }
     let alive = true;
     const load = async () => {
+      if (document.visibilityState !== "visible") return;
       try {
         const res = await fetch("/api/conversations/unread-count");
         if (!res.ok) return;
@@ -30,7 +31,7 @@ export default function BottomNav({ user }) {
       } catch {}
     };
     load();
-    const t = setInterval(load, 30000);
+    const t = setInterval(load, 60000);
     return () => { alive = false; clearInterval(t); };
   }, [user]);
 
