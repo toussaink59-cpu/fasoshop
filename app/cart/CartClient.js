@@ -7,6 +7,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { getCart, saveCart, updateQuantity, clearCart, cartTotal } from "@/lib/cart";
 import { LEGAL_DOCUMENT_VERSIONS } from "@/lib/legal/documents.mjs";
+import ProductCard from "@/app/components/ProductCard";
 import SiteHeader from "@/app/components/SiteHeader";
 import BottomNav from "@/app/components/BottomNav";
 import {
@@ -15,7 +16,7 @@ import {
   InfoIcon, AlertTriangleIcon, MinusIcon, PlusIcon, CheckCircleIcon,
 } from "@/app/components/Icons";
 
-export default function CartClient({ initialUser, categories }) {
+export default function CartClient({ initialUser, categories, suggestions = [] }) {
   const router = useRouter();
 
   const [cart, setCart] = useState([]);
@@ -34,7 +35,14 @@ export default function CartClient({ initialUser, categories }) {
   const [locating, setLocating] = useState(false);
   const [locError, setLocError] = useState("");
 
-  
+
+  // Ajout depuis les suggestions : la page reflète le panier immédiatement.
+  useEffect(() => {
+    const sync = () => setCart(getCart());
+    window.addEventListener("fasoshop-cart-updated", sync);
+    return () => window.removeEventListener("fasoshop-cart-updated", sync);
+  }, []);
+
   useEffect(() => {
     let active = true;
     const savedCart = getCart();
@@ -357,6 +365,7 @@ export default function CartClient({ initialUser, categories }) {
         )}
 
         {cart.length === 0 ? (
+          <>
           <div className="empty-state">
             <div className="glyph" style={{ display: "inline-flex", color: "var(--gold-600)" }}><ShoppingCartIcon size={48} /></div>
             <p>Votre panier est vide.</p>
@@ -364,6 +373,15 @@ export default function CartClient({ initialUser, categories }) {
               <button className="btn btn-primary" style={{ marginTop: 10 }}>Voir le catalogue</button>
             </Link>
           </div>
+          {suggestions.length > 0 && (
+            <section className="pdp-related" aria-label="Suggestions">
+              <h2>Vous aimerez aussi</h2>
+              <div className="temu-shop-grid shop-compact-grid">
+                {suggestions.map((p) => <ProductCard key={p.id} p={p} user={initialUser} compact />)}
+              </div>
+            </section>
+          )}
+          </>
         ) : (
           <>
             {isMultiShop && (

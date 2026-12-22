@@ -28,7 +28,7 @@ import VendorInsights from "@/app/components/VendorInsights";
 import ShareBar from "@/app/components/ShareBar";
 import {
   CreditCardIcon, LockIcon, MessageIcon, PackageIcon, ClockIcon, XCircleIcon,
-  TruckIcon, AlertTriangleIcon, ShoppingCartIcon, WalletIcon, BarChartIcon,
+  TruckIcon, AlertTriangleIcon, ShoppingCartIcon, WalletIcon, SettingsIcon, BarChartIcon,
   StarIcon, BadgeCheckIcon, StoreIcon, UploadIcon, PlusIcon, TrashIcon,
   CheckCircleIcon, InfoIcon, RotateCcwIcon, MinusIcon, ArrowRightIcon,
 } from "@/app/components/Icons";
@@ -73,6 +73,7 @@ export default function VendorDashboard() {
   const [sponsorPhone, setSponsorPhone] = useState("");
   const [sponsorPaying, setSponsorPaying] = useState(false);
   const [activeFilter, setActiveFilter] = useState("all");
+  const [productQuery, setProductQuery] = useState("");
   const [expandedProduct, setExpandedProduct] = useState(null);
   const [cockpitData, setCockpitData] = useState(null);
 
@@ -404,6 +405,7 @@ export default function VendorDashboard() {
   const outOfStockCount = products.filter((p) => p.stock_quantity === 0).length;
 
   const filteredProducts = products.filter((p) => {
+    if (productQuery.trim() && !String(p.name || "").toLowerCase().includes(productQuery.trim().toLowerCase())) return false;
     if (activeFilter === "low") return p.stock_quantity <= p.low_stock_threshold && p.stock_quantity > 0;
     if (activeFilter === "out") return p.stock_quantity === 0;
     return true;
@@ -514,6 +516,64 @@ export default function VendorDashboard() {
           )}
         </div>
 
+        {/* ================= RACCOURCIS ================= */}
+        <nav className="seller-shortcuts" aria-label="Raccourcis vendeur">
+          <button type="button" onClick={() => document.getElementById("vendor-products-section")?.scrollIntoView({ behavior: "smooth" })}><PackageIcon size={22} /><span>Produits</span></button>
+          <Link href="/vendor/orders"><TruckIcon size={22} /><span>Commandes</span></Link>
+          <Link href="/vendor/revenue"><WalletIcon size={22} /><span>Revenus</span></Link>
+          <Link href="/vendor/account"><SettingsIcon size={22} /><span>Boutique</span></Link>
+        </nav>
+
+        {/* ================= À TRAITER ================= */}
+        {cockpitData && (cockpitData.orders.to_prepare > 0 || cockpitData.stock.out_of_stock > 0 || cockpitData.stock.low_stock > 0 || cockpitData.unansweredReviews > 0) && (
+          <div className="dash-section">
+            <div className="dash-section-label">À traiter</div>
+            <div className="queue">
+              {cockpitData.orders.to_prepare > 0 && (
+                <Link href="/vendor/orders" className="queue-item" style={{ "--q-color": "var(--cta)" }}>
+                  <span className="queue-icon"><PackageIcon size={18} /></span>
+                  <span className="queue-text">
+                    <span className="queue-label">{cockpitData.orders.to_prepare} commande(s) à préparer</span>
+                    <span className="queue-detail">Ouvrir les commandes reçues</span>
+                  </span>
+                  <span className="queue-arrow">→</span>
+                </Link>
+              )}
+              {cockpitData.stock.out_of_stock > 0 && (
+                <button className="queue-item" style={{ "--q-color": "var(--danger)", width: "100%", textAlign: "left", cursor: "pointer", font: "inherit" }}
+                  onClick={() => { setActiveFilter("out"); document.getElementById("vendor-products-section")?.scrollIntoView({ behavior: "smooth" }); }}>
+                  <span className="queue-icon"><XCircleIcon size={18} /></span>
+                  <span className="queue-text">
+                    <span className="queue-label">{cockpitData.stock.out_of_stock} produit(s) en rupture</span>
+                    <span className="queue-detail">Réapprovisionner pour rester visible</span>
+                  </span>
+                  <span className="queue-arrow">→</span>
+                </button>
+              )}
+              {cockpitData.stock.low_stock > 0 && (
+                <button className="queue-item" style={{ "--q-color": "var(--warning)", width: "100%", textAlign: "left", cursor: "pointer", font: "inherit" }}
+                  onClick={() => { setActiveFilter("low"); document.getElementById("vendor-products-section")?.scrollIntoView({ behavior: "smooth" }); }}>
+                  <span className="queue-icon"><AlertTriangleIcon size={18} /></span>
+                  <span className="queue-text">
+                    <span className="queue-label">{cockpitData.stock.low_stock} produit(s) stock bas</span>
+                    <span className="queue-detail">Seuil d'alerte atteint</span>
+                  </span>
+                  <span className="queue-arrow">→</span>
+                </button>
+              )}
+              {cockpitData.unansweredReviews > 0 && (
+                <div className="queue-item" style={{ "--q-color": "var(--info)" }}>
+                  <span className="queue-icon"><MessageIcon size={18} /></span>
+                  <span className="queue-text">
+                    <span className="queue-label">{cockpitData.unansweredReviews} avis sans réponse</span>
+                    <span className="queue-detail">Répondre booste votre note</span>
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* ================= KYC ================= */}
         {shop && shop.status === "pending" && (!shop.id_document_type || !shop.has_id_document) && (
           <div className="panel" style={{ marginBottom: 20, borderColor: "var(--warning)", background: "var(--warning-soft)" }}>
@@ -544,11 +604,9 @@ export default function VendorDashboard() {
         )}
 
         {shop && shop.status === "active" && !isKycVerified && (
-          <div className="panel" style={{ marginBottom: 20, borderColor: "#bfdbfe" }}>
+          <details className="panel seller-kyc">
+            <summary><BadgeCheckIcon size={18} /> Vérification d'identité facultative</summary>
             <div className="panel-body">
-              <h3 className="panel-title" style={{ color: "#1d4ed8", marginBottom: 8 }}>
-                <BadgeCheckIcon size={18} /> Vérification d'identité facultative
-              </h3>
               <p style={{ marginTop: 0, fontSize: "0.9rem", color: "var(--text-muted)" }}>
                 Votre boutique est approuvée et peut vendre. Vous pouvez publier jusqu'à {PRODUCT_LIMIT_WITHOUT_KYC} produits sans KYC. Faites vérifier votre identité pour lever ce plafond et obtenir le badge bleu.
               </p>
@@ -556,7 +614,7 @@ export default function VendorDashboard() {
                 ? <p role="status">Votre justificatif est en cours d'examen par notre équipe.</p>
                 : <>{resubmitError && <div className="error-box">{resubmitError}</div>}{kycForm("Soumettre mon identité")}</>}
             </div>
-          </div>
+          </details>
         )}
 
         {shop && shop.status === "suspended" && (
@@ -623,56 +681,6 @@ export default function VendorDashboard() {
                 <div className="kpi-value">{Number(cockpitData.rating.avg_rating || 0).toFixed(1)} / 5</div>
                 <div className="kpi-label">{cockpitData.rating.review_count} avis</div>
               </div>
-            </div>
-          </div>
-        )}
-
-        {/* ================= À TRAITER ================= */}
-        {cockpitData && (cockpitData.orders.to_prepare > 0 || cockpitData.stock.out_of_stock > 0 || cockpitData.stock.low_stock > 0 || cockpitData.unansweredReviews > 0) && (
-          <div className="dash-section">
-            <div className="dash-section-label">À traiter</div>
-            <div className="queue">
-              {cockpitData.orders.to_prepare > 0 && (
-                <Link href="/vendor/orders" className="queue-item" style={{ "--q-color": "var(--cta)" }}>
-                  <span className="queue-icon"><PackageIcon size={18} /></span>
-                  <span className="queue-text">
-                    <span className="queue-label">{cockpitData.orders.to_prepare} commande(s) à préparer</span>
-                    <span className="queue-detail">Ouvrir les commandes reçues</span>
-                  </span>
-                  <span className="queue-arrow">→</span>
-                </Link>
-              )}
-              {cockpitData.stock.out_of_stock > 0 && (
-                <button className="queue-item" style={{ "--q-color": "var(--danger)", width: "100%", textAlign: "left", cursor: "pointer", font: "inherit" }}
-                  onClick={() => { setActiveFilter("out"); document.getElementById("vendor-products-section")?.scrollIntoView({ behavior: "smooth" }); }}>
-                  <span className="queue-icon"><XCircleIcon size={18} /></span>
-                  <span className="queue-text">
-                    <span className="queue-label">{cockpitData.stock.out_of_stock} produit(s) en rupture</span>
-                    <span className="queue-detail">Réapprovisionner pour rester visible</span>
-                  </span>
-                  <span className="queue-arrow">→</span>
-                </button>
-              )}
-              {cockpitData.stock.low_stock > 0 && (
-                <button className="queue-item" style={{ "--q-color": "var(--warning)", width: "100%", textAlign: "left", cursor: "pointer", font: "inherit" }}
-                  onClick={() => { setActiveFilter("low"); document.getElementById("vendor-products-section")?.scrollIntoView({ behavior: "smooth" }); }}>
-                  <span className="queue-icon"><AlertTriangleIcon size={18} /></span>
-                  <span className="queue-text">
-                    <span className="queue-label">{cockpitData.stock.low_stock} produit(s) stock bas</span>
-                    <span className="queue-detail">Seuil d'alerte atteint</span>
-                  </span>
-                  <span className="queue-arrow">→</span>
-                </button>
-              )}
-              {cockpitData.unansweredReviews > 0 && (
-                <div className="queue-item" style={{ "--q-color": "var(--info)" }}>
-                  <span className="queue-icon"><MessageIcon size={18} /></span>
-                  <span className="queue-text">
-                    <span className="queue-label">{cockpitData.unansweredReviews} avis sans réponse</span>
-                    <span className="queue-detail">Répondre booste votre note</span>
-                  </span>
-                </div>
-              )}
             </div>
           </div>
         )}
@@ -902,6 +910,11 @@ export default function VendorDashboard() {
                 </form>
               </div>
             </div>
+          )}
+
+          {products.length > 0 && (
+            <input type="search" className="dash-search" value={productQuery} onChange={(e) => setProductQuery(e.target.value)}
+              placeholder="Rechercher dans mes produits" aria-label="Rechercher dans mes produits" />
           )}
 
           {/* Liste produits */}

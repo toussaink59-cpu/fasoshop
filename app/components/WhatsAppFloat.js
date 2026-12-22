@@ -13,7 +13,8 @@ export default function WhatsAppFloat() {
     pathname.startsWith("/admin") ||
     pathname.startsWith("/vendor") ||
     pathname.startsWith("/login") ||
-    pathname.startsWith("/register")
+    pathname.startsWith("/register") ||
+    ["/shop/", "/cart", "/account", "/orders", "/messages", "/favoris"].some((p) => pathname.startsWith(p))
   ) {
     return null;
   }

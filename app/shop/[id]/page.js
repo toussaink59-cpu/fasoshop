@@ -1,3 +1,4 @@
+import { getRelatedProducts } from "@/lib/queries/homepage";
 ﻿import { notFound } from "next/navigation";
 import { getSiteUrl } from "@/lib/siteUrl";
 import { getProductDetail, getProductReviews } from "@/lib/queries/productDetail";
@@ -40,6 +41,8 @@ export default async function ProductDetailPage({ params }) {
   // Code HTTP 404 réel (et non une page 200) pour éviter les « soft 404 » dans Google.
   if (!product) notFound();
 
+  const related = await getRelatedProducts(Number(id), product.category_slug);
+
   return (
     <>
       <script
@@ -57,6 +60,7 @@ export default async function ProductDetailPage({ params }) {
         initialReviews={initialReviews}
         initialUser={user}
         categories={categories}
+        related={related}
       />
     </>
   );
