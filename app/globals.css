@@ -8111,3 +8111,5 @@ h1:where(:not([style*="color"])), h2:where(:not([style*="color"])), h3:where(:no
 .seller-more{display:block;width:100%;margin-top:10px}
 .dash-search{width:100%;margin:10px 0}
 @media(max-width:480px){.dash-topbar-actions .tb-btn[href="/vendor/orders"],.dash-topbar-actions .tb-btn[href="/vendor/account"]{display:none}}
+/* Cases à cocher : les styles génériques d'input (largeur 100 %) les étiraient. */
+input[type="checkbox"]{width:18px;height:18px;min-width:18px;min-height:0;flex:0 0 18px;padding:0;margin:3px 0 0;accent-color:var(--gold)}

@@ -24,3 +24,7 @@ test("panier vide et boutique : cartes compactes, panier synchronisé", () => {
   assert.match(read("../app/boutique/[id]/ShopClient.js"), /<ProductCard [^>]*compact/);
   assert.match(read("../lib/queries/shopPublic.js"), /s\.id AS shop_id/);
 });
+
+test("cases à cocher : taille fixe", () => {
+  assert.match(read("../app/globals.css"), /input\[type="checkbox"\]\{width:18px/);
+});
