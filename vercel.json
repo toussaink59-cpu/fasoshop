@@ -17,13 +17,13 @@
       "jitter": 15
     },
     "auto-release-after-72-hours": {
-      "schedule": "*/15 * * * *",
+      "schedule": "0 * * * *",
       "path": "/api/cron/auto-confirm",
       "requestMethod": "GET",
       "jitter": 15
     },
     "expire-unpaid-orders": {
-      "schedule": "*/15 * * * *",
+      "schedule": "0 * * * *",
       "path": "/api/cron/expire-orders",
       "requestMethod": "GET",
       "jitter": 15

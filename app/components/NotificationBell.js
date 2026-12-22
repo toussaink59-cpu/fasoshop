@@ -89,6 +89,7 @@ export default function NotificationBell({ placement = "floating" } = {}) {
   const panelRef = useRef(null);
 
   async function load() {
+    if (document.visibilityState !== "visible") return;
     try {
       setLoading(true);
       const res = await fetch("/api/notifications?limit=15");
@@ -104,7 +105,7 @@ export default function NotificationBell({ placement = "floating" } = {}) {
   useEffect(() => {
     if (!inline && pathname === "/") return;
     load();
-    const t = setInterval(load, 30000);
+    const t = setInterval(load, 60000);
     return () => clearInterval(t);
   }, [inline, pathname]);
 

@@ -1,14 +1,12 @@
 import sql from "@/lib/db";
-import { cancelExpiredOrders } from "@/lib/queries/cancelExpiredOrders";
 
 // GET /api/vendor/orders
 // Liste les lignes de commande concernant les produits du vendeur connecté,
 // avec les infos de livraison de SA sous-commande (indépendante des autres boutiques).
+// Les traitements de maintenance sont réservés aux tâches planifiées, pas à cette lecture.
 export async function GET(request) {
   const userId = request.headers.get("x-user-id");
   if (!userId) return Response.json({ error: "Non authentifié." }, { status: 401 });
-  await cancelExpiredOrders();
-
   const items = await sql`
     SELECT oi.id AS item_id, oi.quantity, oi.price_at_purchase,
            p.name AS product_name,
