@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import sql from "@/lib/db";
+import { sameOrigin } from "@/lib/csrf";
+import { rateLimit } from "@/lib/rate-limit";
+import { publicAccount } from "@/lib/publicAccount.mjs";
 
 // P1-10 (audit) : whitelist stricte + validation par champ
 const ALLOWED_FIELDS = ["first_name", "last_name", "phone", "date_of_birth", "nationality", "country_of_residence"];
@@ -38,19 +41,18 @@ function isValidCountryCode(code) {
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-  const [dbUser] = await sql`
-    SELECT id, email, first_name, last_name, full_name, phone, date_of_birth,
-           nationality, country_of_residence, role, provider, google_id, google_picture,
-           status, created_at
-    FROM users WHERE id = ${user.id}
-  `;
+  const [dbUser] = await sql`SELECT * FROM users WHERE id = ${user.id}`;
   if (!dbUser) return NextResponse.json({ error: "Utilisateur introuvable" }, { status: 404 });
-  return NextResponse.json({ user: dbUser });
+  return NextResponse.json({ user: publicAccount(dbUser) });
 }
 
 export async function PATCH(request) {
+  if (!sameOrigin(request)) return NextResponse.json({ error: "Origine non autorisée." }, { status: 403 });
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  if (!(await rateLimit(`account-update:${user.id}`, { limit: 20, windowMs: 60_000 }))) {
+    return NextResponse.json({ error: "Trop de modifications. Réessayez dans une minute." }, { status: 429 });
+  }
 
   let body;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "JSON invalide" }, { status: 400 }); }
@@ -102,5 +104,5 @@ export async function PATCH(request) {
   });
 
   const [updated] = await sql`SELECT * FROM users WHERE id = ${user.id}`;
-  return NextResponse.json({ user: updated, success: true });
+  return NextResponse.json({ user: publicAccount(updated), success: true });
 }

@@ -69,6 +69,13 @@ export async function POST(request) {
         { status: 429 }
       );
     }
+    // Plafond horaire : freine une attaque lente et patiente sur un même compte.
+    if (!(await rateLimit(`login:email-hour:${cleanEmail}`, { limit: isE2E ? 1000 : 40, windowMs: 3_600_000 }))) {
+      return NextResponse.json(
+        { error: "Trop de tentatives. Réessayez dans une heure ou réinitialisez votre mot de passe." },
+        { status: 429 }
+      );
+    }
 
     // Récupérer l'utilisateur depuis la base de données
     const [user] = await sql`

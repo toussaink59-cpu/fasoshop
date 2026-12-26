@@ -1,5 +1,6 @@
 import sql from "@/lib/db";
 import { adminGuard } from "@/lib/adminAuth";
+import { csvCell } from "@/lib/csv.mjs";
 
 // GET /api/admin/export?kind=orders|shops|payouts
 // Export CSV — séparateur « ; » + BOM UTF-8 (compatible Excel FR)
@@ -86,12 +87,7 @@ export async function GET(request) {
     return Response.json({ error: "Type d'export inconnu. Valeurs : orders, shops, payouts." }, { status: 400 });
   }
 
-  // Échappement CSV robuste (guillemets, ;, retours ligne)
-  const esc = (v) => {
-    const s = String(v ?? "");
-    return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const csv = "\uFEFF" + [headers, ...rows].map((row) => row.map(esc).join(";")).join("\n");
+  const csv = "\uFEFF" + [headers, ...rows].map((row) => row.map(csvCell).join(";")).join("\n");
 
   return new Response(csv, {
     headers: {

@@ -3,6 +3,7 @@ export const runtime = "nodejs";
 import { sameOrigin } from "@/lib/csrf";
 import { createNotification } from "@/lib/notifications";
 import sql from "@/lib/db";
+import { rateLimit } from "@/lib/rate-limit";
 import { requireBuyer } from "@/lib/authHelpers";
 import { sendOrderDeliveredEmail } from "@/lib/email/orders";
 
@@ -17,6 +18,10 @@ export async function POST(request, { params }) {
     user = await requireBuyer();
   } catch (e) {
     return Response.json({ error: e.message }, { status: e.status || 401 });
+  }
+
+  if (!(await rateLimit(`confirm-receipt:${user.id}`, { limit: 10, windowMs: 60_000 }))) {
+    return Response.json({ error: "Trop de tentatives. Réessayez dans une minute." }, { status: 429 });
   }
 
   const { id: orderId } = await params;
