@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+import { hash } from "bcryptjs";
 import { NextResponse } from "next/server";
 import sql from "@/lib/db";
 import { signToken, AUTH_COOKIE_NAME } from "@/lib/auth";
@@ -78,6 +80,22 @@ export async function GET(request) {
     let [user] = await sql`SELECT * FROM users WHERE email = ${g.email}`;
 
     if (user) {
+      // Anti « pré-détournement » : si ce compte n'a jamais prouvé qu'il possède
+      // l'adresse, son mot de passe a pu être choisi par un tiers. Google vient
+      // de prouver le propriétaire : on neutralise l'ancien mot de passe et les
+      // sessions existantes (« Mot de passe oublié » permet d'en créer un).
+      // `=== null` : si la colonne n'existe pas, on ne touche à rien.
+      if (user.email_verified_at === null) {
+        const unusable = await hash(randomBytes(32).toString("hex"), 10);
+        const [reset] = await sql`
+          UPDATE users
+          SET password_hash = ${unusable}, token_version = COALESCE(token_version, 0) + 1
+          WHERE id = ${user.id}
+          RETURNING token_version
+        `;
+        user.token_version = reset.token_version;
+      }
+
       // Lier compte Google si pas encore fait
       if (!user.google_id) {
         await sql`UPDATE users SET google_id = ${g.sub}, google_picture = ${g.picture || null}, provider = COALESCE(provider, 'local') WHERE id = ${user.id}`;

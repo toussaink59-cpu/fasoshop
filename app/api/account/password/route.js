@@ -2,10 +2,17 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import sql from "@/lib/db";
 import { compare, hash } from "bcryptjs";
+import { sameOrigin } from "@/lib/csrf";
+import { rateLimit } from "@/lib/rate-limit";
 
 export async function POST(request) {
+  if (!sameOrigin(request)) return NextResponse.json({ error: "Origine non autorisée." }, { status: 403 });
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  // Empêche de deviner le mot de passe actuel depuis une session volée.
+  if (!(await rateLimit(`password-change:${user.id}`, { limit: 5, windowMs: 900_000 }))) {
+    return NextResponse.json({ error: "Trop de tentatives. Réessayez dans 15 minutes." }, { status: 429 });
+  }
 
   let body;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "JSON invalide" }, { status: 400 }); }
@@ -15,7 +22,7 @@ export async function POST(request) {
     return NextResponse.json({ error: "Le nouveau mot de passe doit contenir au moins 8 caractères." }, { status: 400 });
   }
 
-  const [dbUser] = await sql`SELECT provider, password_hash FROM users WHERE id = ${user.id}`;
+  const [dbUser] = await sql`SELECT * FROM users WHERE id = ${user.id}`;
 
   // Si compte Google-only, pas de current password à vérifier
   if (dbUser.provider === "google" && !dbUser.password_hash) {

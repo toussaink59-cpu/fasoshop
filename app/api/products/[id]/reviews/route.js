@@ -1,4 +1,6 @@
 import sql from "@/lib/db";
+import { sameOrigin } from "@/lib/csrf";
+import { rateLimit } from "@/lib/rate-limit";
 import { getProductReviews } from "@/lib/queries/productDetail";
 
 // GET /api/products/[id]/reviews
@@ -12,11 +14,15 @@ export async function GET(request, { params }) {
 // body: { rating, comment? }
 // Autorisé seulement si l'acheteur a une commande confirmée contenant ce produit.
 export async function POST(request, { params }) {
+  if (!sameOrigin(request)) return Response.json({ error: "Origine non autorisée." }, { status: 403 });
   const { id } = await params;
   const userId = request.headers.get("x-user-id");
 
   if (!userId) {
     return Response.json({ error: "Connexion requise." }, { status: 401 });
+  }
+  if (!(await rateLimit(`review:${userId}`, { limit: 5, windowMs: 60_000 }))) {
+    return Response.json({ error: "Trop d'avis envoyés. Réessayez dans une minute." }, { status: 429 });
   }
 
   try {
@@ -46,7 +52,7 @@ export async function POST(request, { params }) {
 
     const [review] = await sql`
       INSERT INTO reviews (product_id, buyer_id, order_item_id, rating, comment)
-      VALUES (${id}, ${userId}, ${eligibleItem.id}, ${ratingNum}, ${comment || null})
+      VALUES (${id}, ${userId}, ${eligibleItem.id}, ${ratingNum}, ${comment ? String(comment).slice(0, 2000) : null})
       ON CONFLICT (product_id, buyer_id)
       DO UPDATE SET rating = EXCLUDED.rating, comment = EXCLUDED.comment
       RETURNING id, rating, comment, created_at

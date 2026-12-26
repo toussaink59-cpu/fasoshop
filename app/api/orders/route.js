@@ -115,6 +115,19 @@ export async function POST(request) {
   // Libérer les commandes de paiement expirées avant de vérifier le stock.
   await cancelExpiredOrders();
 
+  // Anti-accaparement : chaque commande non payée réserve du stock 24 h.
+  const maxPending = process.env.ALLOW_TEST_HELPERS === "1" ? 1000 : 10;
+  const [{ pending }] = await sql`
+    SELECT COUNT(*)::int AS pending FROM orders
+    WHERE buyer_id = ${user.id} AND status = 'pending'
+      AND payment_status IS DISTINCT FROM 'paid' AND expires_at > NOW()
+  `;
+  if (pending >= maxPending) {
+    return NextResponse.json({
+      error: "Vous avez trop de commandes en attente de paiement. Payez-les ou attendez leur expiration."
+    }, { status: 429 });
+  }
+
   // === Résolution des produits avec stock réel ===
   const products = await sql`
     SELECT p.id, p.price, p.stock_quantity, p.name, p.shop_id, p.status, p.low_stock_threshold,
@@ -228,6 +241,10 @@ export async function POST(request) {
   // === Transaction atomique : commande + stock + ledger ===
   try {
     const result = await sql.begin(async (tx) => {
+      // 0. Verrou des produits, toujours dans le même ordre, avant toute
+      // écriture : évite les interblocages entre commandes simultanées.
+      await tx`SELECT id FROM products WHERE id = ANY(${productIds}::int[]) ORDER BY id FOR UPDATE`;
+
       // 1. Création commande
       const [newOrder] = await tx`
         INSERT INTO orders (buyer_id, shipping_address, phone, payment_method,
@@ -325,6 +342,9 @@ export async function POST(request) {
       error: err.message,
       duration_ms: Date.now() - startTime,
     });
+    if (err.message?.startsWith("Stock insuffisant")) {
+      return NextResponse.json({ error: "Stock insuffisant pour un des articles." }, { status: 409 });
+    }
     return NextResponse.json(
       { error: "Erreur lors de la commande" },
       { status: 500 }
